@@ -66,6 +66,8 @@ spec:
               value: 'https://pkmn.enbraile.vip/api/showdown/'
             - name: SHOWDOWN_LOGIN_KEY_ALGO
               value: 'RSA-SHA256'
+            - name: SHOWDOWN_PROXY_IPS
+              value: '10.244.0.0/16'
             - name: SHOWDOWN_LOGIN_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:
