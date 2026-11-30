@@ -77,6 +77,7 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 
 - **Same Funnel pattern as dj.** The `tailscale` pod joins as `showdown` (tag `tag:showdown`, set by its auth key) and funnels `https://showdown.<tailnet>.ts.net` to `http://showdown.showdown.svc.cluster.local:8000`. The client on Vercel (`showdown.enbraile.vip`) connects there over websockets on 443.
 - **No volume.** The server keeps nothing it cannot rebuild, so a restart loses only live battles.
+- **`SHOWDOWN_PROXY_IPS` is the pod network (`10.244.0.0/16`).** The Funnel pod sends `X-Forwarded-For`, so with it set the server sees each player's public IP rather than the tailscale pod's (checked with `/whois` on 2026-11-30). Without it, every player would share one address for Showdown's per-address limits and locks.
 - **Secrets from the `showdown-enbraile` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
 - **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
 - **Its DNS record comes from a `DNSEndpoint`** (`showdown.enbraile.vip` CNAME to Vercel), published by external-dns.
