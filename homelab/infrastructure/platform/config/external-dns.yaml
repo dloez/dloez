@@ -18,7 +18,7 @@ spec:
   data:
     - secretKey: cloudflare-api-token
       remoteRef:
-        key: Cloudflare - External DNS Token/password
+        key: Cloudflare - Cert Manager Token/password
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

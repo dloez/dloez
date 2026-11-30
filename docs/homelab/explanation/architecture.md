@@ -89,7 +89,7 @@ external-dns publishes the `enbraile.vip` records that live workloads declare, s
 - **`upsert-only`.** It never deletes. The hand-made records (the apex, `pkmn`, `dj`, `zombies`) are safe, and deleting a `DNSEndpoint` leaves its record behind, to remove by hand.
 - **Never proxied.** Every record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches. Never pass `--cloudflare-proxied` or set the proxied annotation.
 - **TXT registry with owner `tom` and prefix `_externaldns.`** The ownership TXT record cannot share a name with a CNAME, so the prefix moves it aside.
-- **Its own Cloudflare token** (Zone:Read and DNS:Edit, on the `enbraile.vip` zone only), from the 1Password item `Cloudflare - External DNS Token`, separate from cert-manager's, so either can be revoked alone.
+- **It shares cert-manager's Cloudflare token** (1Password item `Cloudflare - Cert Manager Token`), which must hold Zone:Read and DNS:Edit on every zone external-dns or cert-manager touches. Each namespace gets its own `ExternalSecret` copy of it.
 - **Config stage, not controllers.** Its pod needs the token secret, which only exists once the config stage's `ClusterSecretStore` syncs it. In the controllers stage, `wait: true` would hold the HelmRelease unready on a secret that a later stage creates, and deadlock the bootstrap. Because configs does not wait, apps can run before the chart has installed the `DNSEndpoint` CRD. On a fresh cluster the apps stage then fails until its next attempt (10m) or a `flux reconcile kustomization apps`.
 
 ## The retired gnosis app
