@@ -51,6 +51,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 - NEVER commit Talos `secrets.yaml`, `talosconfig`, or generated node configs (`controlplane*.yaml`, `worker*.yaml`), `**/id_rsa`, or any real secret.
 - Cluster secrets are delivered via 1Password + the External Secrets Operator, not checked into git.
+- The repo is public. Docs and commit messages must not reveal financial details (amounts held, staked or earned, wallet addresses, account or validator identifiers) or other personal information.
 
 ## Checks & Verification
 
