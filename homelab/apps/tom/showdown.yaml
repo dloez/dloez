@@ -1,0 +1,239 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: showdown
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: showdown-enbraile
+  namespace: showdown
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+  data:
+    - secretKey: LOGIN_PUBLIC_KEY
+      remoteRef:
+        key: showdown-enbraile/login-public-key
+    - secretKey: SITE_SECRET
+      remoteRef:
+        key: showdown-enbraile/site-secret
+    - secretKey: TS_AUTHKEY
+      remoteRef:
+        key: showdown-enbraile/ts-authkey
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: showdown
+  namespace: showdown
+  labels:
+    app: showdown
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: showdown
+  template:
+    metadata:
+      labels:
+        app: showdown
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: showdown
+          image: ghcr.io/dloez/enbraile-showdown:main-20261130000000-0000000 # {"$imagepolicy": "flux-system:showdown"}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: SHOWDOWN_LOGIN_SERVER
+              value: 'https://pkmn.enbraile.vip/api/showdown/'
+            - name: SHOWDOWN_LOGIN_KEY_ALGO
+              value: 'RSA-SHA256'
+            - name: SHOWDOWN_LOGIN_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: showdown-enbraile
+                  key: LOGIN_PUBLIC_KEY
+            - name: SHOWDOWN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: showdown-enbraile
+                  key: SITE_SECRET
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: showdown
+  namespace: showdown
+spec:
+  selector:
+    app: showdown
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tailscale
+  namespace: showdown
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tailscale
+  namespace: showdown
+rules:
+  - apiGroups: ['']
+    resources: ['secrets']
+    verbs: ['create']
+  - apiGroups: ['']
+    resources: ['secrets']
+    resourceNames: ['tailscale-state']
+    verbs: ['get', 'update', 'patch']
+  - apiGroups: ['']
+    resources: ['events']
+    verbs: ['create', 'patch', 'get']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tailscale
+  namespace: showdown
+subjects:
+  - kind: ServiceAccount
+    name: tailscale
+    namespace: showdown
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tailscale
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tailscale-serve
+  namespace: showdown
+data:
+  serve.json: |
+    {
+      "TCP": { "443": { "HTTPS": true } },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": { "/": { "Proxy": "http://showdown.showdown.svc.cluster.local:8000" } }
+        }
+      },
+      "AllowFunnel": { "${TS_CERT_DOMAIN}:443": true }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tailscale
+  namespace: showdown
+  labels:
+    app: tailscale
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tailscale
+  template:
+    metadata:
+      labels:
+        app: tailscale
+    spec:
+      serviceAccountName: tailscale
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tailscale
+          image: docker.io/tailscale/tailscale:v1.104.4
+          env:
+            - name: TS_HOSTNAME
+              value: 'showdown'
+            - name: TS_USERSPACE
+              value: 'true'
+            - name: TS_KUBE_SECRET
+              value: 'tailscale-state'
+            - name: TS_SERVE_CONFIG
+              value: '/config/serve.json'
+            - name: TS_AUTH_ONCE
+              value: 'true'
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: showdown-enbraile
+                  key: TS_AUTHKEY
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: serve
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: serve
+          configMap:
+            name: tailscale-serve

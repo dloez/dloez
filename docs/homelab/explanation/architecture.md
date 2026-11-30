@@ -15,9 +15,9 @@ Each stage produces the API types or running controllers the next one needs, so 
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
 | configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
-| apps | `apps/tom` | pihole, dj | — |
+| apps | `apps/tom` | pihole, dj, showdown | — |
 
-- The first three stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
+- The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
 - cert-manager's own CRDs ship with its Helm chart (`crds.enabled: true`), so only Gateway API CRDs need the dedicated first stage.
 - **The Gateway API bundle version is coupled to Traefik's minor version.** Traefik pins the spec version it supports (v3.7 → Gateway API v1.5, standard channel — check the shipped Traefik image version, not the chart docs, which can lag) and its provider silently stops programming Gateways when a CRD it watches is missing — the symptom is every `Gateway` stuck at `Waiting for controller` and Traefik serving its default self-signed certificate. Bump the `standard-install.yaml` URL in `crds/gateway-api/` in the same change as any Traefik chart major.
@@ -59,7 +59,7 @@ pihole's container tag is updated by Flux, but changes land through a reviewed P
 Decisions:
 
 - **PR-gated, not auto-merged** — for pihole. A homelab still wants a human glance at an image bump before it hits the only DNS server on the network.
-- **dj is the exception: its automation pushes straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. Each automation carries a `policySelector` on its policy's `app` label; without it, the pihole automation would also rewrite dj's tag onto the pihole PR branch, since both scan `homelab/apps/tom`.
+- **dj and showdown are the exception: their automations push straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. `ImageUpdateAutomation/showdown` (`clusters/tom/showdown-image-automation.yaml`) does the same for `ghcr.io/dloez/enbraile-showdown`. Each automation carries a `policySelector` on its policy's `app` label; without it, the pihole automation would also rewrite dj's tag onto the pihole PR branch, since both scan `homelab/apps/tom`.
 - The `image-automation-<cluster>-<app>` convention encodes enough for CI to generate the PR title and to scope branch cleanup.
 
 ## The dj app
@@ -68,8 +68,17 @@ The `enbraile` group's Discord music bot: one Node pod (gateway, voice, yt-dlp, 
 
 - **No Gateway/HTTPRoute; Tailscale Funnel instead.** The bot's API must be reachable from Vercel and from listeners' browsers, and the cluster has no public ingress. The `tailscale` pod joins the tailnet as `dj` (tagged `tag:dj`) and serves `https://dj.<tailnet>.ts.net` through Funnel to `http://dj.dj.svc.cluster.local:8080` (`ConfigMap/tailscale-serve`), outbound-only, so no router port opens and the home IP stays private. It was chosen over a Cloudflare Tunnel because Spanish ISPs block Cloudflare's IPs during LaLiga matches.
 - **The tailscale pod runs unprivileged:** userspace networking (`TS_USERSPACE`), so it needs no `NET_ADMIN` and fits the namespace's `restricted` policy. It keeps its node state in `Secret/tailscale-state` (`TS_KUBE_SECRET`, with a Role for just that secret), so a restart reuses the same device instead of registering a new `dj-1`, and `TS_AUTH_ONCE` uses the auth key only for the first login.
-- **Secrets from the `dj` 1Password item** (`bot-token`, `internal-secret`, `ts-authkey`) through the usual ExternalSecret.
+- **Secrets from the `discord-bot-enbraile` 1Password item** (`bot-token`, `internal-secret`, `ts-authkey`, and optional keys) through the usual ExternalSecret.
 - **`Recreate`, one replica:** two copies would both join voice with the same bot token.
+
+## The showdown app
+
+The `enbraile` group's private Pokémon Showdown server: one Node pod on port 8000 and a `tailscale` pod. Its owning docs are in the `enbraile` repo (`docs/pkmn/showdown/`).
+
+- **Same Funnel pattern as dj.** The `tailscale` pod joins as `showdown` (tag `tag:showdown`, set by its auth key) and funnels `https://showdown.<tailnet>.ts.net` to `http://showdown.showdown.svc.cluster.local:8000`. The client on Vercel (`showdown.enbraile.vip`) connects there over websockets on 443.
+- **No volume.** The server keeps nothing it cannot rebuild, so a restart loses only live battles.
+- **Secrets from the `showdown-enbraile` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
+- **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
 
 ## The retired gnosis app
 
