@@ -14,12 +14,12 @@ Each stage produces the API types or running controllers the next one needs, so 
 |-------|------|----------|-----------------------------|
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
-| configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
+| configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, external-dns (Helm), MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
 | apps | `apps/tom` | pihole, dj, showdown | — |
 
 - The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
-- cert-manager's own CRDs ship with its Helm chart (`crds.enabled: true`), so only Gateway API CRDs need the dedicated first stage.
+- cert-manager's own CRDs ship with its Helm chart (`crds.enabled: true`), so only Gateway API CRDs need the dedicated first stage. external-dns's `DNSEndpoint` CRD ships with its chart too (`crds: CreateReplace`).
 - **The Gateway API bundle version is coupled to Traefik's minor version.** Traefik pins the spec version it supports (v3.7 → Gateway API v1.5, standard channel — check the shipped Traefik image version, not the chart docs, which can lag) and its provider silently stops programming Gateways when a CRD it watches is missing — the symptom is every `Gateway` stuck at `Waiting for controller` and Traefik serving its default self-signed certificate. Bump the `standard-install.yaml` URL in `crds/gateway-api/` in the same change as any Traefik chart major.
 
 ## Secret flow
@@ -79,6 +79,18 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 - **No volume.** The server keeps nothing it cannot rebuild, so a restart loses only live battles.
 - **Secrets from the `showdown-enbraile` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
 - **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
+- **Its DNS record comes from a `DNSEndpoint`** (`showdown.enbraile.vip` CNAME to Vercel), published by external-dns.
+
+## External DNS
+
+external-dns publishes the `enbraile.vip` records that live workloads declare, so they are reviewed in git instead of clicked in Cloudflare. It runs from the config stage (`config/external-dns.yaml`).
+
+- **`crd` source only.** It reads `DNSEndpoint` objects and ignores Services, Gateways and Ingresses, so nothing publishes a record unless it says so explicitly.
+- **`upsert-only`.** It never deletes. The hand-made records (the apex, `pkmn`, `dj`, `zombies`) are safe, and deleting a `DNSEndpoint` leaves its record behind, to remove by hand.
+- **Never proxied.** Every record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches. Never pass `--cloudflare-proxied` or set the proxied annotation.
+- **TXT registry with owner `tom` and prefix `_externaldns.`** The ownership TXT record cannot share a name with a CNAME, so the prefix moves it aside.
+- **Its own Cloudflare token** (Zone:Read and DNS:Edit, on the `enbraile.vip` zone only), from the 1Password item `Cloudflare - External DNS Token`, separate from cert-manager's, so either can be revoked alone.
+- **Config stage, not controllers.** Its pod needs the token secret, which only exists once the config stage's `ClusterSecretStore` syncs it. In the controllers stage, `wait: true` would hold the HelmRelease unready on a secret that a later stage creates, and deadlock the bootstrap. Because configs does not wait, apps can run before the chart has installed the `DNSEndpoint` CRD. On a fresh cluster the apps stage then fails until its next attempt (10m) or a `flux reconcile kustomization apps`.
 
 ## The retired gnosis app
 

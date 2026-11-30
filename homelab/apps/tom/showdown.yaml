@@ -237,3 +237,15 @@ spec:
         - name: serve
           configMap:
             name: tailscale-serve
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: showdown
+  namespace: showdown
+spec:
+  endpoints:
+    - dnsName: showdown.enbraile.vip
+      recordType: CNAME
+      targets:
+        - e67b5a137f922fc4.vercel-dns-017.com
