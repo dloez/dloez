@@ -80,7 +80,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: dj
-          image: ghcr.io/dloez/enbraile-dj-bot:main-20261201223348-d6b1fe7 # {"$imagepolicy": "flux-system:dj"}
+          image: ghcr.io/dloez/enbraile-dj-bot:main-20261201231725-442d553 # {"$imagepolicy": "flux-system:dj"}
           ports:
             - name: http
               containerPort: 8080
