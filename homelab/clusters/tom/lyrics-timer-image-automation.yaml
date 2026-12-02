@@ -1,0 +1,54 @@
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: lyrics-timer
+  namespace: flux-system
+spec:
+  image: ghcr.io/dloez/enbraile-lyrics-timer
+  interval: 1m0s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: lyrics-timer
+  namespace: flux-system
+  labels:
+    app: lyrics-timer
+spec:
+  imageRepositoryRef:
+    name: lyrics-timer
+  filterTags:
+    pattern: '^main-(?P<ts>\d{14})-[0-9a-f]{7}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: lyrics-timer
+  namespace: flux-system
+spec:
+  policySelector:
+    matchLabels:
+      app: lyrics-timer
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        email: fluxcdbot@users.noreply.github.com
+        name: fluxcdbot
+      messageTemplate: 'deploy lyrics-timer {{range .Changed.Changes}}{{print .NewValue}}{{end}}'
+    push:
+      branch: main
+  interval: 1m0s
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  update:
+    path: homelab/apps/tom
+    strategy: Setters

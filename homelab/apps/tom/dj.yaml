@@ -145,6 +145,58 @@ spec:
           persistentVolumeClaim:
             claimName: dj-data
 ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lyrics-timer
+  namespace: dj
+  labels:
+    app: lyrics-timer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lyrics-timer
+  template:
+    metadata:
+      labels:
+        app: lyrics-timer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: lyrics-timer
+          image: ghcr.io/dloez/enbraile-lyrics-timer:main-20261202150007-3545aa5 # {"$imagepolicy": "flux-system:lyrics-timer"}
+          env:
+            - name: BOT_URL
+              value: 'http://dj.dj.svc.cluster.local:8080'
+            - name: THREADS
+              value: '2'
+            - name: INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: discord-bot-enbraile
+                  key: INTERNAL_SECRET
+          resources:
+            requests:
+              cpu: 100m
+              memory: 768Mi
+            limits:
+              cpu: '2'
+              memory: 1536Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
 apiVersion: v1
 kind: Service
 metadata:
