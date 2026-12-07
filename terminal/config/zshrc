@@ -1,5 +1,6 @@
 export PATH="$HOME/.local/bin:$PATH"
 [[ -n "$WSL_DISTRO_NAME" ]] && export BROWSER='powershell.exe -NoProfile -Command Start-Process %s'
+[[ -n "$WSL_DISTRO_NAME" ]] && command -v ssh.exe >/dev/null && alias ssh=ssh.exe ssh-add=ssh-add.exe
 
 PLUGIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
 ZSH_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/zsh"
