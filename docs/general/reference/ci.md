@@ -1,6 +1,6 @@
 # CI
 
-Four GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
+Five GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
 
 ## `flux-image-update-pr.yaml` — Flux auto image update
 
@@ -35,6 +35,10 @@ Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (
 - **One concurrency group, `casper-tofu`, never cancelled.** State locking is off on B2, so no two runs may overlap. A run waiting for approval holds the group, and GitHub keeps only the newest of the runs queued behind it.
 - **The apply job re-plans.** No plan file is passed between jobs, so what is applied is a fresh plan of the same commit, which can differ from the reviewed one only if something changed outside OpenTofu in between.
 - **Pinned:** actions by commit SHA, OpenTofu (`TOFU_VERSION`) and the 1Password CLI (`OP_CLI_VERSION`) exactly. `tofu_wrapper: false`, so output is plain.
+
+## `sully.yaml` — Sully OpenTofu
+
+Plans and applies the OpenTofu root `homelab/infrastructure/terraform/sully/` (see [sully](../../homelab/explanation/sully.md)). A copy of `casper.yaml` with every name changed: environment `Sully`, repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` for a service account that can only read `Homelab - Sully`, concurrency group `sully-tofu`, and plan comments marked `<!-- sully-plan -->`. Every `casper.yaml` gotcha above applies unchanged; a fix to one workflow belongs in both.
 
 ## `test-install.yaml` — Test terminal install
 

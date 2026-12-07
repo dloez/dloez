@@ -14,7 +14,7 @@ Docs cover what code cannot: architecture, decisions, conventions, and gotchas.
 
 ## Homelab
 
-Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS location (`casper`, Madrid) managed with OpenTofu.
+Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS location (`casper`, Madrid) and one Backblaze B2 location (`sully`), both managed with OpenTofu.
 
 | Document | Type | Description |
 |----------|------|-------------|
@@ -28,6 +28,8 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS locati
 | [homelab/how-to/create-casper.md](homelab/how-to/create-casper.md) | How-to | Create `casper` from nothing and hand it to GitHub Actions. |
 | [homelab/how-to/change-casper.md](homelab/how-to/change-casper.md) | How-to | Change `casper`'s stack, infrastructure or host files, and upgrade Pangolin. |
 | [homelab/how-to/restore-casper.md](homelab/how-to/restore-casper.md) | How-to | Restore `casper` from an UpCloud backup or a database copy, or rebuild it from nothing. |
+| [homelab/explanation/sully.md](homelab/explanation/sully.md) | Explanation | Why Backblaze B2 is a location of its own, `sully`, and how its buckets, credentials and state are kept. |
+| [homelab/how-to/create-sully.md](homelab/how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal
@@ -51,7 +53,7 @@ Repo-wide conventions and CI, shared by every area.
 | Document | Type | Description |
 |----------|------|-------------|
 | [general/reference/conventions.md](general/reference/conventions.md) | Reference | Commit/PR style, YAML markers + prettier, and the secrets policy. |
-| [general/reference/ci.md](general/reference/ci.md) | Reference | The four GitHub workflows and their gotchas. |
+| [general/reference/ci.md](general/reference/ci.md) | Reference | The five GitHub workflows and their gotchas. |
 
 ## Work in progress
 

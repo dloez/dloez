@@ -28,7 +28,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 | Area | What | Docs |
 |------|------|------|
-| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the UpCloud VPS location `casper` (OpenTofu + pulled Compose stack). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
+| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the UpCloud VPS location `casper` (OpenTofu + pulled Compose stack) and the Backblaze B2 location `sully` (OpenTofu). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
 | `terminal/` | Portable zsh/starship dotfiles + `install.sh` bootstrap + CI. | [terminal/CLAUDE.md](terminal/CLAUDE.md), [docs/terminal/](docs/terminal/index.md) |
 | `scripts/` | Repo tooling (e.g. `add-yaml-markers.sh`), run by CI. | [docs/general/reference/ci.md](docs/general/reference/ci.md) |
 
@@ -62,8 +62,9 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | Terminal install test (clean container) | `sh terminal/test.sh` |
 | Terminal assertions | `sh terminal/verify.sh` |
 | Shell lint | `shellcheck --severity=warning terminal/install.sh terminal/test.sh terminal/verify.sh terminal/config/claude/cc-resume terminal/config/claude/statusline.sh terminal/config/claude/hooks/stop-failure.sh` |
-| OpenTofu roots (format + validate; CI also plans) | `tofu fmt -check -recursive homelab/infrastructure/terraform` and, in each root, `tofu init -backend=false && tofu validate` |
+| OpenTofu roots (`casper`, `sully`; format + validate; CI also plans) | `tofu fmt -check -recursive homelab/infrastructure/terraform` and, in each root, `tofu init -backend=false && tofu validate` |
 | casper shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/casper/*.sh homelab/infrastructure/terraform/casper/files/*.sh` |
+| sully shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/sully/*.sh` |
 | casper stack | `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 
