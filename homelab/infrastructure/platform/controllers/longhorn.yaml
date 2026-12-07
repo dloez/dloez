@@ -35,3 +35,4 @@ spec:
   values:
     defaultSettings:
       engineReplicaTimeout: 30
+      nodeDrainPolicy: always-allow
