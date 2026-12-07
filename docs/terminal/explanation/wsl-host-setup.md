@@ -36,3 +36,9 @@ WSL has no Linux browser, so tools that open a URL (OAuth logins, `gh`, Claude C
 ---
 
 Up: [Terminal](../index.md)
+
+## SSH through the Windows 1Password agent
+
+The 1Password SSH agent belongs to the Windows desktop app and listens on a Windows named pipe, which the Linux `ssh` inside WSL cannot reach. Windows' own OpenSSH can, and WSL runs it through interop, so `zshrc` aliases `ssh` and `ssh-add` to `ssh.exe` and `ssh-add.exe` when `$WSL_DISTRO_NAME` is set and `ssh.exe` is on the `PATH`. Keys then never touch the WSL disk, and 1Password asks for approval on the Windows side. The guard keeps it inert off WSL.
+
+Three things follow from the alias being Windows' client. It reads its config and `known_hosts` from the Windows profile (`%USERPROFILE%\.ssh`), not `~/.ssh`. An alias only applies to an interactive shell, so a program that runs `ssh` itself, such as `git` over SSH, still uses the Linux client unless told otherwise (`git config --global core.sshCommand ssh.exe`). And the agent offers only the keys named in `%LOCALAPPDATA%\1Password\config\ssh\agent.toml` once that file exists; without it, only the personal vaults' keys.
