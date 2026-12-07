@@ -13,6 +13,8 @@ Chain in a single Bash call:
 
 ## Pushing to a different branch (e.g. "push to main")
 
+If the target is `main` in a repo whose `main` is protected by a ruleset (as in `dloez/dloez`), a direct push is rejected: push a branch and open a PR instead, and tell the user.
+
 When the user asks to push to a branch other than the current HEAD's natural upstream — most commonly "push (directly) to main" — do NOT chain everything in one call. Higher-stakes target, more checks. Use this sequence:
 
 1. Fetch the target: `git fetch origin <target>`.

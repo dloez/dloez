@@ -38,6 +38,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 - NEVER add `Co-Authored-By` or "Generated with Claude" attribution. History stays authored by the human.
 - NEVER force-push.
 - PRs target `main` and are **draft by default**.
+- `main` is protected by a ruleset: no direct pushes, every change lands through a PR (only Flux's deploy key bypasses it).
 - Exception: Flux pushes `image-automation-<cluster>-<app>` branches that CI turns into auto-PRs — see [docs/general/reference/ci.md](docs/general/reference/ci.md).
 
 ## YAML & Formatting
