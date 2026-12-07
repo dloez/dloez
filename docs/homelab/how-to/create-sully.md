@@ -55,7 +55,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 7. **Give GitHub the token and the gate.** In the repository's Settings:
     - Secrets and variables → Actions: add the repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 6.
-    - Environments: create `Sully`, add the owner as a **required reviewer** and limit deployment branches to `main`.
+    - Environments: create `sully`, add the owner as a **required reviewer** and limit deployment branches to `main`.
 
 8. **Check the plan locally.**
 

@@ -38,7 +38,7 @@ Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (
 
 ## `sully.yaml` — Sully OpenTofu
 
-Plans and applies the OpenTofu root `homelab/infrastructure/terraform/sully/` (see [sully](../../homelab/explanation/sully.md)). A copy of `casper.yaml` with every name changed: environment `Sully`, repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` for a service account that can only read `Homelab - Sully`, concurrency group `sully-tofu`, and plan comments marked `<!-- sully-plan -->`. Every `casper.yaml` gotcha above applies unchanged; a fix to one workflow belongs in both.
+Plans and applies the OpenTofu root `homelab/infrastructure/terraform/sully/` (see [sully](../../homelab/explanation/sully.md)). A copy of `casper.yaml` with every name changed: environment `sully`, repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` for a service account that can only read `Homelab - Sully`, concurrency group `sully-tofu`, and plan comments marked `<!-- sully-plan -->`. Every `casper.yaml` gotcha above applies unchanged; a fix to one workflow belongs in both.
 
 ## `test-install.yaml` — Test terminal install
 

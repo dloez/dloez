@@ -110,7 +110,7 @@ jobs:
     needs: plan
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: Sully
+    environment: sully
     env:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SULLY_OP_SERVICE_ACCOUNT_TOKEN }}
     steps:
