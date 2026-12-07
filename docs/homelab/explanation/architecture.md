@@ -137,6 +137,17 @@ Longhorn provides dynamic block storage. The default `StorageClass` is `longhorn
 - **Most platform controllers run BestEffort and yield first under contention.** MetalLB, cert-manager, and the Longhorn CSI sidecars set no requests, so an unbounded workload squeezes them first. Longhorn's `instance-manager` carries its own request, which keeps a guaranteed share of the disk path. MetalLB's `speaker` is the one to watch, since it answers ARP for the LoadBalancer IPs; the `frr` container's restart count is cosmetic because the pools use `L2Advertisement`, not BGP.
 - **The `persistent-cluster-data` disk is registered with Longhorn imperatively, not via GitOps** — Longhorn's `Node` CR is created at runtime by the manager, so the disk is added by a `kubectl patch` in the [bootstrap how-to](../how-to/bootstrap-cluster.md) (step 7). This is the one post-bootstrap manual step besides the 1Password token seed; forgetting it faults every PVC larger than the 100 GB default disk.
 
+
+### Backups
+
+Every Longhorn volume is backed up to `sully`'s `dloez-tom-backups` bucket, and that is the only backup mechanism on `tom` (owner, 2026-12-07): no app-level dumps or per-app jobs. How much can be lost is set by the job's schedule alone; raise the schedule rather than add dumps.
+
+- **`RecurringJob/nightly-backup`:** `task: backup`, `cron: '0 5 * * *'` (UTC), `retain: 14`, `concurrency: 1`, group `default`. Longhorn puts every volume that has no recurring job into the `default` group, so new volumes are covered without labels. One volume at a time, at night, because worker1's NVMe stalls under sustained writes (above). Backups are incremental after the first.
+- **`BackupTarget/default`** points at `s3://dloez-tom-backups@eu-central-003/` with `Secret/longhorn-backup-target`. It is managed directly, not through the chart's `defaultBackupStore` values, because Longhorn's docs do not say whether those values update a target that already exists.
+- **Credentials:** the `dloez-tom-longhorn` B2 key, declared in `sully` and restricted to the bucket ([sully → Credentials](sully.md#credentials-and-vaults)), copied into `Backblaze - Tom Backups` (`key-id`, `application-key`, `region`) in `Homelab - Tom`. The `ExternalSecret` builds `AWS_ENDPOINTS` from the region as `https://s3.<region>.backblazeb2.com`.
+- **What a restore gives back:** a whole volume as of the last backup, so up to 24 hours are lost. Backups are in Longhorn's format, so reading them needs a Longhorn cluster, and a backup of an encrypted volume needs `Secret/longhorn-crypto` too.
+- **Retention:** Longhorn deletes backups beyond 14; the bucket's lifecycle rule then deletes the hidden versions a day later ([sully → Buckets](sully.md#buckets)).
+
 ---
 
 Up: [Homelab index](../index.md) · Related: [Bootstrap](../how-to/bootstrap-cluster.md), [Dictionary](../reference/dictionary.md)
