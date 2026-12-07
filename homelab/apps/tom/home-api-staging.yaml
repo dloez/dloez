@@ -28,6 +28,9 @@ spec:
     - secretKey: DISCORD_CLIENT_SECRET
       remoteRef:
         key: Enbraile - Home API Staging/discord-client-secret
+    - secretKey: INTERNAL_SECRET
+      remoteRef:
+        key: Enbraile - Home API Staging/internal-secret
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -76,6 +79,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: internal
+              containerPort: 8081
           env:
             - name: SQLITE_PATH
               value: '/data/home.db'
@@ -85,6 +90,13 @@ spec:
               value: 'enbraile-staging'
             - name: AUTH_COOKIE_DOMAIN
               value: 'enbraile.vip'
+            - name: TRUSTED_ORIGINS
+              value: 'https://staging.pkmn.enbraile.vip'
+            - name: INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-staging-enbraile
+                  key: INTERNAL_SECRET
             - name: BETTER_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
@@ -137,3 +149,6 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+    - name: internal
+      port: 8081
+      targetPort: internal
