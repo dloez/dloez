@@ -1,0 +1,53 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: longhorn-backup-target
+  namespace: longhorn-system
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        AWS_ACCESS_KEY_ID: '{{ .keyId }}'
+        AWS_SECRET_ACCESS_KEY: '{{ .applicationKey }}'
+        AWS_ENDPOINTS: 'https://s3.{{ .region }}.backblazeb2.com'
+  data:
+    - secretKey: keyId
+      remoteRef:
+        key: Backblaze - Tom Backups/key-id
+    - secretKey: applicationKey
+      remoteRef:
+        key: Backblaze - Tom Backups/application-key
+    - secretKey: region
+      remoteRef:
+        key: Backblaze - Tom Backups/region
+---
+apiVersion: longhorn.io/v1beta2
+kind: BackupTarget
+metadata:
+  name: default
+  namespace: longhorn-system
+spec:
+  backupTargetURL: s3://dloez-tom-backups@eu-central-003/
+  credentialSecret: longhorn-backup-target
+  pollInterval: 5m0s
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: nightly-backup
+  namespace: longhorn-system
+spec:
+  name: nightly-backup
+  task: backup
+  cron: '0 5 * * *'
+  groups:
+    - default
+  retain: 14
+  concurrency: 1
+  labels: {}
