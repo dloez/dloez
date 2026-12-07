@@ -17,3 +17,16 @@ resource "b2_bucket" "tom_backups" {
     prevent_destroy = true
   }
 }
+
+resource "b2_application_key" "tom_longhorn" {
+  key_name   = "dloez-tom-longhorn"
+  bucket_ids = [b2_bucket.tom_backups.bucket_id]
+  capabilities = [
+    "listAllBucketNames",
+    "listBuckets",
+    "listFiles",
+    "readFiles",
+    "writeFiles",
+    "deleteFiles",
+  ]
+}

@@ -31,7 +31,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
         - **File name prefix:** empty.
         - **Duration (seconds):** empty, so the key does not expire. Rotation is by hand (step 2 again, then delete the old key).
     3. Click **Create New Key**. The page shows `keyID`, `keyName` and `applicationKey` once; leave it open until the item below is saved.
-    4. In the key list, check that the new key's capabilities include `listBuckets`, `writeBuckets`, `deleteBuckets`, `readBucketEncryption` and `writeBucketEncryption`. Without `writeBuckets` the apply in step 9 fails; the plan before it does not notice.
+    4. In the key list, check that the new key's capabilities include `listBuckets`, `writeBuckets`, `deleteBuckets`, `readBucketEncryption`, `writeBucketEncryption`, `writeKeys` and `deleteKeys` (the last two let `sully` create its consumers' keys). Without `writeBuckets` the apply in step 9 fails; the plan before it does not notice.
     5. In 1Password, in `Homelab - Sully`, create an **API Credential** item titled `Backblaze - Sully IaC` with two fields: `key-id`, a text field holding the `keyID`, and `application-key`, a password field holding the `applicationKey`. The field names must match `op.env` exactly.
     6. Check the references resolve, then close the Backblaze page:
 
