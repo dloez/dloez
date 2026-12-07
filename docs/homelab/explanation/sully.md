@@ -13,7 +13,7 @@ Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-
 
 | Path | Holds | Deployed by |
 |------|-------|-------------|
-| `infrastructure/terraform/sully/` | OpenTofu root: the B2 buckets. | GitHub Actions (`sully.yaml`), approved per apply |
+| `infrastructure/terraform/sully/` | OpenTofu root: the B2 buckets and the keys their consumers use. | GitHub Actions (`sully.yaml`), approved per apply |
 
 ## Credentials and vaults
 
@@ -22,7 +22,9 @@ Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-
 | `Homelab - Sully` | the owner's `op run`, and the `GitHub - sully` service account in CI | `Backblaze - Sully IaC` (all buckets, read and write: the provider's key), `Backblaze - Tofu Sully State` (a key restricted to the state bucket and the prefix `sully/`, with the bucket and region), `Tofu - Sully State` (state passphrase) |
 | `Homelab - Tom` | the cluster, through External Secrets | the bucket-restricted key each consumer on `tom` uses, such as Longhorn's |
 
-- **Consumers' keys are made by hand, not by `sully`.** OpenTofu could create a bucket-restricted `b2_application_key`, but its secret would then sit in `sully`'s state and would have to be written into the consumer's vault, so `sully` would write to `Homelab - Tom`. A key made by hand in the B2 web UI, restricted to one bucket, keeps every vault read by one reader only.
+- **Consumers' keys are created by `sully`, and their secret is copied once by hand** (owner, 2026-12-07). Each is a `b2_application_key` restricted to its bucket with only the capabilities its consumer needs, so the limits are in code and reviewed in pull requests. After the apply the owner copies the secret from `sully`'s sensitive outputs into the consumer's vault, again at each rotation. The secret also sits in `sully`'s state, which is encrypted before upload. `sully` never writes to another vault: that would need its CI service account to have write access to `Homelab - Tom`, which could then read or change every cluster secret.
+- **Rotating a consumer's key** means replacing it: B2 keys cannot be edited, so `otofu apply -replace=b2_application_key.<name>` (or a pull request that changes one of its forcing attributes) creates a new key and deletes the old one, and the consumer fails until the new secret is copied into its vault.
+- **The provider's key needs `writeKeys` and `deleteKeys`** besides the bucket capabilities, or applies that create or replace consumers' keys fail; a plan cannot tell.
 - **`sully` has its own state key**, separate from `casper`'s `Backblaze - Tofu Casper State`: both reach the same state bucket, but each only under its own prefix (see [State](#state)). Each location can be revoked alone, and neither can read or overwrite the other's state.
 - `op.env` holds only `op://` references, as in [casper](casper.md#credentials-and-the-two-vaults); the vault name appears only there.
 
