@@ -15,7 +15,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **ClusterIssuer** | cert-manager resource that issues certificates cluster-wide. `cloudflare-issuer` uses Let's Encrypt ACME with a Cloudflare DNS-01 solver. |
 | **MetalLB pool** | An `IPAddressPool` (+ `L2Advertisement`) of LAN IPs MetalLB assigns to `LoadBalancer` services — bare metal's stand-in for a cloud LB. Pool `basic` = `192.168.1.18`, `192.168.1.19`. |
 | **Gateway / HTTPRoute** | Gateway API resources. A `Gateway` binds listeners (`web`/HTTP, `websecure`/HTTPS+TLS) to the `traefik` class; `HTTPRoute`s attach hostnames and routing/redirect rules to it. |
-| **Longhorn** | Distributed block storage providing dynamic PVs. Default class `longhorn-single-replica` keeps one replica (single worker). |
+| **Longhorn** | Distributed block storage providing dynamic PVs. Default class `longhorn-encrypted` (one replica, LUKS-encrypted); `longhorn-single-replica` keeps one replica (single worker). |
 | **ImagePolicy** | Flux rule selecting the wanted image tag from a scanned `ImageRepository` — pihole uses CalVer `YYYY.MM.RELEASE`, newest wins. |
 | **ImageUpdateAutomation** | Flux resource that rewrites the `# {"$imagepolicy": ...}`-marked tag in the repo and pushes the change to an image-automation branch. |
 | **`image-automation-<cluster>-<app>`** | Branch naming for Flux image bumps (e.g. `image-automation-tom-pihole`). CI parses it into a PR title and deletes the branch on merge. |

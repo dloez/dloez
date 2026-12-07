@@ -10,3 +10,5 @@ resources:
   - traefik-service.yaml
   - longhorn-gateway.yaml
   - longhorn-single-replica-storageclass.yaml
+  - longhorn-crypto-externalsecret.yaml
+  - longhorn-encrypted-storageclass.yaml

@@ -115,8 +115,18 @@ What it taught, still true for any workload here:
 
 ## Storage
 
-Longhorn provides dynamic block storage. The default `StorageClass`, `longhorn-single-replica`, sets `numberOfReplicas: 1`.
+Longhorn provides dynamic block storage. The default `StorageClass` is `longhorn-encrypted`: one replica, encrypted (owner, 2026-12-07).
 
+| Class | Replicas | Encrypted | Use |
+|-------|----------|-----------|-----|
+| `longhorn-encrypted` | 1 | yes | default; every new volume |
+| `longhorn-single-replica` | 1 | no | volumes created before 2026-12-07 (`dj-data`) |
+| `longhorn` | 3 | no | the chart's own class; never used |
+
+- **Encrypted by default because the volumes leave the house.** Longhorn backs every volume up to `sully` ([sully](sully.md)); a backup of an encrypted volume stays encrypted, so B2 holds only ciphertext and a leaked bucket key reads nothing. Longhorn encrypts with LUKS (`aes-xts-plain64`), worker1's CPU has the ARMv8 AES instructions, and an encrypted test volume attached and wrote on Talos 1.14 (2026-12-07): Talos ships `dm_crypt`, and Longhorn handles the rest.
+- **One key for every volume.** The passphrase lives in the `Longhorn - Volume Encryption` item of `Homelab - Tom` (with a copy in the owner's private vault) and reaches Longhorn as `Secret/longhorn-crypto` through an `ExternalSecret` whose `deletionPolicy: Retain` keeps the Secret if the item vanishes. **Losing it makes every encrypted volume and every backup of one unreadable.** A PVC on the class stays `Pending` until that Secret exists.
+- **Existing volumes cannot be encrypted in place.** `dj-data` stays on `longhorn-single-replica` until it is migrated by copying its data to a new volume.
+- **The chart's own `longhorn` class still exists but is never the default** (`persistence.defaultClass: false`). The chart marks it default unless told otherwise, and it asks for 3 replicas, which one worker can never place. Until 2026-12-07 it was the cluster's default by mistake. `longhorn-manager` renders it from the chart's `longhorn-storageclass` ConfigMap, so it changes only through Helm values.
 - With a **single worker**, cross-node replication is impossible — extra replicas would only duplicate data on the same disk. One replica is the honest setting and saves space.
 - Trade-off: no in-cluster redundancy; losing the worker's disk loses volume data. Acceptable for a homelab, and the worker reserves a Talos user volume (`persistent-cluster-data`) for it.
 - **worker1's drive is the weak point: a DRAM-less QLC NVMe that stalls under sustained write load.** All replicas run in the one `instance-manager` process on worker1, so a stall takes every volume down at once, ext4 journals abort, and Longhorn auto-salvages them on recovery. It happened several times in 2026 while the gnosis app was running, in two forms:
