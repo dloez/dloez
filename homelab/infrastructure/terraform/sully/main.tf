@@ -30,3 +30,39 @@ resource "b2_application_key" "tom_longhorn" {
     "deleteFiles",
   ]
 }
+
+resource "b2_bucket" "tom_pkmn_staging" {
+  bucket_name = "dloez-tom-pkmn-staging"
+  bucket_type = "allPrivate"
+
+  default_server_side_encryption {
+    mode      = "SSE-B2"
+    algorithm = "AES256"
+  }
+
+  cors_rules {
+    cors_rule_name     = "pkmn-staging"
+    allowed_origins    = ["https://staging.pkmn.enbraile.vip"]
+    allowed_operations = ["s3_head", "s3_put", "s3_get"]
+    allowed_headers    = ["*"]
+    expose_headers     = ["ETag"]
+    max_age_seconds    = 3600
+  }
+
+  lifecycle_rules {
+    file_name_prefix                                       = ""
+    days_from_hiding_to_deleting                           = 1
+    days_from_starting_to_canceling_unfinished_large_files = 1
+  }
+}
+
+resource "b2_application_key" "tom_pkmn_staging" {
+  key_name   = "dloez-tom-pkmn-staging"
+  bucket_ids = [b2_bucket.tom_pkmn_staging.bucket_id]
+  capabilities = [
+    "listAllBucketNames",
+    "listFiles",
+    "readFiles",
+    "writeFiles",
+  ]
+}

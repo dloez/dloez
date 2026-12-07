@@ -37,9 +37,13 @@ Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-
 | Bucket | For | Settings |
 |--------|-----|----------|
 | `dloez-tom-backups` | Longhorn backups of `tom`'s volumes | private, SSE-B2, keep only the last version |
+| `dloez-tom-pkmn-staging` | the `enbraile` pkmn site's files at staging (`pkmn-staging` on `tom`), a scratch copy of its production bucket; delete after the pkmn cutover | private, SSE-B2, keep only the last version, CORS for `https://staging.pkmn.enbraile.vip` alone, no `prevent_destroy` |
 
 - **Keep only the last version** (`days_from_hiding_to_deleting = 1`). B2 keeps every version of a file by default, so a delete through the S3 API may only hide a file. With this rule a hidden or replaced version is deleted a day later, so Longhorn's own retention really frees space. Unfinished large uploads are cancelled after a day.
-- **`prevent_destroy`** on every bucket: removing one from the code fails the plan instead of deleting backups.
+- **`prevent_destroy`** on every bucket but scratch ones: removing one from the code fails the plan instead of deleting backups.
+- **CORS only where a browser needs it.** Browsers upload to and download from `dloez-tom-pkmn-staging` with presigned URLs, so its rule allows `s3_head`, `s3_put` and `s3_get`, any header, the `ETag` exposed, for the staging frontend's origin and nothing else. It is a copy of the rule the `enbraile` repo gives its production bucket.
+- **Scratch buckets meant to be deleted, such as `dloez-tom-pkmn-staging`, carry no `prevent_destroy`.** A bucket must be emptied before it is removed from the code: B2 refuses to delete a bucket that holds files, so the apply would fail.
+- **`dloez-tom-pkmn-staging`'s key holds only what the pkmn API's S3 calls need** (Backblaze's [S3-compatible app keys](https://www.backblaze.com/docs/cloud-storage-s3-compatible-app-keys)): `listFiles` for listing objects and open multipart uploads, `readFiles` for reads, heads and presigned downloads, `writeFiles` for puts, multipart uploads (presigned parts included), aborts and deletes by name, which B2 turns into hidden versions that the lifecycle rule removes, and `listAllBucketNames`, which Backblaze requires of a bucket-restricted key for S3 SDKs. No `deleteFiles`, which only deletes a specific version, and no `listBuckets`.
 - **Known gap:** the consumer's key needs delete rights for its retention, so a compromised cluster could delete its own backups. B2 Object Lock would stop that but conflicts with Longhorn's retention; accepted for now (2026-12-07).
 
 ## Cost
