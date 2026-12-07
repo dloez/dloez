@@ -15,7 +15,7 @@ Each stage produces the API types or running controllers the next one needs, so 
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
 | configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, external-dns (Helm), MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
-| apps | `apps/tom` | pihole, dj, showdown, pangolin | — |
+| apps | `apps/tom` | pihole, dj, showdown, pangolin, home-api-staging | — |
 
 - The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
@@ -59,7 +59,7 @@ pihole's container tag is updated by Flux, but changes land through a reviewed P
 Decisions:
 
 - **PR-gated, not auto-merged** — for pihole. A homelab still wants a human glance at an image bump before it hits the only DNS server on the network.
-- **dj and showdown are the exception: their automations push straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`, and `lyrics-timer` beside it for `ghcr.io/dloez/enbraile-lyrics-timer`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. This works under the `main` ruleset only because Flux pushes with its deploy key, which the ruleset lets bypass (see [conventions](../../general/reference/conventions.md#pull-requests)); their review gate is `enbraile`'s own `main`. `ImageUpdateAutomation/showdown` (`clusters/tom/showdown-image-automation.yaml`) does the same for `ghcr.io/dloez/enbraile-showdown`. Each automation carries a `policySelector` on its policy's `app` label; without it, the pihole automation would also rewrite dj's tag onto the pihole PR branch, since both scan `homelab/apps/tom`.
+- **dj and showdown are the exception: their automations push straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`, and `lyrics-timer` beside it for `ghcr.io/dloez/enbraile-lyrics-timer`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. This works under the `main` ruleset only because Flux pushes with its deploy key, which the ruleset lets bypass (see [conventions](../../general/reference/conventions.md#pull-requests)); their review gate is `enbraile`'s own `main`. `ImageUpdateAutomation/showdown` (`clusters/tom/showdown-image-automation.yaml`) does the same for `ghcr.io/dloez/enbraile-showdown`, and `ImageUpdateAutomation/home-api` (`clusters/tom/home-api-image-automation.yaml`) for `ghcr.io/dloez/enbraile-home-api`. Each automation carries a `policySelector` on its policy's `app` label; without it, the pihole automation would also rewrite dj's tag onto the pihole PR branch, since both scan `homelab/apps/tom`.
 - The `image-automation-<cluster>-<app>` convention encodes enough for CI to generate the PR title and to scope branch cleanup.
 
 ## The dj app
@@ -86,6 +86,16 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 ## The pangolin app
 
 The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart. It dials out, so like dj and showdown it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
+
+## The home-api-staging app
+
+The `enbraile` root site's sign-in API (Better Auth over a SQLite file of its own) at staging, `api-staging.enbraile.vip`, while the `enbraile` apps move from Vercel and Neon to `tom`. One Node pod in namespace `home-staging`. Its owning docs are in the `enbraile` repo (`docs/home/site/`, and `docs/general/explanation/hosting.md` for the move).
+
+- **Public through `casper`, not Funnel.** Its name sits under `enbraile.vip`, where the apps' sign-in cookie lives, so it is the blueprint resource `home-api-staging` targeting `home-api.home-staging.svc.cluster.local:8080`, with Pangolin's SSO off since the API signs people in itself. Pangolin's health check and the pod's readiness probe both use `/api/health`, which answers without credentials.
+- **A SQLite file on a 1 Gi `longhorn-encrypted` volume (`home-api-data`, backed up nightly with every other volume), opened by one process,** so `Recreate` and one replica: the old pod closes the file before the new one opens it. The app runs its migrations at start, and closes the file on `SIGTERM`, folding its write-ahead log back in.
+- **Its data is a staging copy**, converted from production's Postgres and loaded onto the volume with the Deployment at 0 replicas (the `enbraile` repo's `docs/home/site/how-to/run-the-api-on-tom.md`). Production stays on Vercel and Neon until the `enbraile` cutover.
+- **Secrets from the `Enbraile - Home API Staging` 1Password item** (`better-auth-secret`, `discord-client-id`, `discord-client-secret`). The auth secret is staging's own, and the cookie prefix `enbraile-staging`, so staging never reads or writes production's sign-in cookie.
+- **A memory limit and no CPU limit**, as the gnosis lessons below say, and a read-only root filesystem: the app writes only to `/data`.
 
 ## External DNS
 

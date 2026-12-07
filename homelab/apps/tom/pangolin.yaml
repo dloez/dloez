@@ -112,4 +112,18 @@ spec:
           fileName: config.json
         blueprintFile: /etc/pangolin/blueprint/blueprint.yaml
         blueprintData: |
-          public-resources: {}
+          public-resources:
+            home-api-staging:
+              name: home-api-staging
+              mode: http
+              full-domain: api-staging.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: home-api.home-staging.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: home-api.home-staging.svc.cluster.local
+                    port: 8080
+                    path: /api/health

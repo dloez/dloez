@@ -1,0 +1,140 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: home-staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: home-api-staging-enbraile
+  namespace: home-staging
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+  data:
+    - secretKey: BETTER_AUTH_SECRET
+      remoteRef:
+        key: Enbraile - Home API Staging/better-auth-secret
+    - secretKey: DISCORD_CLIENT_ID
+      remoteRef:
+        key: Enbraile - Home API Staging/discord-client-id
+    - secretKey: DISCORD_CLIENT_SECRET
+      remoteRef:
+        key: Enbraile - Home API Staging/discord-client-secret
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-api-data
+  namespace: home-staging
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-encrypted
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-api
+  namespace: home-staging
+  labels:
+    app: home-api
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: home-api
+  template:
+    metadata:
+      labels:
+        app: home-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: home-api
+          image: ghcr.io/dloez/enbraile-home-api:main-20261207183611-537bb28 # {"$imagepolicy": "flux-system:home-api"}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SQLITE_PATH
+              value: '/data/home.db'
+            - name: BETTER_AUTH_URL
+              value: 'https://api-staging.enbraile.vip'
+            - name: AUTH_COOKIE_PREFIX
+              value: 'enbraile-staging'
+            - name: AUTH_COOKIE_DOMAIN
+              value: 'enbraile.vip'
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-staging-enbraile
+                  key: BETTER_AUTH_SECRET
+            - name: DISCORD_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-staging-enbraile
+                  key: DISCORD_CLIENT_ID
+            - name: DISCORD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-staging-enbraile
+                  key: DISCORD_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: home-api-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: home-api
+  namespace: home-staging
+spec:
+  selector:
+    app: home-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
