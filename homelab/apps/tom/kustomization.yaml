@@ -6,3 +6,4 @@ resources:
   - dj.yaml
   - showdown.yaml
   - pangolin.yaml
+  - home-api-staging.yaml
