@@ -28,7 +28,7 @@ Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week p
 
 ### Rename casper's GitHub environment to `casper`
 
-Environments are named after their location in lowercase (`sully`, 2026-12-07), but casper's is `Casper`. GitHub cannot rename an environment, and it silently creates a missing one without protection when a workflow references it, so do it when no `Casper OpenTofu` run is queued: delete `Casper`, create `casper` at once with the owner as required reviewer and deployments limited to `main`, then change `environment: Casper` in `.github/workflows/casper.yaml` and every `Casper` environment mention in the docs (`ci.md`, `create-casper.md`, `change-casper.md`) in one pull request. Names match case-insensitively, so the old workflow keeps working in between. Do it once the tom backups work is done.
+Environments are named after their location in lowercase (`sully`, 2026-12-07), but casper's is `Casper`. GitHub cannot rename an environment, and it silently creates a missing one without protection when a workflow references it, so do it when no `Casper OpenTofu` run is queued: delete `Casper`, create `casper` at once with deployments limited to `main` and no required reviewer, then change `environment: Casper` in `.github/workflows/casper.yaml` and every `Casper` environment mention in the docs (`ci.md`, `create-casper.md`, `change-casper.md`) in one pull request. Names match case-insensitively, so the old workflow keeps working in between. Do it once the tom backups work is done.
 
 ### Decide where non-secret identifiers live: git or 1Password
 

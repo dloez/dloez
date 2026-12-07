@@ -26,7 +26,7 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 | Path | Holds | Deployed by |
 |------|-------|-------------|
-| `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), approved per apply |
+| `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), applied on merge |
 | `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik and CrowdSec config. No secrets. | `casper-sync` on the server, pulling `main` |
 
 `apps/casper/` sits beside `apps/tom/` but Flux never reads it: Flux's `apps` Kustomization points at `apps/tom` only. Its YAML is still formatted by the [format workflow](../../general/reference/ci.md) like the rest of `homelab/`.
@@ -91,7 +91,7 @@ Failure cases:
 
 ## Deploying from GitHub Actions
 
-`casper.yaml` plans every pull request that touches the OpenTofu root and applies on `main` after approval. Details are in the [CI reference](../../general/reference/ci.md#casperyaml--casper-opentofu). The repository is public, which shapes it (2026-12-07):
+`casper.yaml` plans every pull request that touches the OpenTofu root and applies on `main` once it is merged. Details are in the [CI reference](../../general/reference/ci.md#casperyaml--casper-opentofu). The repository is public, which shapes it (2026-12-07):
 
 - **No `pull_request_target`**, so a pull request never runs with secrets on code from a fork. Fork pull requests get no secrets anyway, and the plan job is skipped for them rather than failing.
 - **The plan job posts its plan as one pull request comment**, rewritten on each run, and never saves it as an artifact; it is the only job with `pull-requests: write`.
