@@ -28,7 +28,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 | Area | What | Docs |
 |------|------|------|
-| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`. | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
+| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the Hetzner VPS location `casper` (OpenTofu + pulled Compose stack). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
 | `terminal/` | Portable zsh/starship dotfiles + `install.sh` bootstrap + CI. | [terminal/CLAUDE.md](terminal/CLAUDE.md), [docs/terminal/](docs/terminal/index.md) |
 | `scripts/` | Repo tooling (e.g. `add-yaml-markers.sh`), run by CI. | [docs/general/reference/ci.md](docs/general/reference/ci.md) |
 
@@ -49,6 +49,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 ## Secrets
 
+- NEVER commit OpenTofu state, `*.tfvars`, `backend.hcl` or plan files; each root's `.gitignore` covers them. Values that are personal but not secret (emails, SSH public keys, home IPs) stay out of git too: they live in 1Password and reach OpenTofu as `sensitive` variables.
 - NEVER commit Talos `secrets.yaml`, `talosconfig`, or generated node configs (`controlplane*.yaml`, `worker*.yaml`), `**/id_rsa`, or any real secret.
 - Cluster secrets are delivered via 1Password + the External Secrets Operator, not checked into git.
 - The repo is public. Docs and commit messages must not reveal financial details (amounts held, staked or earned, wallet addresses, account or validator identifiers) or other personal information.
@@ -60,6 +61,9 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | Terminal install test (clean container) | `sh terminal/test.sh` |
 | Terminal assertions | `sh terminal/verify.sh` |
 | Shell lint | `shellcheck --severity=warning terminal/install.sh terminal/test.sh terminal/verify.sh terminal/config/claude/cc-resume terminal/config/claude/statusline.sh terminal/config/claude/hooks/stop-failure.sh` |
+| OpenTofu roots (format + validate; CI also plans) | `tofu fmt -check -recursive homelab/infrastructure/terraform` and, in each root, `tofu init -backend=false && tofu validate` |
+| casper shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/casper/*.sh homelab/infrastructure/terraform/casper/files/*.sh` |
+| casper stack | `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 
 ## Work in Progress

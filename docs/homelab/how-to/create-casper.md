@@ -1,0 +1,133 @@
+# Create casper
+
+Build `casper`, the Hetzner server that runs Pangolin as the public front door for `*.enbraile.vip`, from nothing to a dashboard at `https://pangolin.enbraile.vip` with a valid certificate, then hand it to GitHub Actions. Connecting `tom` with a site connector is a later step. For why it is built this way, see [casper](../explanation/casper.md).
+
+GitHub Actions creates the server; the owner's machine only opens SSH once, to read the first-login token that Pangolin prints to its log. Every later change goes through a pull request ([change casper](change-casper.md)).
+
+Local `tofu` commands run from `homelab/infrastructure/terraform/casper/`, wrapped in `op run --env-file=op.env`, which resolves every credential and setting from the `Homelab - Casper` vault. The vault name appears only in `op.env`; if the vault is named differently, that file is the one place to change. Define the wrapper once per shell:
+
+```sh
+cd homelab/infrastructure/terraform/casper
+otofu() { op run --env-file=op.env -- tofu "$@"; }
+otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
+```
+
+## Prerequisites
+
+- OpenTofu 1.10 or newer, `jq`, `dig` and `curl`, and the 1Password CLI signed in to an account that can manage the `Homelab - Casper` vault.
+- For SSH from WSL2 on Windows: 1Password for Windows signed in with its SSH agent turned on (Settings → Developer → Use the SSH agent), Windows' OpenSSH client (`ssh.exe`), and WSL interop enabled. See [Log in over SSH](#log-in-over-ssh).
+- Hetzner Cloud, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
+- The change that adds `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper/` and `.github/workflows/casper.yaml` open as a pull request, not yet merged.
+
+## Steps
+
+1. **Create the vault.** In 1Password, create the vault `Homelab - Casper`. Every item below goes in it.
+
+2. **Create the Hetzner project and token.** The API cannot create projects. In the [Hetzner Console](https://console.hetzner.com/), create a project named `casper`, open Security → API tokens and generate a **Read & Write** token. Save it as the item `Hetzner - IaC token`, token in the `password` field.
+
+3. **Choose the server type.** The type has no default because its availability cannot be checked without a token. In the `casper` project, start creating a server in Helsinki and note the **smallest x86 type the Console offers** with at least 1 vCPU and 2 GB RAM, Pangolin's minimum; then cancel. Cost-optimized types (CX) may not be orderable at all (on 2026-12-07 the Console offered none, and the cheapest type was about €6 a month), and Arm (CAX) is not wanted. Put it in `homelab/infrastructure/terraform/casper/casper.auto.tfvars` on the pull request's branch, replacing the placeholder; it is not secret, since every plan shows it. The type can be changed later in place, keeping the data and the IPs.
+
+4. **Create casper's Cloudflare token.** In Cloudflare, My Profile → API Tokens → Create Token → Custom token with permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, zone resources **Include → Specific zone → `enbraile.vip`**. Save it as the item `Cloudflare - Casper DNS Token`, token in the `password` field. Do not reuse the cluster's `Cloudflare - Cert Manager Token`.
+
+5. **Create the state bucket and its key.** This is the only bucket created by hand, because OpenTofu's state cannot live in a bucket its own code creates; every other bucket is created by IaC ([casper → State](../explanation/casper.md#state)). In Backblaze, create a **private** B2 bucket for OpenTofu state, keeping the default lifecycle (all versions kept, so an overwritten state can be restored). Create an application key restricted to that bucket with read and write access. Save an item `Backblaze - Tofu State` with fields `key-id` (the keyID), `application-key` (the key), `bucket` (the bucket's name) and `region` (the part between `s3.` and `.backblazeb2.com` in the bucket's S3 endpoint, for example `eu-central-003`). The endpoint itself is not stored: `tofu-init.sh` builds it as `https://s3.<region>.backblazeb2.com`, the form Backblaze documents.
+
+6. **Create the state passphrase.** Save a generated password of at least 32 characters as a Password item `Tofu - Casper State`, field `password`. Losing it makes the state unreadable.
+
+7. **Create the SSH key in 1Password.** In 1Password, New Item → SSH Key → Generate a New Key, type Ed25519, titled `Casper - SSH Key`, in `Homelab - Casper` (or `op item create --category ssh --title "Casper - SSH Key" --vault "Homelab - Casper"`). OpenTofu reads its public key through `op.env`; check that the field name matches by running `op read "op://Homelab - Casper/Casper - SSH Key/public key"`, which must print one `ssh-ed25519 …` line. If 1Password labels the field differently, fix that one line in `op.env`.
+
+8. **Create the CI service account.** In 1Password, Developer → Service Accounts, create `GitHub - casper` with **read-only** access to `Homelab - Casper` and nothing else. Copy its token; it is shown once.
+
+9. **Give GitHub the token and the gate.** In the repository's Settings:
+    - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
+    - Environments: create `Casper`, add the owner as a **required reviewer** and limit deployment branches to `main`. It holds no secret; it only makes the apply wait for approval. No environment exists for planning.
+
+10. **Merge the change that adds casper.** `casper.auto.tfvars` must hold the type from step 3, not the placeholder. The pull request's `Casper OpenTofu` plan must show the SSH key, the firewall (no SSH rule), two primary IPs, the server with backups and protection on, and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and waits; approve the `apply` job. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+
+11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
+
+    ```sh
+    curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision
+    ```
+
+12. **Open SSH from this machine** (the only local apply in this guide):
+
+    ```sh
+    otofu_init
+    otofu apply -var "ssh_allowed_cidrs=[\"$(curl -s https://ipv4.icanhazip.com)/32\"]"
+    IP=$(otofu output -raw ipv4)
+    ssh root@$IP 'cloud-init status --wait; cd /srv/pangolin && docker compose ps'
+    ```
+
+    `pangolin`, `gerbil`, `traefik` and `crowdsec` should be running, with `pangolin`, `traefik` and `crowdsec` healthy.
+
+13. **Read the setup token.** Pangolin prints it to its log until the first admin exists:
+
+    ```sh
+    ssh root@$IP 'cd /srv/pangolin && docker compose logs pangolin' | grep -A1 'SETUP TOKEN'
+    ```
+
+14. **Create the admin account.** Open `https://pangolin.enbraile.vip/auth/initial-setup`, paste the token, and set the admin email and a strong password. Save them as a Login item `Pangolin - Casper Admin`. Then create the organization when the dashboard asks. Until this is done anyone who reads the log could claim the dashboard, so do it straight after first boot.
+
+15. **Close SSH.** Apply without the variable; only the firewall changes:
+
+    ```sh
+    otofu apply
+    ```
+
+## Verification
+
+- The records are DNS-only and point at the server (the answers are the outputs `ipv4` and `ipv6`, not Cloudflare addresses):
+
+  ```sh
+  dig +short A pangolin.enbraile.vip
+  dig +short AAAA pangolin.enbraile.vip
+  ```
+
+- The dashboard answers over HTTPS with a Let's Encrypt certificate, plain HTTP redirects, and the response names the deployed commit:
+
+  ```sh
+  curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.enbraile.vip/
+  curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://pangolin.enbraile.vip/
+  curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision
+  echo | openssl s_client -connect pangolin.enbraile.vip:443 -servername pangolin.enbraile.vip 2>/dev/null | openssl x509 -noout -issuer -dates
+  ```
+
+  Expect `200`, a `30x` to `https://pangolin.enbraile.vip/`, the last commit that touched `homelab/apps/casper/`, and an issuer of Let's Encrypt. Let's Encrypt sends no expiry emails, so this check is how an expiring certificate is noticed; the account's contact is `info@dloez.dev`, set in `apps/casper/config/traefik/traefik_config.yml`.
+
+- SSH is closed: `nc -vz -w 5 $IP 22` times out.
+- Backups are on: the server's Backups tab in the Hetzner Console shows them enabled (the first one appears within a day).
+- Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
+- **Optional, the proxy end to end without `tom`:** Pangolin's *local* site serves resources running on the server itself, with no tunnel. Add `"whoami.enbraile.vip"` to `local.app_hostnames` in `dns.tf` and apply, open SSH (see below), then:
+  1. Start a throwaway backend on the stack's network: `ssh root@$IP docker run -d --name whoami --network pangolin_frontend docker.io/traefik/whoami:v1.12.0`.
+  2. In the dashboard, add a site of type **Local**, then a public HTTP resource `whoami.enbraile.vip` on it with target `http://whoami:80`, and turn its authentication off for the test.
+  3. `curl -sS https://whoami.enbraile.vip/` prints the request as whoami saw it.
+  4. WebSockets: `curl -sS -o /dev/null -w '%{http_code}\n' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' --max-time 5 https://whoami.enbraile.vip/echo` prints `101` if upgrades pass through.
+  5. Clean up: delete the resource and the site in the dashboard, `ssh root@$IP docker rm -f whoami`, remove the hostname, close SSH, and apply.
+
+## Log in over SSH
+
+The private key stays in 1Password. Two ways work from WSL2, where the Linux `op` CLI is signed in by hand and the 1Password desktop app is not integrated:
+
+- **Recommended: the 1Password SSH agent through Windows' `ssh.exe`.** WSL hands the connection to the Windows `ssh.exe`, which uses the agent of 1Password for Windows; the key never touches the WSL disk, and 1Password asks to approve its use once per terminal session. Add `alias ssh='ssh.exe'` to `~/.bashrc` or `~/.zshrc`, and run `sync-host.sh` as `SSH=ssh.exe ./sync-host.sh …`. `ssh-add.exe -l` lists the key when it works; any SSH config belongs in `%USERPROFILE%\.ssh\config`, not WSL's.
+- **Fallback: load the key into WSL's own agent for an hour** when the Windows agent is not available. `op read` gives the private key in OpenSSH format, which `ssh-add` reads from standard input without writing it to disk:
+
+  ```sh
+  eval "$(ssh-agent -s)"
+  op read "op://Homelab - Casper/Casper - SSH Key/private key?ssh-format=openssh" | ssh-add -t 3600 -
+  ```
+
+## Open SSH temporarily
+
+SSH is closed by default and is only ever opened from the owner's machine, never from CI, because the allow-list would put the home IP in a public log. Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again.
+
+```sh
+otofu apply -var "ssh_allowed_cidrs=[\"$(curl -s https://ipv4.icanhazip.com)/32\"]"
+ssh root@$(otofu output -raw ipv4)
+otofu apply
+```
+
+If SSH is unreachable even when open, use the Hetzner Console fallback: on the server's page, Rescue → **Reset root password** (root has none, since login is key-only), then log in on the **Console** (web terminal). Password login works there because only `sshd` refuses passwords.
+
+---
+
+Up: [Homelab index](../index.md) · Related: [casper](../explanation/casper.md), [Change casper](change-casper.md), [Restore casper](restore-casper.md)

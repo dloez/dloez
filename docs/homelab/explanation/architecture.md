@@ -89,6 +89,7 @@ external-dns publishes the `enbraile.vip` records that live workloads declare, s
 
 - **`crd` source only.** It reads `DNSEndpoint` objects and ignores Services, Gateways and Ingresses, so nothing publishes a record unless it says so explicitly.
 - **`upsert-only`.** It never deletes. The hand-made records (the apex, `pkmn`, `dj`, `zombies`) are safe, and deleting a `DNSEndpoint` leaves its record behind, to remove by hand.
+- **Records for `casper` are not external-dns's.** `pangolin.enbraile.vip` and the API hostnames behind it are owned by the Cloudflare provider in `infrastructure/terraform/casper/`, so `casper` does not depend on the cluster; never declare them in a `DNSEndpoint` too. See [casper](casper.md#dns).
 - **Never proxied.** Every record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches. Never pass `--cloudflare-proxied` or set the proxied annotation.
 - **TXT registry with owner `tom` and prefix `_externaldns.`** The ownership TXT record cannot share a name with a CNAME, so the prefix moves it aside.
 - **It shares cert-manager's Cloudflare token** (1Password item `Cloudflare - Cert Manager Token`), which must hold Zone:Read and DNS:Edit on every zone external-dns or cert-manager touches. Each namespace gets its own `ExternalSecret` copy of it.

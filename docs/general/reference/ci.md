@@ -1,6 +1,6 @@
 # CI
 
-Three GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
+Four GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
 
 ## `flux-image-update-pr.yaml` — Flux auto image update
 
@@ -22,6 +22,19 @@ Enforces the YAML conventions on PRs (see [conventions.md](conventions.md)): a m
 
 - **Ordering:** prettier runs only when the marker job pushed nothing. If markers were added, the marker commit re-triggers the workflow; prettier runs on that next pass. So a PR needing both fixes takes two workflow runs to settle.
 - Expect bot commits on your PR — pull before pushing more.
+
+## `casper.yaml` — Casper OpenTofu
+
+Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (see [casper](../../homelab/explanation/casper.md)). Runs on pull requests and pushes to `main` that touch the root or the workflow, and on manual dispatch. `check` runs `tofu fmt -check` and `validate` with no credentials; `plan` initialises the B2 backend and plans; `apply` re-plans and applies, on `main` only. Changes to `homelab/apps/casper/` do not run it: the server pulls those itself.
+
+### Gotchas
+
+- **One environment, for the job that deploys.** An environment is only for a job that actually deploys (owner, 2026-12-07), so `plan` runs in none and `apply` runs in `Casper`, whose required reviewer approves every apply after reading the plan job's log, and which is limited to `main`. Both read one repository secret, `CASPER_OP_SERVICE_ACCOUNT_TOKEN`, passed to the 1Password CLI as `OP_SERVICE_ACCOUNT_TOKEN`, for a 1Password service account that can only read the `Homelab - Casper` vault; every other value comes from `op.env` through `op run`, as it does locally.
+- **Public repository.** Never `pull_request_target`. Fork pull requests get no secrets, so `plan` is skipped for them by its `if:` rather than failing. Plans stay in the job log, never in a PR comment or artifact. `ssh_allowed_cidrs` is never set in CI, so the owner's IP never reaches a log, and a CI apply closes SSH if it was opened locally. Sensitive variables print as `(sensitive value)`, and `op run` masks every value it resolved.
+- **The same-repo PR trust gap.** The token is a repository secret, so a workflow change on a branch of this repository could read it, and the vault it opens holds tokens that can write. Only the owner can push branches here; forks cannot. The owner chose this over read-only credentials for planning, which would close the gap at the cost of a second vault, three more tokens and a second service account (2026-12-07).
+- **One concurrency group, `casper-tofu`, never cancelled.** State locking is off on B2, so no two runs may overlap. A run waiting for approval holds the group, and GitHub keeps only the newest of the runs queued behind it.
+- **The apply job re-plans.** No plan file is passed between jobs, so what is applied is a fresh plan of the same commit, which can differ from the reviewed one only if something changed outside OpenTofu in between.
+- **Pinned:** actions by commit SHA, OpenTofu (`TOFU_VERSION`) and the 1Password CLI (`OP_CLI_VERSION`) exactly. `tofu_wrapper: false`, so output is plain.
 
 ## `test-install.yaml` — Test terminal install
 

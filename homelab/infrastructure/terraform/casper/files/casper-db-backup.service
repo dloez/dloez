@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy Pangolin's SQLite database to a consistent backup file
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/casper-db-backup

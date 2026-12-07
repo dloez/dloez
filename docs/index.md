@@ -14,7 +14,7 @@ Docs cover what code cannot: architecture, decisions, conventions, and gotchas.
 
 ## Homelab
 
-Talos + Flux GitOps Kubernetes, one cluster (`tom`).
+Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one Hetzner VPS location (`casper`) managed with OpenTofu.
 
 | Document | Type | Description |
 |----------|------|-------------|
@@ -24,6 +24,10 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`).
 | [homelab/how-to/bootstrap-cluster.md](homelab/how-to/bootstrap-cluster.md) | How-to | Stand up the `tom` cluster from bare Talos nodes to a reconciling Flux install. |
 | [homelab/how-to/upgrade-talos.md](homelab/how-to/upgrade-talos.md) | How-to | Upgrade both nodes to a newer yama6a Talos build, worker first. |
 | [homelab/how-to/recover-failed-talos-upgrade.md](homelab/how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous Talos build offline, keeping config and etcd. |
+| [homelab/explanation/casper.md](homelab/explanation/casper.md) | Explanation | Why the `enbraile.vip` APIs reach `tom` through `casper`, a Hetzner VPS running Pangolin, and how it keeps data, credentials and deploys. |
+| [homelab/how-to/create-casper.md](homelab/how-to/create-casper.md) | How-to | Create `casper` from nothing and hand it to GitHub Actions. |
+| [homelab/how-to/change-casper.md](homelab/how-to/change-casper.md) | How-to | Change `casper`'s stack, infrastructure or host files, and upgrade Pangolin. |
+| [homelab/how-to/restore-casper.md](homelab/how-to/restore-casper.md) | How-to | Restore `casper` from a Hetzner backup or a database copy, or rebuild it from nothing. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal
@@ -47,7 +51,7 @@ Repo-wide conventions and CI, shared by every area.
 | Document | Type | Description |
 |----------|------|-------------|
 | [general/reference/conventions.md](general/reference/conventions.md) | Reference | Commit/PR style, YAML markers + prettier, and the secrets policy. |
-| [general/reference/ci.md](general/reference/ci.md) | Reference | The three GitHub workflows and their gotchas. |
+| [general/reference/ci.md](general/reference/ci.md) | Reference | The four GitHub workflows and their gotchas. |
 
 ## Work in progress
 

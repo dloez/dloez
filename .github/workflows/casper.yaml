@@ -1,0 +1,104 @@
+name: Casper OpenTofu
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'homelab/infrastructure/terraform/casper/**'
+      - '.github/workflows/casper.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'homelab/infrastructure/terraform/casper/**'
+      - '.github/workflows/casper.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: casper-tofu
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: homelab/infrastructure/terraform/casper
+
+env:
+  TOFU_VERSION: '1.10.5'
+  OP_CLI_VERSION: '2.43.0'
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Format
+        run: tofu fmt -check -recursive
+      - name: Validate
+        run: |
+          tofu init -backend=false
+          tofu validate
+
+  plan:
+    needs: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.CASPER_OP_SERVICE_ACCOUNT_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
+        with:
+          version: ${{ env.OP_CLI_VERSION }}
+      - name: Init
+        run: op run --env-file=op.env -- ./tofu-init.sh
+      - name: Plan
+        run: op run --env-file=op.env -- tofu plan -no-color
+
+  apply:
+    needs: plan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: Casper
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.CASPER_OP_SERVICE_ACCOUNT_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
+        with:
+          version: ${{ env.OP_CLI_VERSION }}
+      - name: Init
+        run: op run --env-file=op.env -- ./tofu-init.sh
+      - name: Apply
+        run: op run --env-file=op.env -- tofu apply -auto-approve -no-color

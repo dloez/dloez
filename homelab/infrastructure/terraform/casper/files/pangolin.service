@@ -1,0 +1,18 @@
+[Unit]
+Description=Pangolin stack (Pangolin, Gerbil, Traefik, CrowdSec)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/casper-sync/current
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/local/sbin/casper-render /var/lib/casper-sync/current /srv/pangolin
+WorkingDirectory=/srv/pangolin
+ExecStart=/usr/bin/docker compose up --detach --wait --wait-timeout 300 --remove-orphans
+ExecStop=/usr/bin/docker compose down
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target

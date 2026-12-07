@@ -1,0 +1,67 @@
+# Change casper
+
+Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Traefik or CrowdSec config), the infrastructure (DNS hostnames, server type, firewall), or the host files cloud-init wrote. For why changes flow this way, see [casper](../explanation/casper.md#stack-updates-are-pulled-like-flux).
+
+| What changes | Where | How it reaches the server |
+|--------------|-------|---------------------------|
+| Stack: Compose, images, Pangolin/Traefik/CrowdSec config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
+| Infrastructure: hostnames, server type, firewall | `homelab/infrastructure/terraform/casper/*.tf` | GitHub Actions plans the pull request and applies on `main` after approval |
+| Host files: `casper-sync`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
+
+## Prerequisites
+
+- The `otofu` and `otofu_init` wrappers from [create casper](create-casper.md), for the local steps.
+- Approval rights on the `casper` GitHub environment.
+
+## Change the stack
+
+1. Edit `homelab/apps/casper/` on a branch and open a pull request. Nothing in it may be secret; the placeholders `@@TRAEFIK_CONFIG_TOKEN@@` and `@@CASPER_REVISION@@` are filled in on the server.
+2. Check it locally the way the server will: `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` fails only on a broken file (the missing `secrets/` files are fine).
+3. Merge. Within about five minutes `casper-sync` validates the new tree, copies the database, restarts the stack and waits for it to be healthy, or rolls back.
+4. Confirm the server runs the merge commit: `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision`. If it still shows the previous commit after ten minutes, the change was rejected or rolled back; open SSH and read `journalctl -u casper-sync`.
+
+## Upgrade Pangolin, Gerbil, Traefik or CrowdSec
+
+1. Read the release notes of the target [Pangolin release](https://github.com/fosrl/pangolin/releases) and its `server/setup/migrationNotes/` for config changes. Database migrations run on start and cannot be undone.
+2. Take the versions the installer of that release uses: Traefik in `install/config/docker-compose.yml`, the CrowdSec bouncer plugin in `install/config/crowdsec/traefik_config.yml`, and the newest [Gerbil](https://github.com/fosrl/gerbil/releases) and [Badger](https://github.com/fosrl/badger/releases) releases.
+3. Resolve each image's multi-arch digest:
+
+   ```sh
+   docker buildx imagetools inspect docker.io/fosrl/pangolin:<version> --format '{{json .Manifest.Digest}}'
+   ```
+
+4. Update the `image:` lines (tag and digest) in `homelab/apps/casper/docker-compose.yml`, the plugin versions in `config/traefik/traefik_config.yml`, and anything the migration notes require, then follow [Change the stack](#change-the-stack). `casper-sync` keeps the database as it was before the upgrade in `/srv/pangolin/backup/db-before-<commit>.sqlite`; if the new version migrated the database and then failed, restore that copy as in [restore casper](restore-casper.md#restore-the-database-from-a-pre-upgrade-copy).
+
+## Change the infrastructure
+
+1. Edit the `.tf` files on a branch, for example add an app hostname to `local.app_hostnames` in `dns.tf`, and open a pull request. The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in the job log.
+2. Merge. The workflow plans again on `main` and waits for approval on the `casper` environment; approve the `apply` job.
+3. **Server type.** Change `server_type` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `hcloud_server.casper` updated **in place**: after approval the provider powers the server off, changes the type and boots it, a few minutes of downtime. The disk keeps its size (`keep_disk`), so any type with at least that disk fits.
+4. A plan that wants to **replace or destroy** the server or a primary IP fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle blocks.
+
+## Change a host file
+
+Host files are written by cloud-init only when a server is created, and `user_data` changes are ignored afterwards, so a merged change to `files/` does not reach the running server by itself.
+
+1. Merge the change and let the workflow apply it (it updates the `managed_files` output, nothing else).
+2. Open SSH from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
+3. See what differs, then push it; `apply` writes the files, reloads systemd, and restarts the stack:
+
+   ```sh
+   op run --env-file=op.env -- ./sync-host.sh check
+   op run --env-file=op.env -- ./sync-host.sh apply
+   ```
+
+4. Close SSH with `otofu apply`.
+
+`sync-host.sh check` is also the drift check: it exits 1 and lists every host file that differs from the repo. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
+
+## Verification
+
+- `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.
+- The latest `Casper OpenTofu` run on `main` succeeded, and a manual re-run plans no changes.
+- After a host-file change, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
+
+---
+
+Up: [Homelab index](../index.md) · Related: [casper](../explanation/casper.md), [Create casper](create-casper.md), [Restore casper](restore-casper.md)

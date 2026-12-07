@@ -11,6 +11,7 @@
 
 ## Homelab-specific rules
 
+- `apps/casper/` is not Flux's: it is the Pangolin stack `casper-sync` deploys to the `casper` server from `main`. It must never hold a secret (the repo is public); secrets are generated on the server. Infrastructure for `casper` changes only through `infrastructure/terraform/casper/` and the `Casper OpenTofu` workflow, and SSH to it is opened only from the owner's machine, never in CI.
 - New apps go under `apps/tom/` and must be wired in via `apps/tom/kustomization.yaml` — an unlisted manifest is never applied.
 - Respect the reconcile ordering **crds → controllers → configs → apps**. A resource that needs a CRD, controller, or config CR must land in a later stage than what it depends on; add `dependsOn` if you introduce a new stage.
 - Cluster secrets come from 1Password via the External Secrets Operator — add an `ExternalSecret`, never a literal `Secret` in git.
@@ -30,4 +31,8 @@
 - [Bootstrap the cluster](../docs/homelab/how-to/bootstrap-cluster.md)
 - [Upgrade Talos](../docs/homelab/how-to/upgrade-talos.md)
 - [Recover a failed Talos upgrade](../docs/homelab/how-to/recover-failed-talos-upgrade.md)
+- [casper](../docs/homelab/explanation/casper.md)
+- [Create casper](../docs/homelab/how-to/create-casper.md)
+- [Change casper](../docs/homelab/how-to/change-casper.md)
+- [Restore casper](../docs/homelab/how-to/restore-casper.md)
 - [Dictionary](../docs/homelab/reference/dictionary.md)
