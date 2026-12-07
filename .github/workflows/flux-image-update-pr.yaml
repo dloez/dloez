@@ -24,7 +24,6 @@ jobs:
 
   pull-request:
     runs-on: ubuntu-latest
-    environment: Tom
     if: github.event_name == 'push' && !github.event.deleted
     concurrency:
       group: image-pr-${{ github.ref_name }}
