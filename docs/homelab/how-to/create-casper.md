@@ -1,6 +1,6 @@
 # Create casper
 
-Build `casper`, the UpCloud server in Madrid that runs Pangolin as the public front door for `*.enbraile.vip`, from nothing to a dashboard at `https://pangolin.enbraile.vip` with a valid certificate, then hand it to GitHub Actions. Connecting `tom` with a site connector is a later step. For why it is built this way, see [casper](../explanation/casper.md).
+Build `casper`, the UpCloud server in Madrid that runs Pangolin as the public front door for `*.enbraile.vip`, from nothing to a dashboard at `https://pangolin.enbraile.vip` with a valid certificate, then hand it to GitHub Actions. Connecting `tom` with a site connector is a later step: [connect tom to casper](connect-tom-to-casper.md). For why it is built this way, see [casper](../explanation/casper.md).
 
 GitHub Actions creates the server; the owner's machine only opens SSH once, to read the first-login token that Pangolin prints to its log. Every later change goes through a pull request ([change casper](change-casper.md)).
 
@@ -66,7 +66,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     ssh root@$IP 'cd /srv/pangolin && docker compose logs pangolin' | grep -A1 'SETUP TOKEN'
     ```
 
-14. **Create the admin account.** Open `https://pangolin.enbraile.vip/auth/initial-setup`, paste the token, and set the admin email and a strong password. Save them as a Login item `Pangolin - Casper Admin`. Then create the organization when the dashboard asks. Until this is done anyone who reads the log could claim the dashboard, so do it straight after first boot.
+14. **Create the admin account.** Open `https://pangolin.enbraile.vip/auth/initial-setup`, paste the token, and set the admin email and a strong password. Save them in the owner's private vault, not in `Homelab - Casper`, which the CI service account can read (owner, 2026-12-07). Then create the organization when the dashboard asks. Until this is done anyone who reads the log could claim the dashboard, so do it straight after first boot.
 
 15. **Close SSH.** Apply without the variable; only the firewall changes:
 

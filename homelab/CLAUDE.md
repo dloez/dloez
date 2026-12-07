@@ -35,4 +35,7 @@
 - [Create casper](../docs/homelab/how-to/create-casper.md)
 - [Change casper](../docs/homelab/how-to/change-casper.md)
 - [Restore casper](../docs/homelab/how-to/restore-casper.md)
+- [tom and casper](../docs/homelab/explanation/tom-casper-tunnel.md)
+- [Connect tom to casper](../docs/homelab/how-to/connect-tom-to-casper.md)
+- [Expose a service through casper](../docs/homelab/how-to/expose-service-through-casper.md)
 - [Dictionary](../docs/homelab/reference/dictionary.md)
