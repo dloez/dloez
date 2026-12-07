@@ -85,7 +85,7 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 
 ## The pangolin app
 
-The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart, plus the throwaway `whoami` behind `casper-test.enbraile.vip`. It dials out, so like dj and showdown it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
+The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart. It dials out, so like dj and showdown it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
 
 ## External DNS
 

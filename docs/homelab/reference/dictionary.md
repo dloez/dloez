@@ -30,7 +30,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **Site (`tom`)** | The Pangolin site the connector on `tom` authenticates as. Created once in the dashboard; ID and secret in the 1Password item `Pangolin - Tom Site` (fields `site-id`, `site-secret`, vault `Homelab - Tom`). |
 | **Blueprint** | Pangolin's YAML for resources as code. `tom`'s lives in `blueprintData` in `homelab/apps/tom/pangolin.yaml` and is applied by the connector on every connect and file change; each key under `public-resources` is a resource identifier. |
 | **Provisioning key** | Pangolin token a connector exchanges for its own site ID and secret. Enterprise Edition only, so not used here. |
-| **`casper-test.enbraile.vip`** | Throwaway public resource pointing at the `whoami` echo server in namespace `pangolin`, to prove the tunnel and WebSockets. |
+| **`casper-test.enbraile.vip`** | Throwaway public resource that proved the tunnel and WebSockets on 2026-12-07, then removed. |
 | **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
 | **`/srv/pangolin`** | On `casper`'s root disk: the rendered Compose project, Pangolin config and database, certificates, CrowdSec data, generated secrets (`secrets/`) and database copies (`backup/`). |
 | **`<app>.dloez.dev`** | Public hostname pattern for each web app (`pihole.dloez.dev`, `longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
