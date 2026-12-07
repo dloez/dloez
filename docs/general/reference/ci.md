@@ -4,7 +4,7 @@ Five GitHub Actions workflows live in [`.github/workflows/`](../../../.github/wo
 
 ## `flux-image-update-pr.yaml` — Flux auto image update
 
-Turns Flux image-automation pushes into reviewable PRs, and cleans up after merge. On every push to an `image-automation-<cluster>-<app>` branch it opens a titled PR into `main` (e.g. `(TOM) Upgrade Pihole`) assigned to `dloez`, unless one is already open; when such a PR merges it deletes the head branch.
+Turns Flux image-automation pushes into reviewable PRs, and cleans up after merge. On every push to an `image-automation-<cluster>-<app>` branch it opens a titled PR into `main` (e.g. `(TOM) Upgrade Blocky`) assigned to `dloez`, unless one is already open; when such a PR merges it deletes the head branch.
 
 ### Gotchas
 

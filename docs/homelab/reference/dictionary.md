@@ -16,9 +16,9 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **MetalLB pool** | An `IPAddressPool` (+ `L2Advertisement`) of LAN IPs MetalLB assigns to `LoadBalancer` services — bare metal's stand-in for a cloud LB. Pool `basic` = `192.168.1.18`, `192.168.1.19`. |
 | **Gateway / HTTPRoute** | Gateway API resources. A `Gateway` binds listeners (`web`/HTTP, `websecure`/HTTPS+TLS) to the `traefik` class; `HTTPRoute`s attach hostnames and routing/redirect rules to it. |
 | **Longhorn** | Distributed block storage providing dynamic PVs. Default class `longhorn-encrypted` (one replica, LUKS-encrypted); `longhorn-single-replica` keeps one replica (single worker). |
-| **ImagePolicy** | Flux rule selecting the wanted image tag from a scanned `ImageRepository` — pihole uses CalVer `YYYY.MM.RELEASE`, newest wins. |
+| **ImagePolicy** | Flux rule selecting the wanted image tag from a scanned `ImageRepository` — blocky uses semver release tags (`vX.Y.Z`), newest wins. |
 | **ImageUpdateAutomation** | Flux resource that rewrites the `# {"$imagepolicy": ...}`-marked tag in the repo and pushes the change to an image-automation branch. |
-| **`image-automation-<cluster>-<app>`** | Branch naming for Flux image bumps (e.g. `image-automation-tom-pihole`). CI parses it into a PR title and deletes the branch on merge. |
+| **`image-automation-<cluster>-<app>`** | Branch naming for Flux image bumps (e.g. `image-automation-tom-blocky`). CI parses it into a PR title and deletes the branch on merge. |
 | **`controlplane1.tom` / `worker1.tom`** | The two node hostnames, set by the Talos patches. Static IPs `192.168.1.10` (control plane) and `192.168.1.11` (worker). |
 | **casper** | The homelab's second location: one UpCloud server (zone `es-mad1`, Madrid) running Pangolin as the public front door for `tom`'s `enbraile.vip` APIs. Infrastructure `homelab/infrastructure/terraform/casper/`, stack `homelab/apps/casper/`, vault `Homelab - Casper`. |
 | **sully** | The homelab's third location: the owner's Backblaze B2 account, owning every bucket except OpenTofu's state bucket. Infrastructure `homelab/infrastructure/terraform/sully/`, vault `Homelab - Sully`. |
@@ -36,7 +36,8 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **`api-staging.enbraile.vip`** | The `enbraile` root site's sign-in API at staging: blueprint resource `home-api-staging`, served from the `home-api` Service in namespace `home-staging`. |
 | **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
 | **`/srv/pangolin`** | On `casper`'s root disk: the rendered Compose project, Pangolin config and database, certificates, CrowdSec data, generated secrets (`secrets/`) and database copies (`backup/`). |
-| **`<app>.dloez.dev`** | Public hostname pattern for each web app (`pihole.dloez.dev`, `longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
+| **`<app>.dloez.dev`** | Public hostname pattern for each web app (`longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
+| **`blocky.dloez.dev`** | Blocky's DNS over TLS hostname. Blocky itself answers it with `192.168.1.18` (LAN only); its certificate is `blocky-tls` in the `blocky` namespace. |
 
 ---
 

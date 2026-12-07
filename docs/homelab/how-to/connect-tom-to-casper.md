@@ -31,7 +31,7 @@ The site is created in the dashboard because provisioning keys, which would let 
 
    A connector that was already running reads the Secret only at start: once the ExternalSecret has synced (within an hour, or at once after `kubectl -n pangolin annotate externalsecret pangolin-site force-sync=$(date +%s) --overwrite`), delete its pod with `kubectl -n pangolin delete pod -l app.kubernetes.io/component=site`.
 
-   The `apps` Kustomization waits for everything it applies to be ready, so if the 1Password item is missing or the connector cannot connect, `apps` turns not ready, which also holds back changes to `dj`, `showdown` and `pihole` until it is fixed.
+   The `apps` Kustomization waits for everything it applies to be ready, so if the 1Password item is missing or the connector cannot connect, `apps` turns not ready, which also holds back changes to `dj`, `showdown` and `blocky` until it is fixed.
 
 4. **Watch the connector come up.**
 
