@@ -22,13 +22,13 @@ spec:
   data:
     - secretKey: BETTER_AUTH_SECRET
       remoteRef:
-        key: home-api-staging-enbraile/better-auth-secret
+        key: Enbraile - Home API Staging/better-auth-secret
     - secretKey: DISCORD_CLIENT_ID
       remoteRef:
-        key: home-api-staging-enbraile/discord-client-id
+        key: Enbraile - Home API Staging/discord-client-id
     - secretKey: DISCORD_CLIENT_SECRET
       remoteRef:
-        key: home-api-staging-enbraile/discord-client-secret
+        key: Enbraile - Home API Staging/discord-client-secret
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
