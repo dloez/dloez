@@ -1,6 +1,6 @@
 # Homelab
 
-GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired state by Flux CD. One cluster today — **tom** — named after the owner's cat.
+GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired state by Flux CD. One cluster today — **tom** — named after the owner's cat, plus one VPS location, **casper**, that is the public front door for `tom`'s `enbraile.vip` APIs.
 
 ## The tom cluster
 
@@ -11,6 +11,13 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **Kubernetes:** 1.37.2. Managed by Talos, not Flux: upgrade with `talosctl upgrade-k8s` after the Talos upgrade.
 - **Hardware:** 2× Raspberry Pi CM5 on 2× [Compute Blades](https://computeblade.com/) with TPM (secure boot) and RTC.
 - **Stack:** Talos + Flux CD + Kustomize + Helm.
+
+## The casper VPS
+
+- **What:** one UpCloud server, running Pangolin (with Gerbil, Traefik and CrowdSec) as the public front door for `pangolin.enbraile.vip` and the `enbraile.vip` API hostnames; `tom` will dial out to it over WireGuard.
+- **Location:** UpCloud `es-mad1` (Madrid), plan `STARTER-1xCPU-2GB`; its public IPv4 and IPv6 belong to the server.
+- **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with UpCloud Simple Backup (Week plan) on.
+- **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
 
 ## GitOps model
 
@@ -27,7 +34,9 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/platform/crds/` | Cluster CRDs applied first: Gateway API + Traefik gateway RBAC. |
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
 | `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, external-dns, MetalLB pools, Traefik service, Longhorn storage + gateway. |
+| `infrastructure/terraform/casper/` | OpenTofu root for `casper` (UpCloud): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
+| `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec config). Not read by Flux; pulled by `casper-sync` on the server. |
 | `apps/tom/` | Workloads: `pihole`, `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server), both from the `enbraile` repo. |
 
 ## Documents
@@ -39,6 +48,10 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Bootstrap the cluster](how-to/bootstrap-cluster.md) | How-to | Bring `tom` up from bare Talos nodes to a reconciling Flux install. |
 | [Upgrade Talos](how-to/upgrade-talos.md) | How-to | Move both nodes to a newer yama6a build, worker first. |
 | [Recover a failed Talos upgrade](how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous build offline, keeping its config and etcd. |
+| [casper](explanation/casper.md) | Explanation | Why `casper` exists, its layout, credentials, backups, pull-based stack deploys and public CI. |
+| [Create casper](how-to/create-casper.md) | How-to | Build `casper` from nothing and hand it to GitHub Actions. |
+| [Change casper](how-to/change-casper.md) | How-to | Change the stack, the infrastructure or the host files, and upgrade Pangolin. |
+| [Restore casper](how-to/restore-casper.md) | How-to | Restore from an UpCloud backup or a database copy, or rebuild from nothing. |
 | [Dictionary](reference/dictionary.md) | Reference | Terms, hostnames, IPs, and naming conventions used across the homelab. |
 
 ---

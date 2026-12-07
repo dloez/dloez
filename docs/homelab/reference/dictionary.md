@@ -20,6 +20,15 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **ImageUpdateAutomation** | Flux resource that rewrites the `# {"$imagepolicy": ...}`-marked tag in the repo and pushes the change to an image-automation branch. |
 | **`image-automation-<cluster>-<app>`** | Branch naming for Flux image bumps (e.g. `image-automation-tom-pihole`). CI parses it into a PR title and deletes the branch on merge. |
 | **`controlplane1.tom` / `worker1.tom`** | The two node hostnames, set by the Talos patches. Static IPs `192.168.1.10` (control plane) and `192.168.1.11` (worker). |
+| **casper** | The homelab's second location: one UpCloud server (zone `es-mad1`, Madrid) running Pangolin as the public front door for `tom`'s `enbraile.vip` APIs. Infrastructure `homelab/infrastructure/terraform/casper/`, stack `homelab/apps/casper/`, vault `Homelab - Casper`. |
+| **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
+| **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
+| **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
+| **Gerbil** | Pangolin's WireGuard tunnel manager; site connectors dial it on UDP 51820. Traefik shares its network namespace. |
+| **Badger** | Pangolin's Traefik plugin that enforces resource authentication. |
+| **Newt / site connector** | The agent on a private network (later, on `tom`) that dials Gerbil over WireGuard and serves Pangolin resources. Pangolin's docs now steer new sites to `pangolin-cli`, with Newt as the standalone connector. |
+| **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
+| **`/srv/pangolin`** | On `casper`'s root disk: the rendered Compose project, Pangolin config and database, certificates, CrowdSec data, generated secrets (`secrets/`) and database copies (`backup/`). |
 | **`<app>.dloez.dev`** | Public hostname pattern for each web app (`pihole.dloez.dev`, `longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
 
 ---

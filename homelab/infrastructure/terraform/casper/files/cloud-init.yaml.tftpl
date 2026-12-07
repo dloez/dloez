@@ -1,0 +1,48 @@
+#cloud-config
+hostname: ${hostname}
+preserve_hostname: false
+package_update: true
+package_upgrade: true
+
+apt:
+  sources:
+    docker.list:
+      source: "deb [arch=amd64 signed-by=$KEY_FILE] https://download.docker.com/linux/ubuntu $RELEASE stable"
+      key: |
+        ${indent(8, docker_key)}
+
+packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-compose-plugin
+  - git
+  - python3-yaml
+  - sqlite3
+  - unattended-upgrades
+  - logrotate
+
+swap:
+  filename: /swapfile
+  size: 2G
+  maxsize: 2G
+
+ssh_pwauth: false
+
+write_files:
+%{ for path, f in managed_files ~}
+  - path: ${path}
+    owner: root:root
+    permissions: "${f.mode}"
+    encoding: b64
+    content: ${base64encode(f.content)}
+%{ endfor ~}
+
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, restart, ssh]
+  - [systemctl, enable, pangolin.service]
+  - [systemctl, enable, --now, casper-db-backup.timer]
+  - [systemctl, enable, casper-sync.timer]
+  - [systemctl, start, casper-sync.service]
+  - [systemctl, start, casper-sync.timer]

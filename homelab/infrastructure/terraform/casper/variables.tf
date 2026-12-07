@@ -1,0 +1,59 @@
+variable "state_passphrase" {
+  description = "Passphrase for OpenTofu state and plan encryption (at least 16 characters). Supplied as TF_VAR_state_passphrase from 1Password."
+  type        = string
+  sensitive   = true
+}
+
+variable "zone" {
+  description = "UpCloud zone of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
+  type        = string
+}
+
+variable "plan" {
+  description = "UpCloud server plan, set in casper.auto.tfvars: the smallest plan meeting Pangolin's minimum of 1 vCPU and 2 GB RAM. Changing it resizes the server in place; its disk keeps its size."
+  type        = string
+}
+
+variable "disk_size" {
+  description = "Size in GB of the server's disk; matches the storage included in the plan, so nothing is billed on top. Read only when the server is created."
+  type        = number
+  default     = 20
+}
+
+variable "template" {
+  description = "UpCloud public template name, or the UUID of a private template to rebuild from. Read only when the server is created."
+  type        = string
+  default     = "Ubuntu Server 24.04 LTS (Noble Numbat)"
+}
+
+variable "name" {
+  description = "Location name: the server's hostname and title and the value of its homelab label."
+  type        = string
+  default     = "casper"
+}
+
+variable "ssh_public_key" {
+  description = "OpenSSH public key allowed to log in as root. Installed only when the server is created."
+  type        = string
+  sensitive   = true
+}
+
+variable "ssh_allowed_cidrs" {
+  description = "Source CIDRs allowed to reach TCP 22. Empty keeps SSH closed. Set only from the owner's machine with -var, never in CI."
+  type        = list(string)
+  sensitive   = true
+  default     = []
+}
+
+
+variable "base_domain" {
+  description = "Cloudflare zone and Pangolin base domain."
+  type        = string
+  default     = "enbraile.vip"
+}
+
+variable "dashboard_hostname" {
+  description = "Hostname of the Pangolin dashboard and API."
+  type        = string
+  default     = "pangolin.enbraile.vip"
+}

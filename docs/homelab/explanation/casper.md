@@ -1,0 +1,144 @@
+# casper
+
+Why the homelab has a second location, `casper`, beside the `tom` cluster, and why it is shaped the way it is. `casper` is one UpCloud server in Madrid (`es-mad1`) running Pangolin, the public front door for the `enbraile.vip` APIs that run on `tom`. Its infrastructure is the OpenTofu root `infrastructure/terraform/casper/`, its stack is `apps/casper/`, and both deploy from GitHub. To build, change or restore it, see [create casper](../how-to/create-casper.md), [change casper](../how-to/change-casper.md) and [restore casper](../how-to/restore-casper.md).
+
+## Why a VPS front door
+
+The `enbraile` apps are moving their APIs, Postgres and buckets off Vercel, Neon and B2 onto `tom`, and the friends' browsers and Vercel must reach those APIs on `*.enbraile.vip` hostnames. Every other way of getting there is ruled out:
+
+- **The home network is never exposed.** No router port forward, and the home IP stays private.
+- **No Cloudflare proxy or Tunnel.** Spanish ISPs block Cloudflare's IPs, and other shared CDNs, during LaLiga matches. This is the same reason every `enbraile.vip` record is DNS-only (see [External DNS](architecture.md#external-dns)).
+- **No Tailscale Funnel.** It serves only `*.ts.net` names, not custom domains. `dj` and `showdown` use it today because their clients can live with a `ts.net` URL; the new APIs need `enbraile.vip`.
+
+A rented server with its own public IP fills the gap: it terminates HTTPS for the public hostnames, and `tom` dials out to it, so nothing at home listens for inbound traffic.
+
+## Why Pangolin
+
+[Pangolin](https://docs.pangolin.net/) is a self-hosted tunnelled reverse proxy: Pangolin (dashboard and API), Gerbil (WireGuard tunnel manager) and Traefik (the proxy, with Pangolin's Badger auth plugin) in one Docker Compose stack. A site connector on the private side (Newt, or the newer `pangolin-cli`) dials out to Gerbil over WireGuard, and resources are added in the dashboard by hostname. That is exactly the shape needed, with no CDN in the path and certificates issued on the box.
+
+## Why UpCloud in Madrid
+
+**casper runs on UpCloud, zone `es-mad1`, plan `STARTER-1xCPU-2GB`** (owner, 2026-12-07). It was first written for Hetzner Cloud in Helsinki, but no Hetzner location would sell a cost-optimized type, and the cheapest orderable type with 2 vCPU and 4 GB cost about €20 a month. UpCloud's Starter plan with 1 vCPU, 2 GB RAM and 20 GB of Standard storage costs €6 a month in Madrid (price read by the owner in UpCloud's panel), which meets Pangolin's documented minimum, and Madrid is far closer to the users and to `tom` in Spain. The Hetzner project `casper` and the `Hetzner - IaC token` item in `Homelab - Casper` are leftovers from that first version, to delete.
+
+## Layout
+
+`casper` follows `tom`'s split between infrastructure and what runs on it:
+
+| Path | Holds | Deployed by |
+|------|-------|-------------|
+| `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), approved per apply |
+| `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik and CrowdSec config. No secrets. | `casper-sync` on the server, pulling `main` |
+
+`apps/casper/` sits beside `apps/tom/` but Flux never reads it: Flux's `apps` Kustomization points at `apps/tom` only. Its YAML is still formatted by the [format workflow](../../general/reference/ci.md) like the rest of `homelab/`.
+
+## Credentials and the two vaults
+
+- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` only), the B2 state key (`Backblaze - Tofu State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password), and the Pangolin admin login (`Pangolin - Casper Admin`). It never reads `Homelab - Tom`.
+- **`tom` needs none of casper's credentials.** The only thing the cluster will hold is the site connector's own ID and secret, issued by Pangolin when the site is created. They belong in the `Homelab - Tom` vault and reach the connector through an `ExternalSecret`, like every other cluster secret (see [Secret flow](architecture.md#secret-flow)). That is the next step, not part of this one.
+- **One source for local runs and CI.** `op.env` holds only `op://` references; locally `op run --env-file=op.env` resolves them with the owner's 1Password login, and in CI with a 1Password service account that can only read `Homelab - Casper`. It is the same trust root as the cluster's (a service account token), so 1Password stays the one place credentials live. The vault name appears only in `op.env`.
+- **No secret Pangolin needs crosses OpenTofu or git.** On first start, `casper-render` generates the server secret, the Traefik config token and the CrowdSec bouncer key with `openssl rand` into `/srv/pangolin/secrets/` (mode 0600) and reuses them afterwards. Pangolin reads the server secret through `SERVER_SECRET_FILE`; CrowdSec registers the bouncer from a Compose secret and Traefik's plugin reads it with `crowdsecLapiKeyFile`; the config token is written into `config.yml` and `traefik_config.yml`, which have no file-reference option for it.
+
+## State
+
+- **State on Backblaze B2 through the `s3` backend**, with OpenTofu state and plan encryption (PBKDF2 passphrase, AES-GCM, `enforced`). B2 has no AWS STS, IAM or EC2 metadata API and uses its own region names, so the backend skips the credentials, region, account-ID and metadata checks; it also skips the newer AWS upload checksums (`skip_s3_checksum`), which S3-compatible stores do not all accept. Bucket and region come from the `Backblaze - Tofu State` item through `op.env`; `tofu-init.sh` derives the endpoint from the region (`https://s3.<region>.backblazeb2.com`, Backblaze's documented form) and passes all three to `tofu init`, which stores them in `.terraform/`, so later commands need nothing more.
+- **The state bucket is the one bucket made by hand** (owner, 2026-12-07). State cannot live in a bucket that the same code creates, so the B2 bucket and its bucket-restricted key are a documented bootstrap step ([create casper](../how-to/create-casper.md) step 5). Every later bucket (backups of `tom`'s volumes and databases, and the like) must be created by IaC, with Backblaze's official `Backblaze/b2` provider (v0.15.0, released 2026-12-02): its `b2_bucket` resource calls `b2_create_bucket`, which needs an application key with the `writeBuckets` capability. That is a separate key from the state key, which is restricted to the state bucket and cannot create buckets. Tracked in the [backlog](../../work-in-progress/backlog.md).
+- **No state locking** (2026-12-07). OpenTofu's S3 locking needs `If-None-Match` conditional writes, and B2 support for them could not be verified, so `use_lockfile` is off. Instead, CI runs every job in one concurrency group, and the owner does not run `tofu apply` locally while a workflow runs.
+- **What state holds:** resource IDs, the IPs, the SSH public key and the `user_data` hash. None is a credential, but state is still kept private, so state is encrypted client-side.
+
+## A server that keeps its data
+
+Pangolin's database, config, certificates, CrowdSec data and generated secrets live on the server's disk at `/srv/pangolin`, covered by UpCloud's backups of that disk. The server is therefore not disposable, and the code makes sure nothing replaces it by accident:
+
+- **`prevent_destroy`** on the server.
+- **`ignore_changes = [user_data, login, template[0].storage, template[0].tier]`.** In the `UpCloudLtd/upcloud` provider (v5.50.1 source) the server arguments that force replacement are `zone`, `user_data`, the whole `login` block and the template's `storage`, `tier` and `encrypt`. Changing any of them would otherwise replace the server and its data. `user_data` is read only when a server is created, so cloud-init only installs Docker, the host files and the updater, and every later stack change arrives through `apps/casper/` instead. The SSH key is in `login`, so a new key needs SSH or the console, not a plan.
+- **`zone` still forces replacement**, and `prevent_destroy` blocks that plan on purpose: moving zone means a new server, new addresses and a restore.
+- **`plan` changes in place.** The provider stops the server, changes the plan and starts it again, a few minutes of downtime (`hot_resize` is off). The disk stays at `disk_size`: it does not grow with the plan, and an UpCloud disk can never shrink, so keep it at the size the smallest acceptable plan includes.
+- **The addresses belong to the server** (owner, 2026-12-07). There is no floating IP: OpenTofu never replaces the server, and if it is ever rebuilt, the A and AAAA records follow the new addresses on the same apply.
+
+### Backups
+
+UpCloud's Simple Backup is on with the `dailies` plan, taken at 03:00 (`simple_backup`). From UpCloud's docs (checked 2026-12-07): `dailies` is the Week plan, keeping seven daily backups, for 20% on top of the server plan's price; backups are snapshots taken without stopping the server; restoring onto the original disk overwrites it and needs the server shut down, while cloning a backup makes a new disk; and when a server is deleted or Simple Backup is turned off, its backups become on-demand backups kept until deleted by hand. Not verified: whether Simple Backup is offered on Starter plans (UpCloud's docs do not restrict it by plan), and whether `time` is UTC (the provider documents UTC only for per-storage backup rules).
+
+A snapshot of a running disk is crash-consistent at best. SQLite is designed to survive a crash, but to not depend on that, `casper-db-backup.timer` copies the database every 15 minutes with SQLite's online backup API to `/srv/pangolin/backup/db.sqlite` and checks it with `PRAGMA integrity_check`, so every backup holds a consistent copy at most 15 minutes old. Pangolin's database uses the default rollback journal, not WAL.
+
+## Stack updates are pulled, like Flux
+
+The server's SSH is closed, CI never opens it, and `user_data` is ignored after creation, so CI cannot push a stack change. Instead `casper-sync.timer` runs `casper-sync` every five minutes, as Flux does for `tom`:
+
+1. `git fetch --depth 1` of `main` from the public repository over HTTPS, into a bare repository under `/var/lib/casper-sync`. No credentials live on the box.
+2. If the git tree of `apps/casper/` is the one already deployed (or the one last rejected), stop. Commits elsewhere in the repo never touch the server.
+3. Export that tree with `git archive` into a temporary directory and rename it into `releases/<tree>`, so a release directory is always complete.
+4. Render it into a scratch directory and validate it: `docker compose config` and a YAML parse of every file. Failure rejects the commit.
+5. Take a consistent copy of the database (`backup/db-before-<commit>.sqlite`, the last three kept), switch the `current` symlink atomically, and restart `pangolin.service`, which renders `current` into `/srv/pangolin` and runs `docker compose up --wait`, so it succeeds only when every service with a health check is healthy.
+6. If the restart fails, switch `current` back to the previous release and restart again.
+
+Failure cases:
+
+| Case | What happens |
+|------|--------------|
+| A bad commit (invalid YAML or Compose) | Rejected before anything stops; the running stack is untouched. The tree is remembered and not retried until `main` changes `apps/casper/` again. |
+| A commit that starts but is unhealthy within five minutes | Rolled back to the previous release automatically. |
+| GitHub unreachable | The fetch fails, the unit is marked failed, and the stack keeps running on the last release; the next timer run retries. |
+| A partial fetch | Git verifies every object, so a fetch either completes or changes nothing, and a release only appears once fully extracted. |
+| An upgrade that migrates the database | Pangolin migrates on start and cannot run on a database migrated by a newer version. If the new version is unhealthy after migrating, the automatic rollback restarts the old version on the migrated database, which may not start. The pre-upgrade copy `db-before-<commit>.sqlite` is the way back, restored by hand (see [restore casper](../how-to/restore-casper.md)). Read the migration notes before merging an upgrade. |
+| A change to a host file (`files/`) | Not pulled. It reaches a running server only through `sync-host.sh`, run from the owner's machine with SSH opened (see [change casper](../how-to/change-casper.md)), or with a new server. `sync-host.sh check` reports drift. |
+
+**Trust.** The server runs whatever is in `apps/casper/` on `main`, as `tom` runs whatever is in `apps/tom/`. Anyone who can push to `main` can change it, which today means the owner, and Flux on `tom`, whose deploy key pushes the dj and showdown image bumps straight to `main`. Fetching is HTTPS from github.com with certificate verification and no other check; signed-commit verification would be the next step if that ever is not enough.
+
+**Seeing what runs without SSH.** Every dashboard response carries `X-Casper-Revision: <commit>`, set from the deployed release, so `curl -sI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the commit the box runs. If it lags the last commit that touched `apps/casper/`, a deploy was rejected or rolled back, and the journal of `casper-sync.service` says why.
+
+## Deploying from GitHub Actions
+
+`casper.yaml` plans every pull request that touches the OpenTofu root and applies on `main` after approval. Details are in the [CI reference](../../general/reference/ci.md#casperyaml--casper-opentofu). The repository is public, which shapes it (2026-12-07):
+
+- **No `pull_request_target`**, so a pull request never runs with secrets on code from a fork. Fork pull requests get no secrets anyway, and the plan job is skipped for them rather than failing.
+- **The plan job posts its plan as one pull request comment**, rewritten on each run, and never saves it as an artifact; it is the only job with `pull-requests: write`.
+- **The SSH allow-list is never in CI.** `ssh_allowed_cidrs` would carry the owner's home IP; it is `sensitive`, CI always runs with it empty, and opening SSH is a local operation from the owner's machine. A CI apply while SSH is open closes it again.
+- **`ssh_public_key` is `sensitive`**, so plans show `(sensitive value)` for it. `op run` also masks every value it resolved from 1Password in the log. `zone` and `plan` are not secret and are committed in `casper.auto.tfvars` (owner, 2026-12-07): a public plan shows them anyway.
+- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule) and the hostnames. None grants access.
+
+## Firewall
+
+UpCloud's Public & Utility firewall is on (`firewall = true`, free on every plan) with one `upcloud_firewall_rules` list, evaluated top-down, for IPv4 and IPv6 alike (2026-12-07):
+
+- **Inbound accepted:** TCP 80 (Let's Encrypt HTTP-01 and the redirect), TCP 443, UDP 51820 (site tunnels) and ICMP, which for IPv6 also carries neighbour discovery and the router advertisements UpCloud's IPv6 relies on. SSH (TCP 22) only from `ssh_allowed_cidrs`, empty by default.
+- **Replies the firewall would otherwise drop.** UpCloud documents this firewall as stateless: replies to the server's own TCP connections get through, but replies to its UDP traffic need their own incoming rules. So UDP from source port 53 (DNS), 123 (NTP), 67 (DHCP) and 547 (DHCPv6) is accepted. cloud-init's UpCloud datasource configures IPv4 by DHCP and IPv6 by SLAAC with stateless DHCPv6, which is why those last two are there. Fetching from GitHub, Docker registries and Let's Encrypt is TCP and needs nothing.
+- **Then drop everything else inbound, and accept everything outbound.**
+
+UDP 21820 stays closed because Pangolin's docs need it only for Pangolin *clients* relaying to sites, which this setup does not use; Gerbil still binds it inside the box. HTTP/3 (UDP 443) is off, as in the manual Compose guide. Root login is key-only, with the key from the `Casper - SSH Key` item in the server's `login` block and no password created or delivered.
+
+## Certificates
+
+Traefik issues one Let's Encrypt certificate per hostname over the **HTTP-01** challenge, which is what Pangolin's installer and manual Compose guide set up. `tom` uses DNS-01 instead (see [Ingress and TLS](architecture.md#ingress-and-tls)) because it must not expose an inbound endpoint; casper exposes port 80 anyway, and HTTP-01 means no Cloudflare token ever sits on a public server. The cost is no wildcard certificate, which Pangolin only needs for wildcard resources.
+
+**The ACME account email is `info@dloez.dev`, committed in `apps/casper/config/traefik/traefik_config.yml`** (owner, 2026-12-07). The owner did not want a Let's Encrypt account without a contact, and chose a non-personal address that may be public, so it needs no variable, 1Password field or host file. Let's Encrypt no longer sends expiry emails (ended 2025-06-04) and no longer stores account emails, so expiry is caught by the certificate check in [create casper → Verification](../how-to/create-casper.md#verification). Setting an email also avoids a Traefik v3.7.20 behaviour read from its source: with an empty email it registers a new Let's Encrypt account on every start.
+
+## DNS
+
+- **The Cloudflare provider in the OpenTofu root owns the records** (2026-12-07), not an external-dns `DNSEndpoint` in the cluster: casper must come up while `tom` is being upgraded, and the records point at IPs the same root creates.
+- **external-dns does not fight it.** It reads only `DNSEndpoint` objects, never deletes, and only touches names it owns through its `_externaldns.` TXT records. Never declare the same hostname in both places.
+- **Always DNS-only** (`proxied = false`), for the LaLiga reason above.
+- `pangolin.enbraile.vip` gets A and AAAA records; each app hostname is one entry in `local.app_hostnames` in `dns.tf`, so adding one is a reviewed pull request.
+- **The Compose network has IPv6 enabled**, as the installer's default does. Without it Docker would answer IPv6 clients through its userland proxy, so Traefik would see the bridge gateway (inside CrowdSec's trusted `172.16.0.0/12`) instead of the client, and the AAAA records would bypass CrowdSec.
+
+## CrowdSec
+
+CrowdSec runs in the stack as Pangolin's installer sets it up with `--crowdsec`: Traefik writes JSON access logs that CrowdSec reads, and the bouncer plugin plus AppSec checks every request on the HTTPS entrypoint. Pangolin's CrowdSec page is a community guide that defers to the installer, so the installer's templates are the reference. Differences, on purpose (2026-12-07):
+
+- **No captcha profile and no bot detection.** The hostnames are APIs called by browsers' `fetch`, Vercel and scripts, which cannot solve a captcha; remediations are 4-hour bans only.
+- **No `forwardedHeadersTrustedIPs: 0.0.0.0/0`.** Nothing sits in front of Traefik, so trusting `X-Forwarded-For` from anyone would let a client choose the IP CrowdSec sees.
+- **No published metrics port (6060)** and no `-t` command argument, which the image's entrypoint ignores.
+- **Fail-closed.** `crowdsecAppsecUnreachableBlock` is kept: if CrowdSec is down, Traefik blocks requests rather than serving them unchecked.
+- Access logs rotate daily, seven kept, through `/etc/logrotate.d/pangolin-traefik`.
+
+## Host
+
+- Ubuntu 24.04 LTS, Docker Engine from Docker's own apt repository, and a 2 GB swapfile, since the Starter plan has exactly Pangolin's documented minimum of 2 GB RAM and CrowdSec adds to it (2026-12-07).
+- **Unattended upgrades cover security updates and Docker's repository, with automatic reboots at 04:30 UTC** (2026-12-07). `pangolin.service` brings the stack back after a reboot.
+- **Ubuntu from UpCloud's public template** (`Ubuntu Server 24.04 LTS (Noble Numbat)`), configured by cloud-init through UpCloud's metadata service (`metadata = true`), which cloud-init's UpCloud datasource reads. The disk is 20 GB on the Standard tier, the storage the Starter plan includes, so nothing is billed on top.
+- **Pangolin's anonymous telemetry is off** (`app.telemetry.anonymous_usage: false`, owner's choice, 2026-12-07).
+- Images are pinned by tag and digest in `apps/casper/docker-compose.yml`, with the Traefik plugin versions in `traefik_config.yml`, matching what Pangolin's installer for that release ships. Traefik has a health check (`traefik healthcheck`) so a deploy waits for it.
+
+---
+
+Up: [Homelab index](../index.md) · Related: [Create casper](../how-to/create-casper.md), [Change casper](../how-to/change-casper.md), [Restore casper](../how-to/restore-casper.md), [Architecture](architecture.md)
