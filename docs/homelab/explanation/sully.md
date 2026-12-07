@@ -19,11 +19,11 @@ Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-
 
 | Vault | Read by | Holds |
 |-------|---------|-------|
-| `Homelab - Sully` | the owner's `op run`, and the `GitHub - sully` service account in CI | `Backblaze - Sully IaC` (all buckets, read and write: the provider's key), `Backblaze - Tofu State` (a key restricted to the state bucket and the prefix `sully/`, with the bucket and region), `Tofu - Sully State` (state passphrase) |
+| `Homelab - Sully` | the owner's `op run`, and the `GitHub - sully` service account in CI | `Backblaze - Sully IaC` (all buckets, read and write: the provider's key), `Backblaze - Tofu Sully State` (a key restricted to the state bucket and the prefix `sully/`, with the bucket and region), `Tofu - Sully State` (state passphrase) |
 | `Homelab - Tom` | the cluster, through External Secrets | the bucket-restricted key each consumer on `tom` uses, such as Longhorn's |
 
 - **Consumers' keys are made by hand, not by `sully`.** OpenTofu could create a bucket-restricted `b2_application_key`, but its secret would then sit in `sully`'s state and would have to be written into the consumer's vault, so `sully` would write to `Homelab - Tom`. A key made by hand in the B2 web UI, restricted to one bucket, keeps every vault read by one reader only.
-- **`sully` has its own state key**, separate from `casper`'s `Backblaze - Tofu State`: both reach the same state bucket, but each only under its own prefix (see [State](#state)). Each location can be revoked alone, and neither can read or overwrite the other's state.
+- **`sully` has its own state key**, separate from `casper`'s `Backblaze - Tofu Casper State`: both reach the same state bucket, but each only under its own prefix (see [State](#state)). Each location can be revoked alone, and neither can read or overwrite the other's state.
 - `op.env` holds only `op://` references, as in [casper](casper.md#credentials-and-the-two-vaults); the vault name appears only there.
 
 ## State

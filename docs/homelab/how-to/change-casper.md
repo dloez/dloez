@@ -58,10 +58,10 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 ## Rotate the state key
 
-Replace the B2 key in `Backblaze - Tofu State`, for example to restrict an older key to the `casper/` prefix ([casper → State](../explanation/casper.md#state)). Nothing else changes: the bucket, the state and the passphrase stay.
+Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it leaks or when its owner changes ([casper → State](../explanation/casper.md#state)). Nothing else changes: the bucket, the state and the passphrase stay.
 
-1. In Backblaze, **Application Keys** → **Add a New Application Key**: **Name of Key** `casper-tofu-state`, **Allow access to Bucket(s)** the state bucket, **Type of Access** **Read and Write**, **File name prefix** `casper/`, **Duration** empty. Keep the page open.
-2. In `Homelab - Casper`, edit `Backblaze - Tofu State`: replace `key-id` and `application-key` with the new `keyID` and `applicationKey`. Leave `bucket` and `region` as they are.
+1. In Backblaze, **Application Keys** → **Add a New Application Key**: **Name of Key** `dloez-casper-tofu-state`, **Allow access to Bucket(s)** the state bucket, **Type of Access** **Read and Write**, **File name prefix** `casper/`, **Duration** empty. Keep the page open.
+2. In `Homelab - Casper`, edit `Backblaze - Tofu Casper State`: replace `key-id` and `application-key` with the new `keyID` and `applicationKey`. Leave `bucket` and `region` as they are.
 3. Check the new key works before removing the old one:
 
     ```sh

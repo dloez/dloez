@@ -48,6 +48,10 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 - Exempt: `flux-system/`, `talos/`, `terraform/`.
 - Details and rationale: [docs/general/reference/conventions.md](docs/general/reference/conventions.md).
 
+## Resource Names
+
+- Resources created at a provider (buckets, API keys, servers, subaccounts, tokens) are named `dloez-<location>-<resource>`, where the location is the one the resource serves (`dloez-tom-backups`, `dloez-sully-iac`). Resources every location shares use `homelab` (`dloez-homelab-tofu-state`). Not for 1Password vaults or items, nor Kubernetes objects. When you find a provider resource that breaks the convention, propose a rename, or a migration when the provider cannot rename. Details: [docs/general/reference/conventions.md](docs/general/reference/conventions.md#resource-names).
+
 ## Secrets
 
 - NEVER commit OpenTofu state, `*.tfvars`, `backend.hcl` or plan files; each root's `.gitignore` covers them. Values that are personal but not secret (emails, SSH public keys, home IPs) stay out of git too: they live in 1Password and reach OpenTofu as `sensitive` variables.
