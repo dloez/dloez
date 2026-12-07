@@ -4,12 +4,15 @@ Three GitHub Actions workflows live in [`.github/workflows/`](../../../.github/w
 
 ## `flux-image-update-pr.yaml` — Flux auto image update
 
-Turns Flux image-automation pushes into reviewable PRs, and cleans up after merge. When an `image-automation-<cluster>-<app>` branch is created it opens a titled PR into `main` (e.g. `(TOM) Upgrade Pihole`) assigned to `dloez`; when such a PR merges it deletes the head branch.
+Turns Flux image-automation pushes into reviewable PRs, and cleans up after merge. On every push to an `image-automation-<cluster>-<app>` branch it opens a titled PR into `main` (e.g. `(TOM) Upgrade Pihole`) assigned to `dloez`, unless one is already open; when such a PR merges it deletes the head branch.
 
 ### Gotchas
 
-- **Uses `FLUX_GITHUB_TOKEN` (a PAT), not `GITHUB_TOKEN`.** A PR created with the default `GITHUB_TOKEN` does **not** trigger downstream workflows (GitHub suppresses the events to prevent recursion) — so the `format.yaml` checks would never run on the auto-PR. The PAT sidesteps that. Branch cleanup still uses the default `GITHUB_TOKEN` (a plain delete needs no downstream events).
-- **Bound to the `Tom` environment**, which scopes the `FLUX_GITHUB_TOKEN` secret.
+- **Uses the built-in `GITHUB_TOKEN`, so nothing expires.** It needs the repo setting *Allow GitHub Actions to create and approve pull requests* (Settings → Actions → General). A PR opened with `GITHUB_TOKEN` does not trigger other workflows, so `format.yaml` does not run on these PRs; that is fine because Flux only rewrites a tag in place. This replaced a PAT (`FLUX_GITHUB_TOKEN`) whose expiry silently stalled pihole PRs from May to Dec 2026.
+- **Bound to the `Tom` environment** with no secrets of its own, so the PR runs show up under that environment. Adding required reviewers to `Tom` would pause every auto-PR until approved.
+- **Not Flux's credential.** Flux itself pulls and pushes over an SSH deploy key (the `flux-system` secret) and cannot open PRs; this workflow is what turns its pushed branch into a PR.
+- **Triggers on `push`, not `create`.** Flux keeps pushing onto an existing push branch, so a `create`-only trigger never retries after one failed run; `push` retries on the next bump.
+- **Flux never rebases the push branch onto `main`.** If `main` changes the same line meanwhile (e.g. a manual tag bump), the PR conflicts; delete the branch and Flux recreates it from `main` on its next run.
 
 ## `format.yaml` — Format files
 

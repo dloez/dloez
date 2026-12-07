@@ -1,6 +1,7 @@
 name: Flux auto image update
 on:
-  create:
+  push:
+    branches: ['image-automation-**']
   pull_request:
     types: [closed]
     branches: [main]
@@ -18,30 +19,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/${{ github.event.pull_request.head.ref }}"
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/${{ github.event.pull_request.head.ref }}" \
+            || ! gh api "repos/${{ github.repository }}/git/refs/heads/${{ github.event.pull_request.head.ref }}" >/dev/null 2>&1
 
   pull-request:
     runs-on: ubuntu-latest
     environment: Tom
-    if: |
-      github.event.ref_type == 'branch' &&
-      startsWith(github.event.ref, 'image-automation-')
+    if: github.event_name == 'push' && !github.event.deleted
+    concurrency:
+      group: image-pr-${{ github.ref_name }}
     permissions:
       pull-requests: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: Create Pull Request
         env:
-          GH_TOKEN: ${{ secrets.FLUX_GITHUB_TOKEN }} # Required as a PR created by secrets.GITHUB_TOKEN would not trigger other workflows
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPO: ${{ github.repository }}
           GITHUB_REF: ${{ github.ref }}
         run: |
           branch_name=${GITHUB_REF#refs/heads/}
           echo "Branch name: $branch_name"
+
+          existing=$(gh pr list --repo="${GITHUB_REPO}" --head="${branch_name}" --state=open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            echo "PR #$existing already open for $branch_name"
+            exit 0
+          fi
 
           # Format: image-automation-CLUSTERNAME-APPNAME
           if [[ "$branch_name" =~ ^image-automation-([^-]+)-(.+)$ ]]; then
