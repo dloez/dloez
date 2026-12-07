@@ -56,6 +56,9 @@ jobs:
     needs: check
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
     env:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.CASPER_OP_SERVICE_ACCOUNT_TOKEN }}
     steps:
@@ -75,7 +78,33 @@ jobs:
       - name: Init
         run: op run --env-file=op.env -- ./tofu-init.sh
       - name: Plan
-        run: op run --env-file=op.env -- tofu plan -no-color
+        shell: bash
+        run: |
+          set -o pipefail
+          op run --env-file=op.env -- tofu plan -no-color | tee "$RUNNER_TEMP/plan.txt"
+      - name: Comment the plan on the pull request
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          body="$RUNNER_TEMP/plan-comment.md"
+          {
+            echo '<!-- casper-plan -->'
+            echo "### Casper plan for \`${HEAD_SHA:0:7}\`"
+            echo
+            echo '```'
+            sed -n '/^OpenTofu will perform\|^No changes\.\|^Error/,$p' "$RUNNER_TEMP/plan.txt" | head -c 60000
+            echo '```'
+          } > "$body"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.body | startswith("<!-- casper-plan -->")) | .id' | head -n 1)"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F "body=@$body" > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F "body=@$body" > /dev/null
+          fi
 
   apply:
     needs: plan
