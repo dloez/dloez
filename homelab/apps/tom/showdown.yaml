@@ -21,13 +21,13 @@ spec:
   data:
     - secretKey: LOGIN_PUBLIC_KEY
       remoteRef:
-        key: showdown-enbraile/login-public-key
+        key: Enbraile - Showdown/login-public-key
     - secretKey: SITE_SECRET
       remoteRef:
-        key: showdown-enbraile/site-secret
+        key: Enbraile - Showdown/site-secret
     - secretKey: TS_AUTHKEY
       remoteRef:
-        key: showdown-enbraile/ts-authkey
+        key: Enbraile - Showdown/ts-authkey
 ---
 apiVersion: apps/v1
 kind: Deployment
