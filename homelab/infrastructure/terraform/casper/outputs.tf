@@ -1,11 +1,11 @@
 output "ipv4" {
-  description = "Public IPv4 of casper; a standalone primary IP that outlives the server."
-  value       = hcloud_primary_ip.ipv4.ip_address
+  description = "Public IPv4 of casper; it belongs to the server."
+  value       = local.ipv4
 }
 
 output "ipv6" {
-  description = "Public IPv6 of casper; a standalone primary IP that outlives the server."
-  value       = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1)
+  description = "Public IPv6 of casper; it belongs to the server."
+  value       = local.ipv6
 }
 
 output "dashboard_url" {
@@ -20,7 +20,7 @@ output "initial_setup_url" {
 
 output "ssh" {
   description = "SSH command, usable only while SSH is opened from the owner's machine."
-  value       = "ssh root@${hcloud_primary_ip.ipv4.ip_address}"
+  value       = "ssh root@${local.ipv4}"
 }
 
 output "dns_records" {

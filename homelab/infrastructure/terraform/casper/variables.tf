@@ -4,25 +4,30 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
-variable "location" {
-  description = "Hetzner location for the server, its volume and its primary IPs."
-  type        = string
-  default     = "hel1"
-}
-
-variable "server_type" {
-  description = "Hetzner server type: the smallest x86 type orderable in the location with at least 1 vCPU and 2 GB RAM (Pangolin's minimum). Checked by hand in the Hetzner Console and set in casper.auto.tfvars. Changing it resizes the server in place after powering it off."
+variable "zone" {
+  description = "UpCloud zone of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
   type        = string
 }
 
-variable "image" {
-  description = "Hetzner OS image, or the ID of a snapshot to rebuild from. Read only when the server is created."
+variable "plan" {
+  description = "UpCloud server plan, set in casper.auto.tfvars: the smallest plan meeting Pangolin's minimum of 1 vCPU and 2 GB RAM. Changing it resizes the server in place; its disk keeps its size."
   type        = string
-  default     = "ubuntu-24.04"
+}
+
+variable "disk_size" {
+  description = "Size in GB of the server's disk; matches the storage included in the plan, so nothing is billed on top. Read only when the server is created."
+  type        = number
+  default     = 20
+}
+
+variable "template" {
+  description = "UpCloud public template name, or the UUID of a private template to rebuild from. Read only when the server is created."
+  type        = string
+  default     = "Ubuntu Server 24.04 LTS (Noble Numbat)"
 }
 
 variable "name" {
-  description = "Location name: the server's name and hostname, the prefix of every Hetzner resource, and the value of their homelab label."
+  description = "Location name: the server's hostname and title and the value of its homelab label."
   type        = string
   default     = "casper"
 }

@@ -1,6 +1,6 @@
 # Create casper
 
-Build `casper`, the Hetzner server that runs Pangolin as the public front door for `*.enbraile.vip`, from nothing to a dashboard at `https://pangolin.enbraile.vip` with a valid certificate, then hand it to GitHub Actions. Connecting `tom` with a site connector is a later step. For why it is built this way, see [casper](../explanation/casper.md).
+Build `casper`, the UpCloud server in Madrid that runs Pangolin as the public front door for `*.enbraile.vip`, from nothing to a dashboard at `https://pangolin.enbraile.vip` with a valid certificate, then hand it to GitHub Actions. Connecting `tom` with a site connector is a later step. For why it is built this way, see [casper](../explanation/casper.md).
 
 GitHub Actions creates the server; the owner's machine only opens SSH once, to read the first-login token that Pangolin prints to its log. Every later change goes through a pull request ([change casper](change-casper.md)).
 
@@ -16,16 +16,16 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 - OpenTofu 1.10 or newer, `jq`, `dig` and `curl`, and the 1Password CLI signed in to an account that can manage the `Homelab - Casper` vault.
 - For SSH from WSL2 on Windows: 1Password for Windows signed in with its SSH agent turned on (Settings → Developer → Use the SSH agent), Windows' OpenSSH client (`ssh.exe`), and WSL interop enabled. See [Log in over SSH](#log-in-over-ssh).
-- Hetzner Cloud, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
+- UpCloud, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
 - The change that adds `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper/` and `.github/workflows/casper.yaml` open as a pull request, not yet merged.
 
 ## Steps
 
 1. **Create the vault.** In 1Password, create the vault `Homelab - Casper`. Every item below goes in it.
 
-2. **Create the Hetzner project and token.** The API cannot create projects. In the [Hetzner Console](https://console.hetzner.com/), create a project named `casper`, open Security → API tokens and generate a **Read & Write** token. Save it as the item `Hetzner - IaC token`, token in the `password` field.
+2. **Create the UpCloud API token.** UpCloud's provider recommends a subaccount with only the permissions OpenTofu needs rather than the main account's credentials. In the [UpCloud Control Panel](https://hub.upcloud.com/), create a subaccount `casper_iac` (People → add a subaccount; UpCloud allows no hyphen in the name) with Control Panel access off, and under People → Permissions turn on **Allow Basic Auth API connections** for it and give it access to servers and storages only: no billing, no account or people management. Its Control Panel login stays off, so the token is made with UpCloud's CLI as the subaccount: with `UPCLOUD_USERNAME=casper_iac` and `UPCLOUD_PASSWORD` set in the shell, run `upctl account token create` with a name, the longest expiry it accepts (365 days) and `--allow-ip-range 0.0.0.0/0 --allow-ip-range ::/0` (GitHub's runners have no fixed address, and a token with no range works from nowhere); `upctl account token create --help` shows the flags. Copy the token, which is shown once, and save it as the item `UpCloud - IaC`, token in the `api-token` field. Put a reminder to rotate it before it expires.
 
-3. **Choose the server type.** The type has no default because its availability cannot be checked without a token. In the `casper` project, start creating a server in Helsinki and note the **smallest x86 type the Console offers** with at least 1 vCPU and 2 GB RAM, Pangolin's minimum; then cancel. Cost-optimized types (CX) may not be orderable at all (on 2026-12-07 the Console offered none, and the cheapest type was about €6 a month), and Arm (CAX) is not wanted. Put it in `homelab/infrastructure/terraform/casper/casper.auto.tfvars` on the pull request's branch, replacing the placeholder; it is not secret, since every plan shows it. The type can be changed later in place, keeping the data and the IPs.
+3. **Check the plan and zone.** `homelab/infrastructure/terraform/casper/casper.auto.tfvars` commits `zone = "es-mad1"` and `plan = "STARTER-1xCPU-2GB"`. In the Control Panel, start deploying a server in Madrid and confirm that the Starter 1 CPU / 2 GB plan is offered there with 20 GB of Standard storage, and that Simple Backup's Week plan can be selected for it; then cancel. If either differs, change `casper.auto.tfvars` (and `disk_size` in `variables.tf`) on the pull request's branch.
 
 4. **Create casper's Cloudflare token.** In Cloudflare, My Profile → API Tokens → Create Token → Custom token with permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, zone resources **Include → Specific zone → `enbraile.vip`**. Save it as the item `Cloudflare - Casper DNS Token`, token in the `password` field. Do not reuse the cluster's `Cloudflare - Cert Manager Token`.
 
@@ -41,7 +41,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `Casper`, add the owner as a **required reviewer** and limit deployment branches to `main`. It holds no secret; it only makes the apply wait for approval. No environment exists for planning.
 
-10. **Merge the change that adds casper.** `casper.auto.tfvars` must hold the type from step 3, not the placeholder. The pull request's `Casper OpenTofu` plan must show the SSH key, the firewall (no SSH rule), two primary IPs, the server with backups and protection on, and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and waits; approve the `apply` job. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 4 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and waits; approve the `apply` job. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -95,7 +95,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
   Expect `200`, a `30x` to `https://pangolin.enbraile.vip/`, the last commit that touched `homelab/apps/casper/`, and an issuer of Let's Encrypt. Let's Encrypt sends no expiry emails, so this check is how an expiring certificate is noticed; the account's contact is `info@dloez.dev`, set in `apps/casper/config/traefik/traefik_config.yml`.
 
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.
-- Backups are on: the server's Backups tab in the Hetzner Console shows them enabled (the first one appears within a day).
+- Backups are on: the server's Backups tab in the UpCloud Control Panel shows Simple Backup on the Week plan (the first backup appears after the next 03:00).
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
 - **Optional, the proxy end to end without `tom`:** Pangolin's *local* site serves resources running on the server itself, with no tunnel. Add `"whoami.enbraile.vip"` to `local.app_hostnames` in `dns.tf` and apply, open SSH (see below), then:
   1. Start a throwaway backend on the stack's network: `ssh root@$IP docker run -d --name whoami --network pangolin_frontend docker.io/traefik/whoami:v1.12.0`.
@@ -126,7 +126,7 @@ ssh root@$(otofu output -raw ipv4)
 otofu apply
 ```
 
-If SSH is unreachable even when open, use the Hetzner Console fallback: on the server's page, Rescue → **Reset root password** (root has none, since login is key-only), then log in on the **Console** (web terminal). Password login works there because only `sshd` refuses passwords.
+If SSH is unreachable even when open, use the server's **Console** in the UpCloud Control Panel. Root has no password (none is created or delivered), so set one there first if the panel offers it for the server; whether it does for a server created without a password was not checked.
 
 ---
 

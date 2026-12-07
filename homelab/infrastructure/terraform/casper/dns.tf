@@ -10,8 +10,8 @@ locals {
   hostnames = setunion([var.dashboard_hostname], local.app_hostnames)
 
   records = merge(
-    { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = hcloud_primary_ip.ipv4.ip_address } },
-    { for name in local.hostnames : "${name}/AAAA" => { name = name, type = "AAAA", content = cidrhost(hcloud_primary_ip.ipv6.ip_network, 1) } },
+    { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = local.ipv4 } },
+    { for name in local.hostnames : "${name}/AAAA" => { name = name, type = "AAAA", content = local.ipv6 } },
   )
 }
 

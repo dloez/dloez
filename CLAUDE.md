@@ -28,7 +28,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 | Area | What | Docs |
 |------|------|------|
-| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the Hetzner VPS location `casper` (OpenTofu + pulled Compose stack). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
+| `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the UpCloud VPS location `casper` (OpenTofu + pulled Compose stack). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
 | `terminal/` | Portable zsh/starship dotfiles + `install.sh` bootstrap + CI. | [terminal/CLAUDE.md](terminal/CLAUDE.md), [docs/terminal/](docs/terminal/index.md) |
 | `scripts/` | Repo tooling (e.g. `add-yaml-markers.sh`), run by CI. | [docs/general/reference/ci.md](docs/general/reference/ci.md) |
 

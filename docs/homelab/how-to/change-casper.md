@@ -1,11 +1,11 @@
 # Change casper
 
-Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Traefik or CrowdSec config), the infrastructure (DNS hostnames, server type, firewall), or the host files cloud-init wrote. For why changes flow this way, see [casper](../explanation/casper.md#stack-updates-are-pulled-like-flux).
+Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Traefik or CrowdSec config), the infrastructure (DNS hostnames, server plan, firewall), or the host files cloud-init wrote. For why changes flow this way, see [casper](../explanation/casper.md#stack-updates-are-pulled-like-flux).
 
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| Infrastructure: hostnames, server type, firewall | `homelab/infrastructure/terraform/casper/*.tf` | GitHub Actions plans the pull request and applies on `main` after approval |
+| Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after approval |
 | Host files: `casper-sync`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 
 ## Prerequisites
@@ -36,8 +36,8 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 1. Edit the `.tf` files on a branch, for example add an app hostname to `local.app_hostnames` in `dns.tf`, and open a pull request. The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in the job log.
 2. Merge. The workflow plans again on `main` and waits for approval on the `casper` environment; approve the `apply` job.
-3. **Server type.** Change `server_type` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `hcloud_server.casper` updated **in place**: after approval the provider powers the server off, changes the type and boots it, a few minutes of downtime. The disk keeps its size (`keep_disk`), so any type with at least that disk fits.
-4. A plan that wants to **replace or destroy** the server or a primary IP fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle blocks.
+3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `upcloud_server.casper` updated **in place**: after approval the provider stops the server, changes the plan and starts it, a few minutes of downtime. The disk does not grow with the plan; leave `disk_size` alone unless more space is needed, because an UpCloud disk can never shrink and a bigger disk is billed on top of a plan that includes less.
+4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `zone` is the one way to get there on purpose.
 
 ## Change a host file
 

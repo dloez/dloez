@@ -1,27 +1,25 @@
 # Restore casper
 
-Bring `casper` back after data loss or a broken server: roll the whole server back to a Hetzner backup, restore only Pangolin's database, or rebuild the server from nothing on the same IPs. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
+Bring `casper` back after data loss or a broken server: roll the server's disk back to an UpCloud backup, restore only Pangolin's database, or rebuild the server from nothing. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
 
 ## Prerequisites
 
 - The `otofu` and `otofu_init` wrappers from [create casper](create-casper.md), and SSH open from this machine where a step needs it ([open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-- Access to the `casper` project in the Hetzner Console.
+- Access to the server in the UpCloud Control Panel.
 
-## Restore the server from a Hetzner backup
+## Restore the server from an UpCloud backup
 
 Use this when the server boots but its data is bad (a broken upgrade, a mistaken change in the dashboard). It overwrites the whole disk, so everything since the backup is lost, including any secrets or certificates issued since.
 
-1. In the Hetzner Console, open the `casper` server → Backups, and pick the backup from before the problem. Hetzner keeps the last seven daily backups.
-2. Turn off **rebuild protection** for the server (Overview → Protection); the restore is a rebuild.
-3. Choose **Rebuild from backup**. The server keeps its ID and IPs, so OpenTofu sees nothing new.
-4. Turn rebuild protection back on, or let the next CI apply do it (`rebuild_protection = true`).
-5. The backup was taken from a running server, so prefer the database copy it contains, which is consistent: open SSH, then
+1. In the UpCloud Control Panel, open the `casper` server → Backups, and pick the backup from before the problem. The Week plan keeps the last seven daily backups.
+2. Restore it onto the server's disk. UpCloud shuts the server down for the restore, then it can be started again. The server keeps its ID, disk and addresses, so OpenTofu sees nothing new.
+3. The backup was taken from a running server, so prefer the database copy it contains, which is consistent: open SSH, then
 
    ```sh
    ssh root@$IP 'systemctl stop pangolin && cp /srv/pangolin/backup/db.sqlite /srv/pangolin/config/db/db.sqlite && systemctl start pangolin'
    ```
 
-6. `casper-sync` redeploys `main` within five minutes if the backup held an older release.
+4. `casper-sync` redeploys `main` within five minutes if the backup held an older release.
 
 ## Restore the database from a pre-upgrade copy
 
@@ -42,29 +40,29 @@ Use this when an upgrade migrated the database and the stack no longer starts, e
 
 ## Rebuild from nothing
 
-Use this when the server is gone or cannot be repaired. Backups are deleted with their server, so first turn one into a snapshot while the server still exists; the new server boots from that snapshot with its data, secrets and certificates, on the same primary IPs.
+Use this when the server is gone or cannot be repaired. When a server is deleted, UpCloud keeps its Simple Backups as on-demand backups until they are deleted by hand, so the data outlives the server. The new server gets new addresses, and the same apply moves the DNS records to them.
 
-1. In the Hetzner Console, on the `casper` server → Backups, **Convert to snapshot** on the newest good backup, and note the snapshot's ID. If the server is already gone and no snapshot exists, there is no copy of Pangolin's data: run step 3 without `-var image`, then set Pangolin up again from [create casper](create-casper.md) step 11, and re-create the site and its connector credentials.
-2. Turn off delete protection on the server, delete it in the Console, and wait until it is gone. The primary IPs stay; they are protected separately.
-3. Create the replacement from the snapshot. The server is missing from Hetzner, so the plan creates it; `image` is read only at creation:
+1. In the UpCloud Control Panel, find the newest good backup of casper's disk (under the server while it exists, under Storage → Backups after), and **clone** it into a new disk in `es-mad1`. Note the new disk's UUID. If there is no backup, there is no copy of Pangolin's data: skip to step 3 and run it without `-var template`, then set Pangolin up again from [create casper](create-casper.md) step 11, and re-create the site and its connector credentials.
+2. If the old server still exists, delete it in the Control Panel (it is protected only by `prevent_destroy` in OpenTofu, not in UpCloud) and wait until it is gone.
+3. Create the replacement from the cloned disk. The server is missing from UpCloud, so the plan creates it and its firewall rules and updates the A and AAAA records; `template` is read only at creation:
 
    ```sh
    otofu_init
-   otofu apply -var image=<snapshot-id>
+   otofu apply -var template=<cloned-disk-uuid>
    ```
 
-   cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the snapshot carried; `casper-render` finds the secrets already there and keeps them.
-4. After a minute, `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` answers, and the site connector on `tom` reconnects by itself, since its credentials are in Pangolin's database.
-5. Delete the snapshot in the Console when it is no longer needed; snapshots are billed per GB and never expire.
+   cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the disk carried; `casper-render` finds the secrets already there and keeps them.
+4. After the DNS TTL (300 seconds), `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` answers, and the site connector on `tom` reconnects by itself once the name resolves to the new address, since its credentials are in Pangolin's database.
+5. Delete the cloned disk's source backups you no longer need in the Control Panel; on-demand backups are billed until deleted.
 
-The next CI apply runs without `-var image`, and `image` is in `ignore_changes`, so it does not try to rebuild the server back to Ubuntu.
+The next CI apply runs without `-var template`, and `template` is in `ignore_changes`, so it does not try to rebuild the server from Ubuntu. Not verified without UpCloud's API: that `template.storage` accepts a cloned normal disk's UUID, not only a template's (the provider's description says "a valid storage UUID or template name"). If it refuses, turn the cloned disk into a private template in the Control Panel first and use that template's UUID.
 
 ## Verification
 
 - `curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.enbraile.vip/` prints `200`, and the certificate is still valid (`openssl s_client` as in [create casper](create-casper.md#verification)).
 - The admin from `Pangolin - Casper Admin` can log in, and the organization's sites and resources are listed.
 - The workflow's plan on `main` reports no changes.
-- The server's Backups tab shows backups enabled, and its protection shows delete and rebuild protection on.
+- The server's Backups tab shows Simple Backup on the Week plan.
 
 ---
 

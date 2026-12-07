@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.10.0"
 
   required_providers {
-    hcloud = {
-      source  = "hetznercloud/hcloud"
-      version = "1.71.0"
+    upcloud = {
+      source  = "UpCloudLtd/upcloud"
+      version = "5.50.1"
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
@@ -42,6 +42,6 @@ terraform {
   }
 }
 
-provider "hcloud" {}
+provider "upcloud" {}
 
 provider "cloudflare" {}

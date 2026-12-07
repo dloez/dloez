@@ -23,112 +23,145 @@ locals {
     managed_files = local.managed_files
   })
 
-  any_ip = ["0.0.0.0/0", "::/0"]
 }
 
-resource "hcloud_ssh_key" "owner" {
-  name       = "${var.name}-owner"
-  public_key = var.ssh_public_key
-  labels     = local.labels
+resource "upcloud_server" "casper" {
+  hostname = var.name
+  title    = var.name
+  zone     = var.zone
+  plan     = var.plan
+  metadata = true
+  firewall = true
+  labels   = local.labels
+
+  user_data = local.user_data
+
+  template {
+    storage = var.template
+    size    = var.disk_size
+    tier    = "standard"
+  }
+
+  network_interface {
+    index             = 1
+    type              = "public"
+    ip_address_family = "IPv4"
+  }
+
+  network_interface {
+    index             = 2
+    type              = "public"
+    ip_address_family = "IPv6"
+  }
+
+  login {
+    user              = "root"
+    keys              = [var.ssh_public_key]
+    create_password   = false
+    password_delivery = "none"
+  }
+
+  simple_backup {
+    plan = "dailies"
+    time = "0300"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+    ignore_changes  = [user_data, login, template[0].storage, template[0].tier]
+  }
 }
 
-resource "hcloud_firewall" "casper" {
-  name   = var.name
-  labels = local.labels
+locals {
+  ipv4 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv4"])
+  ipv6 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv6"])
 
-  rule {
-    description = "ICMP"
-    direction   = "in"
-    protocol    = "icmp"
-    source_ips  = local.any_ip
-  }
+  ssh_rules = [for cidr in var.ssh_allowed_cidrs : {
+    family = length(regexall(":", cidr)) > 0 ? "IPv6" : "IPv4"
+    start  = cidrhost(cidr, 0)
+    end    = cidrhost(cidr, -1)
+  }]
 
-  rule {
-    description = "HTTP, Let's Encrypt HTTP-01 and the HTTPS redirect"
-    direction   = "in"
-    protocol    = "tcp"
-    port        = "80"
-    source_ips  = local.any_ip
-  }
+  open_ports = [
+    { protocol = "tcp", port = "80", comment = "HTTP, Let's Encrypt HTTP-01 and the HTTPS redirect" },
+    { protocol = "tcp", port = "443", comment = "HTTPS, dashboard and resources" },
+    { protocol = "udp", port = "51820", comment = "WireGuard, site tunnels" },
+  ]
 
-  rule {
-    description = "HTTPS, dashboard and resources"
-    direction   = "in"
-    protocol    = "tcp"
-    port        = "443"
-    source_ips  = local.any_ip
-  }
+  reply_ports = [
+    { family = "IPv4", port = "53", comment = "DNS replies" },
+    { family = "IPv6", port = "53", comment = "DNS replies" },
+    { family = "IPv4", port = "123", comment = "NTP replies" },
+    { family = "IPv6", port = "123", comment = "NTP replies" },
+    { family = "IPv4", port = "67", comment = "DHCP replies" },
+    { family = "IPv6", port = "547", comment = "DHCPv6 replies" },
+  ]
+}
 
-  rule {
-    description = "WireGuard, site tunnels"
-    direction   = "in"
-    protocol    = "udp"
-    port        = "51820"
-    source_ips  = local.any_ip
-  }
+resource "upcloud_firewall_rules" "casper" {
+  server_id = upcloud_server.casper.id
 
-  dynamic "rule" {
-    for_each = nonsensitive(length(var.ssh_allowed_cidrs)) > 0 ? ["ssh"] : []
+  dynamic "firewall_rule" {
+    for_each = [for pair in setproduct(local.open_ports, ["IPv4", "IPv6"]) : merge(pair[0], { family = pair[1] })]
     content {
-      description = "SSH, opened temporarily"
-      direction   = "in"
-      protocol    = "tcp"
-      port        = "22"
-      source_ips  = var.ssh_allowed_cidrs
+      action                 = "accept"
+      direction              = "in"
+      family                 = firewall_rule.value.family
+      protocol               = firewall_rule.value.protocol
+      destination_port_start = firewall_rule.value.port
+      destination_port_end   = firewall_rule.value.port
+      comment                = firewall_rule.value.comment
     }
   }
-}
 
-resource "hcloud_primary_ip" "ipv4" {
-  name              = "${var.name}-ipv4"
-  type              = "ipv4"
-  location          = var.location
-  auto_delete       = false
-  delete_protection = true
-  labels            = local.labels
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-resource "hcloud_primary_ip" "ipv6" {
-  name              = "${var.name}-ipv6"
-  type              = "ipv6"
-  location          = var.location
-  auto_delete       = false
-  delete_protection = true
-  labels            = local.labels
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-resource "hcloud_server" "casper" {
-  name                     = var.name
-  server_type              = var.server_type
-  keep_disk                = true
-  image                    = var.image
-  location                 = var.location
-  ssh_keys                 = [hcloud_ssh_key.owner.id]
-  firewall_ids             = [hcloud_firewall.casper.id]
-  user_data                = local.user_data
-  backups                  = true
-  delete_protection        = true
-  rebuild_protection       = true
-  shutdown_before_deletion = true
-  labels                   = local.labels
-
-  public_net {
-    ipv4_enabled = true
-    ipv4         = hcloud_primary_ip.ipv4.id
-    ipv6_enabled = true
-    ipv6         = hcloud_primary_ip.ipv6.id
+  dynamic "firewall_rule" {
+    for_each = ["IPv4", "IPv6"]
+    content {
+      action    = "accept"
+      direction = "in"
+      family    = firewall_rule.value
+      protocol  = "icmp"
+      comment   = "ICMP, including ICMPv6 neighbour discovery and router advertisements"
+    }
   }
 
-  lifecycle {
-    prevent_destroy = true
-    ignore_changes  = [user_data, image, ssh_keys]
+  dynamic "firewall_rule" {
+    for_each = local.reply_ports
+    content {
+      action            = "accept"
+      direction         = "in"
+      family            = firewall_rule.value.family
+      protocol          = "udp"
+      source_port_start = firewall_rule.value.port
+      source_port_end   = firewall_rule.value.port
+      comment           = firewall_rule.value.comment
+    }
+  }
+
+  dynamic "firewall_rule" {
+    for_each = range(nonsensitive(length(var.ssh_allowed_cidrs)))
+    content {
+      action                 = "accept"
+      direction              = "in"
+      family                 = local.ssh_rules[firewall_rule.value].family
+      protocol               = "tcp"
+      source_address_start   = local.ssh_rules[firewall_rule.value].start
+      source_address_end     = local.ssh_rules[firewall_rule.value].end
+      destination_port_start = "22"
+      destination_port_end   = "22"
+      comment                = "SSH, opened temporarily"
+    }
+  }
+
+  firewall_rule {
+    action    = "drop"
+    direction = "in"
+    comment   = "Drop everything else coming in"
+  }
+
+  firewall_rule {
+    action    = "accept"
+    direction = "out"
+    comment   = "Allow everything going out"
   }
 }

@@ -14,7 +14,7 @@ Pangolin's docs now recommend `pangolin-cli` for new sites and keep Newt as the 
 
 ### Are casper's backups enough?
 
-Pangolin's data now sits on `casper`'s root disk with Hetzner Backups on (seven daily, time chosen by Hetzner, deleted with the server) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: whether Hetzner's image of a running disk is point-in-time (not documented), the backup price (20% of the server price per a 2020 FAQ, not confirmed on a current price list), and whether a copy off Hetzner (for example the database to B2) is wanted so one provider's loss does not take the data with it.
+Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week plan (seven dailies at 03:00, +20% on the plan's price, kept as on-demand backups if the server is deleted) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: whether Simple Backup is really offered on Starter plans and whether its time is UTC (check in the Control Panel at creation), and whether a copy off UpCloud (for example the database to B2) is wanted so one provider's loss does not take the data with it.
 
 ## Tasks
 

@@ -1,6 +1,6 @@
 # casper
 
-Why the homelab has a second location, `casper`, beside the `tom` cluster, and why it is shaped the way it is. `casper` is one Hetzner Cloud server running Pangolin, the public front door for the `enbraile.vip` APIs that run on `tom`. Its infrastructure is the OpenTofu root `infrastructure/terraform/casper/`, its stack is `apps/casper/`, and both deploy from GitHub. To build, change or restore it, see [create casper](../how-to/create-casper.md), [change casper](../how-to/change-casper.md) and [restore casper](../how-to/restore-casper.md).
+Why the homelab has a second location, `casper`, beside the `tom` cluster, and why it is shaped the way it is. `casper` is one UpCloud server in Madrid (`es-mad1`) running Pangolin, the public front door for the `enbraile.vip` APIs that run on `tom`. Its infrastructure is the OpenTofu root `infrastructure/terraform/casper/`, its stack is `apps/casper/`, and both deploy from GitHub. To build, change or restore it, see [create casper](../how-to/create-casper.md), [change casper](../how-to/change-casper.md) and [restore casper](../how-to/restore-casper.md).
 
 ## Why a VPS front door
 
@@ -16,20 +16,24 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 [Pangolin](https://docs.pangolin.net/) is a self-hosted tunnelled reverse proxy: Pangolin (dashboard and API), Gerbil (WireGuard tunnel manager) and Traefik (the proxy, with Pangolin's Badger auth plugin) in one Docker Compose stack. A site connector on the private side (Newt, or the newer `pangolin-cli`) dials out to Gerbil over WireGuard, and resources are added in the dashboard by hostname. That is exactly the shape needed, with no CDN in the path and certificates issued on the box.
 
+## Why UpCloud in Madrid
+
+**casper runs on UpCloud, zone `es-mad1`, plan `STARTER-1xCPU-2GB`** (owner, 2026-12-07). It was first written for Hetzner Cloud in Helsinki, but no Hetzner location would sell a cost-optimized type, and the cheapest orderable type with 2 vCPU and 4 GB cost about €20 a month. UpCloud's Starter plan with 1 vCPU, 2 GB RAM and 20 GB of Standard storage costs €6 a month in Madrid (price read by the owner in UpCloud's panel), which meets Pangolin's documented minimum, and Madrid is far closer to the users and to `tom` in Spain. The Hetzner project `casper` and the `Hetzner - IaC token` item in `Homelab - Casper` are leftovers from that first version, to delete.
+
 ## Layout
 
 `casper` follows `tom`'s split between infrastructure and what runs on it:
 
 | Path | Holds | Deployed by |
 |------|-------|-------------|
-| `infrastructure/terraform/casper/` | OpenTofu root: server, primary IPs, firewall, SSH key, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), approved per apply |
+| `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), approved per apply |
 | `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik and CrowdSec config. No secrets. | `casper-sync` on the server, pulling `main` |
 
 `apps/casper/` sits beside `apps/tom/` but Flux never reads it: Flux's `apps` Kustomization points at `apps/tom` only. Its YAML is still formatted by the [format workflow](../../general/reference/ci.md) like the rest of `homelab/`.
 
 ## Credentials and the two vaults
 
-- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the Hetzner token (`Hetzner - IaC token`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` only), the B2 state key (`Backblaze - Tofu State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password), and the Pangolin admin login (`Pangolin - Casper Admin`). It never reads `Homelab - Tom`.
+- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` only), the B2 state key (`Backblaze - Tofu State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password), and the Pangolin admin login (`Pangolin - Casper Admin`). It never reads `Homelab - Tom`.
 - **`tom` needs none of casper's credentials.** The only thing the cluster will hold is the site connector's own ID and secret, issued by Pangolin when the site is created. They belong in the `Homelab - Tom` vault and reach the connector through an `ExternalSecret`, like every other cluster secret (see [Secret flow](architecture.md#secret-flow)). That is the next step, not part of this one.
 - **One source for local runs and CI.** `op.env` holds only `op://` references; locally `op run --env-file=op.env` resolves them with the owner's 1Password login, and in CI with a 1Password service account that can only read `Homelab - Casper`. It is the same trust root as the cluster's (a service account token), so 1Password stays the one place credentials live. The vault name appears only in `op.env`.
 - **No secret Pangolin needs crosses OpenTofu or git.** On first start, `casper-render` generates the server secret, the Traefik config token and the CrowdSec bouncer key with `openssl rand` into `/srv/pangolin/secrets/` (mode 0600) and reuses them afterwards. Pangolin reads the server secret through `SERVER_SECRET_FILE`; CrowdSec registers the bouncer from a Compose secret and Traefik's plugin reads it with `crowdsecLapiKeyFile`; the config token is written into `config.yml` and `traefik_config.yml`, which have no file-reference option for it.
@@ -43,18 +47,19 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 ## A server that keeps its data
 
-Pangolin's database, config, certificates, CrowdSec data and generated secrets live on the server's root disk at `/srv/pangolin`, because Hetzner backs up root disks but not volumes (2026-12-07). The server is therefore not disposable, and the code makes sure nothing replaces it by accident:
+Pangolin's database, config, certificates, CrowdSec data and generated secrets live on the server's disk at `/srv/pangolin`, covered by UpCloud's backups of that disk. The server is therefore not disposable, and the code makes sure nothing replaces it by accident:
 
-- **`prevent_destroy`, delete protection and rebuild protection** on the server, and on the standalone primary IPv4 and IPv6, which outlive any server.
-- **`ignore_changes = [user_data, image, ssh_keys]`.** Those are the server arguments the hcloud provider marks `ForceNew` besides `location`; changing any of them would otherwise replace the server and its data. `user_data` is read only when a server is created, so cloud-init only installs Docker, the host files and the updater, and every later stack change arrives through `apps/casper/` instead.
-- **`server_type` changes in place.** The provider powers the server off, changes the type and boots it again, a few minutes of downtime. `keep_disk = true` keeps the disk at its original size, so the type can be lowered again later (a disk can never shrink).
-- **`location` still forces replacement**, and `prevent_destroy` blocks that plan on purpose: moving location means a new server, new IPs and a restore.
+- **`prevent_destroy`** on the server.
+- **`ignore_changes = [user_data, login, template[0].storage, template[0].tier]`.** In the `UpCloudLtd/upcloud` provider (v5.50.1 source) the server arguments that force replacement are `zone`, `user_data`, the whole `login` block and the template's `storage`, `tier` and `encrypt`. Changing any of them would otherwise replace the server and its data. `user_data` is read only when a server is created, so cloud-init only installs Docker, the host files and the updater, and every later stack change arrives through `apps/casper/` instead. The SSH key is in `login`, so a new key needs SSH or the console, not a plan.
+- **`zone` still forces replacement**, and `prevent_destroy` blocks that plan on purpose: moving zone means a new server, new addresses and a restore.
+- **`plan` changes in place.** The provider stops the server, changes the plan and starts it again, a few minutes of downtime (`hot_resize` is off). The disk stays at `disk_size`: it does not grow with the plan, and an UpCloud disk can never shrink, so keep it at the size the smallest acceptable plan includes.
+- **The addresses belong to the server** (owner, 2026-12-07). There is no floating IP: OpenTofu never replaces the server, and if it is ever rebuilt, the A and AAAA records follow the new addresses on the same apply.
 
 ### Backups
 
-Hetzner Backups are on (`backups = true`). From Hetzner's docs (checked 2026-12-07): seven daily backups are kept per server, the oldest dropped first; Hetzner picks the time and it cannot be chosen; a backup copies the whole disk of the running server; backups are deleted with the server, so one must be converted to a snapshot first to outlive it; and they cost a flat 20% of the server's price according to the billing FAQ, which dates from 2020 and could not be confirmed against a current price list.
+UpCloud's Simple Backup is on with the `dailies` plan, taken at 03:00 (`simple_backup`). From UpCloud's docs (checked 2026-12-07): `dailies` is the Week plan, keeping seven daily backups, for 20% on top of the server plan's price; backups are snapshots taken without stopping the server; restoring onto the original disk overwrites it and needs the server shut down, while cloning a backup makes a new disk; and when a server is deleted or Simple Backup is turned off, its backups become on-demand backups kept until deleted by hand. Not verified: whether Simple Backup is offered on Starter plans (UpCloud's docs do not restrict it by plan), and whether `time` is UTC (the provider documents UTC only for per-storage backup rules).
 
-Hetzner does not guarantee consistency for a backup of a running server and recommends powering off. SQLite is designed to survive a crash, so a point-in-time disk image should open, but Hetzner does not say its image is point-in-time. To not depend on that, `casper-db-backup.timer` copies the database every 15 minutes with SQLite's online backup API to `/srv/pangolin/backup/db.sqlite` and checks it with `PRAGMA integrity_check`, so every Hetzner backup holds a consistent copy at most 15 minutes old. Pangolin's database uses the default rollback journal, not WAL.
+A snapshot of a running disk is crash-consistent at best. SQLite is designed to survive a crash, but to not depend on that, `casper-db-backup.timer` copies the database every 15 minutes with SQLite's online backup API to `/srv/pangolin/backup/db.sqlite` and checks it with `PRAGMA integrity_check`, so every backup holds a consistent copy at most 15 minutes old. Pangolin's database uses the default rollback journal, not WAL.
 
 ## Stack updates are pulled, like Flux
 
@@ -87,14 +92,20 @@ Failure cases:
 `casper.yaml` plans every pull request that touches the OpenTofu root and applies on `main` after approval. Details are in the [CI reference](../../general/reference/ci.md#casperyaml--casper-opentofu). The repository is public, which shapes it (2026-12-07):
 
 - **No `pull_request_target`**, so a pull request never runs with secrets on code from a fork. Fork pull requests get no secrets anyway, and the plan job is skipped for them rather than failing.
-- **Plans stay in the job log**, never in a pull request comment or artifact.
+- **The plan job posts its plan as one pull request comment**, rewritten on each run, and never saves it as an artifact; it is the only job with `pull-requests: write`.
 - **The SSH allow-list is never in CI.** `ssh_allowed_cidrs` would carry the owner's home IP; it is `sensitive`, CI always runs with it empty, and opening SSH is a local operation from the owner's machine. A CI apply while SSH is open closes it again.
-- **`ssh_public_key` is `sensitive`**, so plans show `(sensitive value)` for it. `op run` also masks every value it resolved from 1Password in the log. `server_type` is not secret and is committed in `casper.auto.tfvars` (owner, 2026-12-07): a public plan shows it anyway.
-- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the server type, location, image and labels, the Hetzner and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule) and the hostnames. None grants access.
+- **`ssh_public_key` is `sensitive`**, so plans show `(sensitive value)` for it. `op run` also masks every value it resolved from 1Password in the log. `zone` and `plan` are not secret and are committed in `casper.auto.tfvars` (owner, 2026-12-07): a public plan shows them anyway.
+- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule) and the hostnames. None grants access.
 
 ## Firewall
 
-The `hcloud_firewall` admits only what Pangolin documents for sites: TCP 80 (Let's Encrypt HTTP-01 and the redirect), TCP 443, UDP 51820 (site tunnels), and ICMP. UDP 21820 stays closed because the docs need it only for Pangolin *clients* relaying to sites, which this setup does not use; Gerbil still binds it inside the box. HTTP/3 (UDP 443) is off, as in the manual Compose guide. SSH is closed unless opened from the owner's machine; root login is key-only.
+UpCloud's Public & Utility firewall is on (`firewall = true`, free on every plan) with one `upcloud_firewall_rules` list, evaluated top-down, for IPv4 and IPv6 alike (2026-12-07):
+
+- **Inbound accepted:** TCP 80 (Let's Encrypt HTTP-01 and the redirect), TCP 443, UDP 51820 (site tunnels) and ICMP, which for IPv6 also carries neighbour discovery and the router advertisements UpCloud's IPv6 relies on. SSH (TCP 22) only from `ssh_allowed_cidrs`, empty by default.
+- **Replies the firewall would otherwise drop.** UpCloud documents this firewall as stateless: replies to the server's own TCP connections get through, but replies to its UDP traffic need their own incoming rules. So UDP from source port 53 (DNS), 123 (NTP), 67 (DHCP) and 547 (DHCPv6) is accepted. cloud-init's UpCloud datasource configures IPv4 by DHCP and IPv6 by SLAAC with stateless DHCPv6, which is why those last two are there. Fetching from GitHub, Docker registries and Let's Encrypt is TCP and needs nothing.
+- **Then drop everything else inbound, and accept everything outbound.**
+
+UDP 21820 stays closed because Pangolin's docs need it only for Pangolin *clients* relaying to sites, which this setup does not use; Gerbil still binds it inside the box. HTTP/3 (UDP 443) is off, as in the manual Compose guide. Root login is key-only, with the key from the `Casper - SSH Key` item in the server's `login` block and no password created or delivered.
 
 ## Certificates
 
@@ -122,9 +133,9 @@ CrowdSec runs in the stack as Pangolin's installer sets it up with `--crowdsec`:
 
 ## Host
 
-- Ubuntu 24.04 LTS, Docker Engine from Docker's own apt repository, and a 2 GB swapfile, since the smallest suitable types have exactly Pangolin's documented minimum of 2 GB RAM and CrowdSec adds to it (2026-12-07).
+- Ubuntu 24.04 LTS, Docker Engine from Docker's own apt repository, and a 2 GB swapfile, since the Starter plan has exactly Pangolin's documented minimum of 2 GB RAM and CrowdSec adds to it (2026-12-07).
 - **Unattended upgrades cover security updates and Docker's repository, with automatic reboots at 04:30 UTC** (2026-12-07). `pangolin.service` brings the stack back after a reboot.
-- **x86, by the owner's choice** (2026-12-07), not Hetzner's Arm types. **`server_type` has no default:** availability cannot be checked without an API token, and on 2026-12-07 the Console offered no cost-optimized (CX/CAX) type at all, the cheapest orderable one costing about €6 a month. The owner picks the smallest x86 type the Console offers in the location with at least 1 vCPU and 2 GB RAM, and commits it in `casper.auto.tfvars`, the one tracked tfvars file.
+- **Ubuntu from UpCloud's public template** (`Ubuntu Server 24.04 LTS (Noble Numbat)`), configured by cloud-init through UpCloud's metadata service (`metadata = true`), which cloud-init's UpCloud datasource reads. The disk is 20 GB on the Standard tier, the storage the Starter plan includes, so nothing is billed on top.
 - **Pangolin's anonymous telemetry is off** (`app.telemetry.anonymous_usage: false`, owner's choice, 2026-12-07).
 - Images are pinned by tag and digest in `apps/casper/docker-compose.yml`, with the Traefik plugin versions in `traefik_config.yml`, matching what Pangolin's installer for that release ships. Traefik has a health check (`traefik healthcheck`) so a deploy waits for it.
 
