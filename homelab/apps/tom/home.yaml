@@ -1,0 +1,155 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: home
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: home-api-enbraile
+  namespace: home
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+  data:
+    - secretKey: BETTER_AUTH_SECRET
+      remoteRef:
+        key: Enbraile - Home API/better-auth-secret
+    - secretKey: DISCORD_CLIENT_ID
+      remoteRef:
+        key: Enbraile - Home API/discord-client-id
+    - secretKey: DISCORD_CLIENT_SECRET
+      remoteRef:
+        key: Enbraile - Home API/discord-client-secret
+    - secretKey: INTERNAL_SECRET
+      remoteRef:
+        key: Enbraile - Home API/internal-secret
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-api-data
+  namespace: home
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-encrypted
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-api
+  namespace: home
+  labels:
+    app: home-api
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: home-api
+  template:
+    metadata:
+      labels:
+        app: home-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: home-api
+          image: ghcr.io/dloez/enbraile-home-api:main-20261207230211-08e266a # {"$imagepolicy": "flux-system:enbraile-home-api"}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: internal
+              containerPort: 8081
+          env:
+            - name: SQLITE_PATH
+              value: '/data/home.db'
+            - name: BETTER_AUTH_URL
+              value: 'https://enbraile.vip'
+            - name: AUTH_COOKIE_PREFIX
+              value: 'enbraile'
+            - name: AUTH_COOKIE_DOMAIN
+              value: 'enbraile.vip'
+            - name: TRUSTED_ORIGINS
+              value: 'https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip'
+            - name: INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-enbraile
+                  key: INTERNAL_SECRET
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-enbraile
+                  key: BETTER_AUTH_SECRET
+            - name: DISCORD_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-enbraile
+                  key: DISCORD_CLIENT_ID
+            - name: DISCORD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: home-api-enbraile
+                  key: DISCORD_CLIENT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: home-api-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: home-api
+  namespace: home
+spec:
+  selector:
+    app: home-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: internal
+      port: 8081
+      targetPort: internal

@@ -8,6 +8,8 @@ resources:
   - pangolin.yaml
   - home-api-staging.yaml
   - pkmn-staging.yaml
+  - home.yaml
+  - pkmn.yaml
 configMapGenerator:
   - name: blocky-config
     namespace: blocky
