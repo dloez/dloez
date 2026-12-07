@@ -33,6 +33,8 @@ spec:
         name: longhorn
         namespace: longhorn-system
   values:
+    persistence:
+      defaultClass: false
     defaultSettings:
       engineReplicaTimeout: 30
       nodeDrainPolicy: always-allow
