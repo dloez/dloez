@@ -37,7 +37,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/terraform/casper/` | OpenTofu root for `casper` (UpCloud): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec config). Not read by Flux; pulled by `casper-sync` on the server. |
-| `apps/tom/` | Workloads: `pihole`, `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server), both from the `enbraile` repo, and `pangolin` (the site connector to `casper`, its blueprint and the `casper-test` whoami). |
+| `apps/tom/` | Workloads: `pihole`, `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server), both from the `enbraile` repo, and `pangolin` (the site connector to `casper` and its blueprint). |
 
 ## Documents
 

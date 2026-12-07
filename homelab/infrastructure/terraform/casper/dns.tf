@@ -5,9 +5,7 @@ data "cloudflare_zone" "base" {
 }
 
 locals {
-  app_hostnames = [
-    "casper-test.enbraile.vip",
-  ]
+  app_hostnames = []
 
   hostnames = setunion([var.dashboard_hostname], local.app_hostnames)
 

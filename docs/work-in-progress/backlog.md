@@ -4,10 +4,6 @@ Work and decisions that belong to no idea yet. Layout and rules: the `scope` ski
 
 ## Questions
 
-### Do Pangolin resources proxy WebSockets?
-
-Pangolin's docs (checked 2026-12-07) mention WebSockets only for the site and client control channel, never for proxied resources, though Traefik passes upgrades by default. Some `enbraile` APIs may need them (Showdown connects over websockets). Settle it with the `/echo` check on `casper-test.enbraile.vip` in [Connect tom to casper → Verification](../homelab/how-to/connect-tom-to-casper.md#verification), which goes through the real tunnel, then record the answer in [tom and casper](../homelab/explanation/tom-casper-tunnel.md) and delete this question.
-
 ### Should the site connector's egress be restricted?
 
 The connector on `tom` dials whatever targets Pangolin gives it, so whoever holds the Pangolin admin login, controls `casper` or holds the site secret can publish any address its pod reaches: other namespaces' Services, the LAN, the node IPs. See [tom and casper → The trust boundary](../homelab/explanation/tom-casper-tunnel.md#the-trust-boundary). A NetworkPolicy allowing egress only to `casper`, cluster DNS and the Services that have resources would close that, if the cluster's CNI enforces NetworkPolicy, which has not been checked. Decide before the first real API goes behind `casper`.
@@ -22,9 +18,9 @@ Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week p
 
 ## Tasks
 
-### Remove the `casper-test` resource
+### Drop `casper-test`'s certificate from casper's Traefik
 
-Once the tunnel and the WebSocket check have passed and the first real API is behind `casper`, remove `casper-test.enbraile.vip` as in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname): the blueprint entry and the `whoami` Deployment and Service in `homelab/apps/tom/pangolin.yaml`, the resource in the dashboard, then the line in `dns.tf`.
+`casper-test.enbraile.vip` is gone, but its Let's Encrypt certificate (valid until 2027-03-07) stays in `/srv/pangolin/config/letsencrypt/acme.json`, and Traefik will try to renew it daily from about 2027-02-05, failing HTTP-01 each time since the records are deleted. Next time SSH is open, and before 2027-02-05, drop it with the script in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname) (step 5, hostname `casper-test.enbraile.vip`).
 
 ### Create B2 buckets with OpenTofu
 
