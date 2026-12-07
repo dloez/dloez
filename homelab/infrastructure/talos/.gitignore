@@ -4,3 +4,4 @@ controlplane*.yaml
 !controlplane*.patch.yaml
 worker*.yaml
 !worker*.patch.yaml
+etcd-backup-*.db

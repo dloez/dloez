@@ -20,7 +20,10 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`).
 |----------|------|-------------|
 | [homelab/index.md](homelab/index.md) | Index | Overview of the homelab area and its docs. |
 | [homelab/explanation/architecture.md](homelab/explanation/architecture.md) | Explanation | How Talos, Flux, and the cluster layout fit together, and why. |
+| [homelab/explanation/talos-upgrades.md](homelab/explanation/talos-upgrades.md) | Explanation | Why Talos upgrades target proven releases and why a failed CM5 upgrade needs offline recovery. |
 | [homelab/how-to/bootstrap-cluster.md](homelab/how-to/bootstrap-cluster.md) | How-to | Stand up the `tom` cluster from bare Talos nodes to a reconciling Flux install. |
+| [homelab/how-to/upgrade-talos.md](homelab/how-to/upgrade-talos.md) | How-to | Upgrade both nodes to a newer yama6a Talos build, worker first. |
+| [homelab/how-to/recover-failed-talos-upgrade.md](homelab/how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous Talos build offline, keeping config and etcd. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal

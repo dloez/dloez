@@ -7,7 +7,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **Topology:** one control plane + one worker.
   - `controlplane1.tom` — `192.168.1.10`
   - `worker1.tom` — `192.168.1.11`
-- **OS:** Talos Linux 1.13 (immutable, API-driven). Talos ships no CM5 image, so the [yama6a community build](https://github.com/yama6a/talos-raspberry-pi5/releases) is used (tracks upstream Talos, bundles `iscsi-tools` for Longhorn).
+- **OS:** Talos Linux 1.13 (immutable, API-driven). Talos ships no CM5 image, so the [yama6a community build](https://github.com/yama6a/talos-raspberry-pi5/releases) is used (tracks upstream Talos, bundles `iscsi-tools` for Longhorn). `controlplane1` runs build `v1.13.8-11` (restored 2026-12-07); `worker1`'s exact `v1.13.8-N` build was not recorded.
 - **Hardware:** 2× Raspberry Pi CM5 on 2× [Compute Blades](https://computeblade.com/) with TPM (secure boot) and RTC.
 - **Stack:** Talos + Flux CD + Kustomize + Helm.
 
@@ -34,7 +34,10 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | Document | Type | Covers |
 |----------|------|--------|
 | [Architecture](explanation/architecture.md) | Explanation | The reconcile ordering, secret flow, ingress/cert model, image automation, and storage — and why each is shaped that way. |
+| [Talos upgrades](explanation/talos-upgrades.md) | Explanation | Why upgrades target proven releases, and why a failed CM5 upgrade cannot fall back by itself (2026-12-07 incident). |
 | [Bootstrap the cluster](how-to/bootstrap-cluster.md) | How-to | Bring `tom` up from bare Talos nodes to a reconciling Flux install. |
+| [Upgrade Talos](how-to/upgrade-talos.md) | How-to | Move both nodes to a newer yama6a build, worker first. |
+| [Recover a failed Talos upgrade](how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous build offline, keeping its config and etcd. |
 | [Dictionary](reference/dictionary.md) | Reference | Terms, hostnames, IPs, and naming conventions used across the homelab. |
 
 ---
