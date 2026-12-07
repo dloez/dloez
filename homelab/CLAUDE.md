@@ -41,4 +41,5 @@
 - [Expose a service through casper](../docs/homelab/how-to/expose-service-through-casper.md)
 - [sully](../docs/homelab/explanation/sully.md)
 - [Create sully](../docs/homelab/how-to/create-sully.md)
+- [Test a restore](../docs/homelab/how-to/test-tom-restore.md)
 - [Dictionary](../docs/homelab/reference/dictionary.md)

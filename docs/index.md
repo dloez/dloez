@@ -33,6 +33,7 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS locati
 | [homelab/how-to/expose-service-through-casper.md](homelab/how-to/expose-service-through-casper.md) | How-to | Give a `tom` Service a public `enbraile.vip` hostname through `casper`, or remove one. |
 | [homelab/explanation/sully.md](homelab/explanation/sully.md) | Explanation | Why Backblaze B2 is a location of its own, `sully`, and how its buckets, credentials and state are kept. |
 | [homelab/how-to/create-sully.md](homelab/how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
+| [homelab/how-to/test-tom-restore.md](homelab/how-to/test-tom-restore.md) | How-to | Restore a Longhorn backup of `tom` next to the original, check it, and clean up. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal
