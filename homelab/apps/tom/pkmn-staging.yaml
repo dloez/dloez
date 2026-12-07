@@ -87,7 +87,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: pkmn-api
-          image: ghcr.io/dloez/enbraile-pkmn-api:main-20261207204658-6ab9045 # {"$imagepolicy": "flux-system:pkmn-api"}
+          image: ghcr.io/dloez/enbraile-pkmn-api:main-20261207213458-bf4c235 # {"$imagepolicy": "flux-system:pkmn-api"}
           ports:
             - name: http
               containerPort: 8080
@@ -196,7 +196,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: pkmn-web
-          image: ghcr.io/dloez/enbraile-pkmn-web-staging:main-20261207204658-6ab9045 # {"$imagepolicy": "flux-system:pkmn-web-staging"}
+          image: ghcr.io/dloez/enbraile-pkmn-web-staging:main-20261207213458-bf4c235 # {"$imagepolicy": "flux-system:pkmn-web-staging"}
           ports:
             - name: http
               containerPort: 8080
