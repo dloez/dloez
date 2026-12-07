@@ -23,6 +23,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **casper** | The homelab's second location: one UpCloud server (zone `es-mad1`, Madrid) running Pangolin as the public front door for `tom`'s `enbraile.vip` APIs. Infrastructure `homelab/infrastructure/terraform/casper/`, stack `homelab/apps/casper/`, vault `Homelab - Casper`. |
 | **sully** | The homelab's third location: the owner's Backblaze B2 account, owning every bucket except OpenTofu's state bucket. Infrastructure `homelab/infrastructure/terraform/sully/`, vault `Homelab - Sully`. |
 | **`dloez-tom-backups`** | `sully`'s private B2 bucket for Longhorn backups of `tom`'s volumes. |
+| **`dloez-tom-pkmn-staging`** | `sully`'s private B2 bucket for the files of the `enbraile` pkmn site at staging, a scratch copy of production's. |
 | **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
@@ -34,6 +35,8 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **Provisioning key** | Pangolin token a connector exchanges for its own site ID and secret. Enterprise Edition only, so not used here. |
 | **`casper-test.enbraile.vip`** | Throwaway public resource that proved the tunnel and WebSockets on 2026-12-07, then removed. |
 | **`api-staging.enbraile.vip`** | The `enbraile` root site's sign-in API at staging: blueprint resource `home-api-staging`, served from the `home-api` Service in namespace `home-staging`. |
+| **`api-staging.pkmn.enbraile.vip`** | The `enbraile` pkmn site's API at staging: blueprint resource `pkmn-api-staging`, served from the `pkmn-api` Service in namespace `pkmn-staging`. |
+| **`staging.pkmn.enbraile.vip`** | The `enbraile` pkmn site's frontend at staging, which calls `api-staging.pkmn.enbraile.vip`: blueprint resource `pkmn-web-staging`, served from the `pkmn-web` Service in namespace `pkmn-staging`. |
 | **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
 | **`/srv/pangolin`** | On `casper`'s root disk: the rendered Compose project, Pangolin config and database, certificates, CrowdSec data, generated secrets (`secrets/`) and database copies (`backup/`). |
 | **`<app>.dloez.dev`** | Public hostname pattern for each web app (`longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
