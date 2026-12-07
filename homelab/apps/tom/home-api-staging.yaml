@@ -75,7 +75,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: home-api
-          image: ghcr.io/dloez/enbraile-home-api:main-20261207225619-04fe1f4 # {"$imagepolicy": "flux-system:home-api"}
+          image: ghcr.io/dloez/enbraile-home-api:main-20261207230211-08e266a # {"$imagepolicy": "flux-system:home-api"}
           ports:
             - name: http
               containerPort: 8080
