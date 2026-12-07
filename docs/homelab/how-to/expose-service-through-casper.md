@@ -10,7 +10,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 ## Add a hostname
 
-**Do not look the hostname up before its records exist.** A lookup that gets "no such name" is cached by every resolver on the way, the cluster's Pi-hole included, for up to the zone's negative TTL (the SOA minimum of `enbraile.vip`, 1800 seconds), so the name keeps failing for up to 30 minutes after the records appear. If it happens, clear Pi-hole's cache with `kubectl -n pihole exec deploy/pihole -- pihole reloaddns`, or test against a resolver that never saw the name (`dig @1.1.1.1 …`).
+**Do not look the hostname up before its records exist.** A lookup that gets "no such name" is cached by every resolver on the way, the cluster's Blocky included, for up to the zone's negative TTL (the SOA minimum of `enbraile.vip`, 1800 seconds), so the name keeps failing for up to 30 minutes after the records appear. If it happens, clear Blocky's cache with `kubectl -n blocky exec deploy/blocky -- /app/blocky cache flush`, or test against a resolver that never saw the name (`dig @1.1.1.1 …`).
 
 1. **Add the records.** On a branch, add the hostname to `local.app_hostnames` in `homelab/infrastructure/terraform/casper/dns.tf`, one line:
 

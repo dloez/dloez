@@ -90,7 +90,7 @@ The cost is two places per hostname: the blueprint entry in `apps/tom/` and the 
 - **The connector runs on the CM5 nodes.** The `linux/arm64` image of `pangolin-cli` 0.23.0 connected, applied the blueprint and served traffic.
 - **WebSockets pass through Pangolin, Badger and CrowdSec.** A WebSocket upgrade to `/echo` on the resource answered `101`, so APIs that need WebSockets (Showdown's, for one) can go behind `casper` unchanged.
 - **Latency is small.** The first request through the tunnel took about 0.28 s including a fresh TLS handshake, measured from the owner's home network in Spain, which reaches Madrid and comes back home through the tunnel.
-- **A lookup before the records existed was cached as "no such name"** by the cluster's Pi-hole for up to the zone's negative TTL (1800 seconds), so new hostnames are not looked up until their records exist ([expose a service through casper → Add a hostname](../how-to/expose-service-through-casper.md#add-a-hostname)).
+- **A lookup before the records existed was cached as "no such name"** by the cluster's Blocky for up to the zone's negative TTL (1800 seconds), so new hostnames are not looked up until their records exist ([expose a service through casper → Add a hostname](../how-to/expose-service-through-casper.md#add-a-hostname)).
 
 To test the path again without a real service, the how-to keeps the echo server as a [temporary recipe](../how-to/expose-service-through-casper.md#a-temporary-echo-server).
 

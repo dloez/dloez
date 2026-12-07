@@ -1,0 +1,138 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: blocky
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: blocky-cert
+  namespace: blocky
+spec:
+  secretName: blocky-tls
+  issuerRef:
+    name: cloudflare-issuer
+    kind: ClusterIssuer
+  dnsNames:
+    - blocky.dloez.dev
+  privateKey:
+    rotationPolicy: Always
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blocky
+  namespace: blocky
+  labels:
+    app: blocky
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blocky
+  template:
+    metadata:
+      labels:
+        app: blocky
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: blocky
+          image: ghcr.io/0xerr0r/blocky:v0.38.0 # {"$imagepolicy": "flux-system:blocky"}
+          ports:
+            - name: dns-tcp
+              containerPort: 5353
+              protocol: TCP
+            - name: dns-udp
+              containerPort: 5353
+              protocol: UDP
+            - name: dot
+              containerPort: 8853
+              protocol: TCP
+            - name: http
+              containerPort: 4000
+              protocol: TCP
+          env:
+            - name: TZ
+              value: 'Europe/London'
+          startupProbe:
+            exec:
+              command: ['/app/blocky', 'healthcheck', '-p', '5353']
+            timeoutSeconds: 3
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command: ['/app/blocky', 'healthcheck', '-p', '5353']
+            timeoutSeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ['/app/blocky', 'healthcheck', '-p', '5353']
+            timeoutSeconds: 3
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: '128Mi'
+              cpu: '50m'
+            limits:
+              memory: '512Mi'
+              cpu: '500m'
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yml
+              subPath: config.yml
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: blocky-config
+        - name: tls
+          secret:
+            secretName: blocky-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blocky-dns
+  namespace: blocky
+  annotations:
+    metallb.universe.tf/loadBalancerIPs: '192.168.1.18'
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app: blocky
+  ports:
+    - name: dns-tcp
+      port: 53
+      targetPort: 5353
+      protocol: TCP
+    - name: dns-udp
+      port: 53
+      targetPort: 5353
+      protocol: UDP
+    - name: dot
+      port: 853
+      targetPort: 8853
+      protocol: TCP

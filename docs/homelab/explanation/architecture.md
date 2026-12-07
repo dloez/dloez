@@ -15,7 +15,7 @@ Each stage produces the API types or running controllers the next one needs, so 
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
 | configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, external-dns (Helm), MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
-| apps | `apps/tom` | pihole, dj, showdown, pangolin, home-api-staging | — |
+| apps | `apps/tom` | blocky, dj, showdown, pangolin, home-api-staging | — |
 
 - The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
@@ -28,7 +28,7 @@ No plaintext secret lives in git. Secrets are pulled from 1Password at runtime b
 
 1. One bootstrap secret is seeded by hand: `1password-service-token-tom` (a 1Password service-account token) in the `external-secrets` namespace. This is the single trust root.
 2. `ClusterSecretStore/1password` (`config/1password-cluster-secret-store.yaml`) uses that token via the 1Password SDK to read the `Homelab - Tom` vault.
-3. `ExternalSecret`s reference the store and materialize native Kubernetes `Secret`s (`creationPolicy: Owner`) — e.g. `pihole-web-password`, the Cloudflare API token for cert-manager, and the Discord webhook for Flux alerts.
+3. `ExternalSecret`s reference the store and materialize native Kubernetes `Secret`s (`creationPolicy: Owner`) — e.g. the Cloudflare API token for cert-manager, and the Discord webhook for Flux alerts.
 
 Decisions:
 
@@ -40,27 +40,40 @@ Decisions:
 
 Every web app is reached over HTTPS at `<app>.dloez.dev` through the same four pieces:
 
-- **MetalLB** (L2) hands out LAN IPs from a pool (`config/ip-pools.yaml`). Bare metal has no cloud load balancer, so MetalLB fills that role. `traefik-custom` pins `192.168.1.19` as the single ingress entrypoint; pihole's DNS service pins `192.168.1.18`.
+- **MetalLB** (L2) hands out LAN IPs from a pool (`config/ip-pools.yaml`). Bare metal has no cloud load balancer, so MetalLB fills that role. `traefik-custom` pins `192.168.1.19` as the single ingress entrypoint; blocky's DNS service pins `192.168.1.18`.
 - **Traefik** is the `GatewayClass` (`gatewayClassName: traefik`). It runs with the Kubernetes Gateway provider **on** and the legacy Ingress provider **off** — the cluster is Gateway-API-only. Traefik's built-in service is disabled in favor of the explicit `traefik-custom` service so the MetalLB IP is declared, not guessed.
 - **cert-manager** issues a per-host certificate through `ClusterIssuer/cloudflare-issuer` (Let's Encrypt ACME, **DNS-01** via Cloudflare). DNS-01 was chosen over HTTP-01 so certificates issue without exposing an inbound HTTP challenge endpoint.
 - Each app declares a `Gateway` (a `web`/HTTP + `websecure`/HTTPS listener) and `HTTPRoute`s. HTTP→HTTPS is redirected twice over: a Traefik entrypoint redirect (`web`→`websecure`) and a per-route `RequestRedirect` (301). The Gateway terminates TLS with the secret cert-manager wrote.
 
-Why Gateway API over Ingress: it is the successor API, keeps routing — redirects, path rewrites like pihole's `/`→`/admin` — declarative and portable, and avoids Traefik-proprietary CRDs.
+Why Gateway API over Ingress: it is the successor API, keeps routing — redirects and path rewrites — declarative and portable, and avoids Traefik-proprietary CRDs.
 
 ## Image automation
 
-pihole's container tag is updated by Flux, but changes land through a reviewed PR, never a direct push to `main`:
+blocky's container tag is updated by Flux, but changes land through a reviewed PR, never a direct push to `main`:
 
-1. `ImageRepository/pihole` scans `docker.io/pihole/pihole` every 5m.
-2. `ImagePolicy/pihole` picks the newest CalVer tag (`YYYY.MM.RELEASE`, alphabetical ascending).
-3. `ImageUpdateAutomation` rewrites the tag on the line marked `# {"$imagepolicy": "flux-system:pihole"}` in `apps/tom/pihole.yaml` (Setters strategy) and pushes it to the branch **`image-automation-tom-pihole`** — not `main`.
-4. CI turns that branch into a titled, `dloez`-assigned PR; on merge Flux reconciles `main` and rolls pihole forward, and CI deletes the branch. Branch naming is `image-automation-<cluster>-<app>` — see the [general CI reference](../../general/reference/ci.md).
+1. `ImageRepository/blocky` scans `ghcr.io/0xerr0r/blocky` every 5m.
+2. `ImagePolicy/blocky` picks the newest release tag (`vX.Y.Z`, semver).
+3. `ImageUpdateAutomation/blocky` rewrites the tag on the line marked `# {"$imagepolicy": "flux-system:blocky"}` in `apps/tom/blocky.yaml` (Setters strategy) and pushes it to the branch **`image-automation-tom-blocky`** — not `main`.
+4. CI turns that branch into a titled, `dloez`-assigned PR; on merge Flux reconciles `main` and rolls blocky forward, and CI deletes the branch. Branch naming is `image-automation-<cluster>-<app>` — see the [general CI reference](../../general/reference/ci.md).
 
 Decisions:
 
-- **PR-gated, not auto-merged** — for pihole. A homelab still wants a human glance at an image bump before it hits the only DNS server on the network.
-- **dj and showdown are the exception: their automations push straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`, and `lyrics-timer` beside it for `ghcr.io/dloez/enbraile-lyrics-timer`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. This works under the `main` ruleset only because Flux pushes with its deploy key, which the ruleset lets bypass (see [conventions](../../general/reference/conventions.md#pull-requests)); their review gate is `enbraile`'s own `main`. `ImageUpdateAutomation/showdown` (`clusters/tom/showdown-image-automation.yaml`) does the same for `ghcr.io/dloez/enbraile-showdown`, and `ImageUpdateAutomation/home-api` (`clusters/tom/home-api-image-automation.yaml`) for `ghcr.io/dloez/enbraile-home-api`. Each automation carries a `policySelector` on its policy's `app` label; without it, the pihole automation would also rewrite dj's tag onto the pihole PR branch, since both scan `homelab/apps/tom`.
+- **PR-gated, not auto-merged** — for blocky. A homelab still wants a human glance at an image bump before it hits the only DNS server on the network.
+- **dj and showdown are the exception: their automations push straight to `main`.** `ImageUpdateAutomation/dj` (`clusters/tom/dj-image-automation.yaml`, and `lyrics-timer` beside it for `ghcr.io/dloez/enbraile-lyrics-timer`) follows `ghcr.io/dloez/enbraile-dj-bot`, built by the `enbraile` repo on every push to its `main`, and commits the newest `main-<timestamp>-<sha>` tag directly, so the bot deploys on push like the rest of `enbraile`. This works under the `main` ruleset only because Flux pushes with its deploy key, which the ruleset lets bypass (see [conventions](../../general/reference/conventions.md#pull-requests)); their review gate is `enbraile`'s own `main`. `ImageUpdateAutomation/showdown` (`clusters/tom/showdown-image-automation.yaml`) does the same for `ghcr.io/dloez/enbraile-showdown`, and `ImageUpdateAutomation/home-api` (`clusters/tom/home-api-image-automation.yaml`) for `ghcr.io/dloez/enbraile-home-api`. Each automation carries a `policySelector` on its policy's `app` label; without it, the blocky automation would also rewrite dj's tag onto the blocky PR branch, since both scan `homelab/apps/tom`.
 - The `image-automation-<cluster>-<app>` convention encodes enough for CI to generate the PR title and to scope branch cleanup.
+
+## The blocky app
+
+The LAN's DNS server and ad blocker: one [Blocky](https://0xerr0r.github.io/blocky/) pod behind the MetalLB IP `192.168.1.18`, which the router's DHCP hands out. It replaced Pi-hole in December 2026.
+
+- **Why Blocky over Pi-hole.** Its whole state is one YAML file (`apps/tom/blocky-config.yaml`), with no web UI, database or init script to keep in step, and it serves DNS over TLS (DoT) itself. DoT matters for Android: with Private DNS on *Automatic* (the default), Android probes every DHCP-provided server on port 853 and sends its queries, encrypted, to the ones that answer. While the LAN also handed out `1.1.1.1` and the filter had no DoT, phones sent everything to Cloudflare and skipped the filter. Offering DoT on the filter is meant to keep those phones on it without changing device settings.
+- **No web UI.** Every query is logged to the pod's stdout (`kubectl -n blocky logs deploy/blocky`), with the client IP, the answer and why (`BLOCKED (ads: …)`, `CUSTOM DNS`, `CACHED`). `externalTrafficPolicy: Local` keeps the real client IP in those lines.
+- **Lists.** StevenBlack's hosts plus HaGeZi Pro (`ads`, the same two lists Pi-hole ran) and HaGeZi's encrypted-DNS list (`encrypted-dns`), which blocks the names of public DoH/DoT resolvers so browsers cannot switch to them behind the filter's back. The cost: a device with Private DNS pinned to a public provider (`dns.google`, `one.one.one.one`) cannot resolve that name at home and loses DNS until it is set back to *Automatic* or *Off*. Lists reload every 4h; on startup the pod does not answer until they have loaded.
+- **Local names.** `customDNS` answers `controlplane1.tom`, `worker1.tom` and `blocky.dloez.dev` (the DoT hostname, for a device that pins Private DNS to it).
+- **Upstreams are DoT** (`1.1.1.1`, `8.8.8.8`), and `bootstrapDns` names plain IPs so Blocky never depends on itself to download its lists.
+- **Unprivileged ports.** The container runs as non-root under the `restricted` Pod Security level, so it listens on `5353` and `8853`; the Service maps them to `53` and `853`.
+- **Config changes restart the pod.** The ConfigMap comes from a `configMapGenerator` in `apps/tom/kustomization.yaml`, so its name carries a content hash and editing the file rolls the Deployment. Blocky does not reload its config on its own.
+- **Assume the DoT certificate is read only at startup.** cert-manager renews `blocky-tls` 30 days before it expires, and Blocky's docs describe no certificate reload, so it likely keeps serving the old one until the pod restarts. Image bumps restart it often enough; Android's *Automatic* mode does not check the certificate anyway, only a device pinned to `blocky.dloez.dev` does.
 
 ## The dj app
 

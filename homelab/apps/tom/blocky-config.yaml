@@ -1,0 +1,33 @@
+---
+upstreams:
+  groups:
+    default:
+      - tcp-tls:1.1.1.1:853
+      - tcp-tls:8.8.8.8:853
+bootstrapDns:
+  - tcp+udp:1.1.1.1
+  - tcp+udp:8.8.8.8
+customDNS:
+  mapping:
+    controlplane1.tom: 192.168.1.10
+    worker1.tom: 192.168.1.11
+    blocky.dloez.dev: 192.168.1.18
+blocking:
+  denylists:
+    ads:
+      - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.txt
+    encrypted-dns:
+      - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh.txt
+  clientGroupsBlock:
+    default:
+      - ads
+      - encrypted-dns
+caching:
+  prefetching: true
+certFile: /tls/tls.crt
+keyFile: /tls/tls.key
+ports:
+  dns: 5353
+  tls: 8853
+  http: 4000

@@ -2,40 +2,38 @@
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageRepository
 metadata:
-  name: pihole
+  name: blocky
   namespace: flux-system
 spec:
-  image: docker.io/pihole/pihole
+  image: ghcr.io/0xerr0r/blocky
   interval: 5m0s
-  exclusionList:
-    - ^.*\.sig$
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
 metadata:
-  name: pihole
+  name: blocky
   namespace: flux-system
   labels:
-    app: pihole
+    app: blocky
 spec:
   imageRepositoryRef:
-    name: pihole
+    name: blocky
   filterTags:
-    pattern: '^(?P<YYYY>\d{4})\.(?P<MM>\d{2})\.(?P<RELEASE>\d+)$'
-    extract: '$YYYY.$MM.$RELEASE'
+    pattern: '^v(?P<version>\d+\.\d+\.\d+)$'
+    extract: '$version'
   policy:
-    alphabetical:
-      order: asc
+    semver:
+      range: '>=0.38.0'
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
-  name: flux-system
+  name: blocky
   namespace: flux-system
 spec:
   policySelector:
     matchLabels:
-      app: pihole
+      app: blocky
   git:
     checkout:
       ref:
@@ -48,7 +46,7 @@ spec:
         '{{range .Changed.Changes}}{{print .OldValue}} -> {{println
         .NewValue}}{{end}}'
     push:
-      branch: image-automation-tom-pihole
+      branch: image-automation-tom-blocky
   interval: 30m0s
   sourceRef:
     kind: GitRepository
