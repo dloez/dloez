@@ -4,19 +4,23 @@ Work and decisions that belong to no idea yet. Layout and rules: the `scope` ski
 
 ## Questions
 
-### Do Pangolin resources proxy WebSockets?
+### Should the site connector's egress be restricted?
 
-Pangolin's docs (checked 2026-12-07) mention WebSockets only for the site and client control channel, never for proxied resources, though Traefik passes upgrades by default. Some `enbraile` APIs may need them (Showdown connects over websockets). Settle it with the whoami `/echo` check in [Create casper → Verification](../homelab/how-to/create-casper.md#verification) before moving such an API behind Pangolin.
+The connector on `tom` dials whatever targets Pangolin gives it, so whoever holds the Pangolin admin login, controls `casper` or holds the site secret can publish any address its pod reaches: other namespaces' Services, the LAN, the node IPs. See [tom and casper → The trust boundary](../homelab/explanation/tom-casper-tunnel.md#the-trust-boundary). A NetworkPolicy allowing egress only to `casper`, cluster DNS and the Services that have resources would close that, if the cluster's CNI enforces NetworkPolicy, which has not been checked. Decide before the first real API goes behind `casper`.
 
-### Which site connector runs on `tom`: Newt or `pangolin-cli`?
+### Where do rate limits and request size caps go?
 
-Pangolin's docs now recommend `pangolin-cli` for new sites and keep Newt as the standalone connector, with a Helm chart for each. The docs say nothing about arm64 for Newt's image, but Docker Hub publishes `fosrl/newt:1.21.0` and `fosrl/pangolin-cli:0.23.0` for `linux/amd64`, `linux/arm64` and `linux/arm/v7` (checked 2026-12-07), so both fit the CM5 nodes. Decide when the cluster upgrade is done.
+Pangolin 1.27.2 cannot declare either per resource (see [tom and casper → Rate limits and request size caps](../homelab/explanation/tom-casper-tunnel.md#rate-limits-and-request-size-caps)). Choose between limits in each API on `tom`, a global Traefik middleware on `casper` through `traefik.additional_middlewares`, or both, and which numbers, before the first real API goes public.
 
 ### Are casper's backups enough?
 
 Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week plan (seven dailies at 03:00, +20% on the plan's price, kept as on-demand backups if the server is deleted) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: whether Simple Backup is really offered on Starter plans and whether its time is UTC (check in the Control Panel at creation), and whether a copy off UpCloud (for example the database to a `sully` bucket) is wanted so one provider's loss does not take the data with it.
 
 ## Tasks
+
+### Drop `casper-test`'s certificate from casper's Traefik
+
+`casper-test.enbraile.vip` is gone, but its Let's Encrypt certificate (valid until 2027-03-07) stays in `/srv/pangolin/config/letsencrypt/acme.json`, and Traefik will try to renew it daily from about 2027-02-05, failing HTTP-01 each time since the records are deleted. Next time SSH is open, and before 2027-02-05, drop it with the script in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname) (step 5, hostname `casper-test.enbraile.vip`).
 
 ### Retire the old state bucket after 2026-12-14
 

@@ -5,3 +5,4 @@ resources:
   - pihole.yaml
   - dj.yaml
   - showdown.yaml
+  - pangolin.yaml

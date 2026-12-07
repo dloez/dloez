@@ -14,7 +14,7 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 ## Why Pangolin
 
-[Pangolin](https://docs.pangolin.net/) is a self-hosted tunnelled reverse proxy: Pangolin (dashboard and API), Gerbil (WireGuard tunnel manager) and Traefik (the proxy, with Pangolin's Badger auth plugin) in one Docker Compose stack. A site connector on the private side (Newt, or the newer `pangolin-cli`) dials out to Gerbil over WireGuard, and resources are added in the dashboard by hostname. That is exactly the shape needed, with no CDN in the path and certificates issued on the box.
+[Pangolin](https://docs.pangolin.net/) is a self-hosted tunnelled reverse proxy: Pangolin (dashboard and API), Gerbil (WireGuard tunnel manager) and Traefik (the proxy, with Pangolin's Badger auth plugin) in one Docker Compose stack. A site connector on the private side (Newt, or the newer `pangolin-cli`) dials out to Gerbil over WireGuard, and resources map public hostnames to targets behind it; on `tom` they are declared in a blueprint in git ([tom and casper](tom-casper-tunnel.md)). That is exactly the shape needed, with no CDN in the path and certificates issued on the box.
 
 ## Why UpCloud in Madrid
 
@@ -33,8 +33,9 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 ## Credentials and the two vaults
 
-- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` only), the B2 state key (`Backblaze - Tofu Casper State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password), and the Pangolin admin login (`Pangolin - Casper Admin`). It never reads `Homelab - Tom`.
-- **`tom` needs none of casper's credentials.** The only thing the cluster will hold is the site connector's own ID and secret, issued by Pangolin when the site is created. They belong in the `Homelab - Tom` vault and reach the connector through an `ExternalSecret`, like every other cluster secret (see [Secret flow](architecture.md#secret-flow)). That is the next step, not part of this one.
+- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` only), the B2 state key (`Backblaze - Tofu Casper State`), the state passphrase (`Tofu - Casper State`), and the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password). It never reads `Homelab - Tom`.
+- **The Pangolin admin login is not in `Homelab - Casper`** (owner, 2026-12-07). It is the owner's personal credential and lives in the owner's private vault, because the CI service account can read every item in `Homelab - Casper`.
+- **`tom` needs none of casper's credentials.** The cluster holds only the site connector's own ID and secret, issued by Pangolin when the site was created, in the `Pangolin - Tom Site` item of the `Homelab - Tom` vault, reaching the connector through an `ExternalSecret` like every other cluster secret (see [tom and casper → Credentials](tom-casper-tunnel.md#credentials)).
 - **One source for local runs and CI.** `op.env` holds only `op://` references; locally `op run --env-file=op.env` resolves them with the owner's 1Password login, and in CI with a 1Password service account that can only read `Homelab - Casper`. It is the same trust root as the cluster's (a service account token), so 1Password stays the one place credentials live. The vault name appears only in `op.env`.
 - **No secret Pangolin needs crosses OpenTofu or git.** On first start, `casper-render` generates the server secret, the Traefik config token and the CrowdSec bouncer key with `openssl rand` into `/srv/pangolin/secrets/` (mode 0600) and reuses them afterwards. Pangolin reads the server secret through `SERVER_SECRET_FILE`; CrowdSec registers the bouncer from a Compose secret and Traefik's plugin reads it with `crowdsecLapiKeyFile`; the config token is written into `config.yml` and `traefik_config.yml`, which have no file-reference option for it.
 
@@ -119,7 +120,7 @@ Traefik issues one Let's Encrypt certificate per hostname over the **HTTP-01** c
 - **The Cloudflare provider in the OpenTofu root owns the records** (2026-12-07), not an external-dns `DNSEndpoint` in the cluster: casper must come up while `tom` is being upgraded, and the records point at IPs the same root creates.
 - **external-dns does not fight it.** It reads only `DNSEndpoint` objects, never deletes, and only touches names it owns through its `_externaldns.` TXT records. Never declare the same hostname in both places.
 - **Always DNS-only** (`proxied = false`), for the LaLiga reason above.
-- `pangolin.enbraile.vip` gets A and AAAA records; each app hostname is one entry in `local.app_hostnames` in `dns.tf`, so adding one is a reviewed pull request.
+- `pangolin.enbraile.vip` gets A and AAAA records; each app hostname is one entry in `local.app_hostnames` in `dns.tf`, so adding one is a reviewed pull request. Why not a wildcard or external-dns: [tom and casper → DNS](tom-casper-tunnel.md#dns-one-line-in-dnstf-per-hostname).
 - **The Compose network has IPv6 enabled**, as the installer's default does. Without it Docker would answer IPv6 clients through its userland proxy, so Traefik would see the bridge gateway (inside CrowdSec's trusted `172.16.0.0/12`) instead of the client, and the AAAA records would bypass CrowdSec.
 
 ## CrowdSec
@@ -142,4 +143,4 @@ CrowdSec runs in the stack as Pangolin's installer sets it up with `--crowdsec`:
 
 ---
 
-Up: [Homelab index](../index.md) · Related: [Create casper](../how-to/create-casper.md), [Change casper](../how-to/change-casper.md), [Restore casper](../how-to/restore-casper.md), [Architecture](architecture.md)
+Up: [Homelab index](../index.md) · Related: [Create casper](../how-to/create-casper.md), [Change casper](../how-to/change-casper.md), [Restore casper](../how-to/restore-casper.md), [tom and casper](tom-casper-tunnel.md), [Architecture](architecture.md)

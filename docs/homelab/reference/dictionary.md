@@ -28,7 +28,11 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
 | **Gerbil** | Pangolin's WireGuard tunnel manager; site connectors dial it on UDP 51820. Traefik shares its network namespace. |
 | **Badger** | Pangolin's Traefik plugin that enforces resource authentication. |
-| **Newt / site connector** | The agent on a private network (later, on `tom`) that dials Gerbil over WireGuard and serves Pangolin resources. Pangolin's docs now steer new sites to `pangolin-cli`, with Newt as the standalone connector. |
+| **Newt / site connector** | The agent on a private network that dials Gerbil over WireGuard and serves Pangolin resources. On `tom` it is `pangolin-cli up site` (which embeds Newt), the Deployment `pangolin-site-pangolin-cli-tom` in namespace `pangolin`. |
+| **Site (`tom`)** | The Pangolin site the connector on `tom` authenticates as. Created once in the dashboard; ID and secret in the 1Password item `Pangolin - Tom Site` (fields `site-id`, `site-secret`, vault `Homelab - Tom`). |
+| **Blueprint** | Pangolin's YAML for resources as code. `tom`'s lives in `blueprintData` in `homelab/apps/tom/pangolin.yaml` and is applied by the connector on every connect and file change; each key under `public-resources` is a resource identifier. |
+| **Provisioning key** | Pangolin token a connector exchanges for its own site ID and secret. Enterprise Edition only, so not used here. |
+| **`casper-test.enbraile.vip`** | Throwaway public resource that proved the tunnel and WebSockets on 2026-12-07, then removed. |
 | **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
 | **`/srv/pangolin`** | On `casper`'s root disk: the rendered Compose project, Pangolin config and database, certificates, CrowdSec data, generated secrets (`secrets/`) and database copies (`backup/`). |
 | **`<app>.dloez.dev`** | Public hostname pattern for each web app (`pihole.dloez.dev`, `longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. |
