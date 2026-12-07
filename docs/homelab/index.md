@@ -63,6 +63,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Expose a service through casper](how-to/expose-service-through-casper.md) | How-to | Add or remove a public hostname: DNS line, blueprint entry, verification. |
 | [sully](explanation/sully.md) | Explanation | Why B2 is a location of its own, its buckets, vaults, state and cost. |
 | [Create sully](how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
+| [Test a restore](how-to/test-tom-restore.md) | How-to | Restore a Longhorn backup from `sully` next to the original, check the data, clean up. |
 | [Dictionary](reference/dictionary.md) | Reference | Terms, hostnames, IPs, and naming conventions used across the homelab. |
 
 ---

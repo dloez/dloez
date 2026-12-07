@@ -156,6 +156,7 @@ Every Longhorn volume is backed up to `sully`'s `dloez-tom-backups` bucket, and 
 - **`BackupTarget/default`** points at `s3://dloez-tom-backups@eu-central-003/` with `Secret/longhorn-backup-target`. It is managed directly, not through the chart's `defaultBackupStore` values, because Longhorn's docs do not say whether those values update a target that already exists.
 - **Credentials:** the `dloez-tom-longhorn` B2 key, declared in `sully` and restricted to the bucket ([sully → Credentials](sully.md#credentials-and-vaults)), copied into `Backblaze - Tom Backups` (`key-id`, `application-key`, `region`) in `Homelab - Tom`. The `ExternalSecret` builds `AWS_ENDPOINTS` from the region as `https://s3.<region>.backblazeb2.com`.
 - **What a restore gives back:** a whole volume as of the last backup, so up to 24 hours are lost. Backups are in Longhorn's format, so reading them needs a Longhorn cluster, and a backup of an encrypted volume needs `Secret/longhorn-crypto` too.
+- **Proof:** a backup counts only once it has been restored. [Test a restore](../how-to/test-tom-restore.md) restores one next to the original and checks it; first done 2026-12-07 for `dj-data` and for an encrypted volume. Repeat it after Longhorn or Talos upgrades and every few months.
 - **Retention:** Longhorn deletes backups beyond 14; the bucket's lifecycle rule then deletes the hidden versions a day later ([sully → Buckets](sully.md#buckets)).
 
 ---
