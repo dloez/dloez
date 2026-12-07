@@ -7,7 +7,8 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **Topology:** one control plane + one worker.
   - `controlplane1.tom` — `192.168.1.10`
   - `worker1.tom` — `192.168.1.11`
-- **OS:** Talos Linux 1.13 (immutable, API-driven). Talos ships no CM5 image, so the [yama6a community build](https://github.com/yama6a/talos-raspberry-pi5/releases) is used (tracks upstream Talos, bundles `iscsi-tools` for Longhorn). `controlplane1` runs build `v1.13.8-11` (restored 2026-12-07); `worker1`'s exact `v1.13.8-N` build was not recorded.
+- **OS:** Talos Linux 1.14 (immutable, API-driven). Talos ships no CM5 image, so the [yama6a community build](https://github.com/yama6a/talos-raspberry-pi5/releases) is used (tracks upstream Talos, bundles `iscsi-tools` for Longhorn). Both nodes run build `v1.14.5-5` (`ghcr.io/yama6a/talos-raspberry-pi5@sha256:1d76b4126ff19c7ac63fc1b9411133e8c18b861e55e9df5d4c9e9edece0253f7`), upgraded 2026-12-07.
+- **Kubernetes:** 1.37.2. Managed by Talos, not Flux: upgrade with `talosctl upgrade-k8s` after the Talos upgrade.
 - **Hardware:** 2× Raspberry Pi CM5 on 2× [Compute Blades](https://computeblade.com/) with TPM (secure boot) and RTC.
 - **Stack:** Talos + Flux CD + Kustomize + Helm.
 

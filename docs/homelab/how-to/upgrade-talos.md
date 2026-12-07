@@ -40,7 +40,16 @@ Move both nodes to a newer yama6a Talos build, one node at a time. Upgrades Talo
 
 6. Upgrade `controlplane1` the same way with `-n 192.168.1.10`. The Kubernetes API is down for a few minutes while it reboots.
 
-7. Record the exact build (tag and digest) in [docs/homelab/index.md](../index.md), and bump the Talos version in the [dictionary](../reference/dictionary.md) and [bootstrap](bootstrap-cluster.md) docs.
+7. Upgrade Kubernetes, if wanted, to a version the new Talos supports (`talosctl upgrade-k8s --help` shows the default; Talos supports it and the five minors before). Apply the same policy — not the newest patch — and move one minor at a time. Dry-run first; it checks for removed APIs and flags. One command covers every node and reboots nothing:
+
+   ```sh
+   talosctl -n 192.168.1.10 upgrade-k8s --to <version> --dry-run
+   talosctl -n 192.168.1.10 upgrade-k8s --to <version>
+   ```
+
+   While the API server restarts, Flux controllers log `forbidden` RBAC errors and back off up to 10 minutes, leaving Kustomizations `Unknown`. Once `kubectl auth can-i` works again, `flux reconcile kustomization flux-system --with-source` clears it.
+
+8. Record the exact build (tag and digest) in [docs/homelab/index.md](../index.md), and bump the Talos version in the [dictionary](../reference/dictionary.md) and [bootstrap](bootstrap-cluster.md) docs.
 
 ## Verification
 
