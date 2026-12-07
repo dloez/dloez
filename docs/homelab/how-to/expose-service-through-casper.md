@@ -6,7 +6,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 - The tunnel set up once ([connect tom to casper](connect-tom-to-casper.md)): the site `tom` online in the dashboard.
 - The Service running in the cluster, answering plain HTTP on a known port. Note its full name, `<service>.<namespace>.svc.cluster.local`.
-- Approval rights on the `Casper` GitHub environment, and `kubectl` pointed at `tom`.
+- `kubectl` pointed at `tom`.
 
 ## Add a hostname
 
@@ -20,7 +20,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
    ]
    ```
 
-   Open a pull request. The `Casper OpenTofu` plan must add exactly an A and an AAAA `cloudflare_dns_record.pangolin` for the hostname, `proxied = false`, and change nothing else. Merge it and approve the `apply` job. Records go first because Flux applies the blueprint as soon as it is on `main`, and Traefik on `casper` needs the name to resolve to it to pass the HTTP-01 challenge.
+   Open a pull request. The `Casper OpenTofu` plan must add exactly an A and an AAAA `cloudflare_dns_record.pangolin` for the hostname, `proxied = false`, and change nothing else. Merge it; the `apply` job runs on `main` right after. Records go first because Flux applies the blueprint as soon as it is on `main`, and Traefik on `casper` needs the name to resolve to it to pass the HTTP-01 challenge.
 
 2. **Check the records** once the apply has finished:
 
@@ -71,10 +71,10 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 Removing an entry from the blueprint does not delete the resource in Pangolin, and Traefik on `casper` keeps the hostname's certificate after the resource is gone. The order matters:
 
-1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one) and anything that only served it, in a pull request. The hostname's line in `dns.tf` can go in the same pull request, since its apply waits for approval. Merge it.
+1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one) and anything that only served it, in a pull request. Leave the hostname's line in `dns.tf` for a separate pull request: the apply runs as soon as a `dns.tf` change is merged. Merge it.
 2. **Wait until the connector has the new blueprint:** the log shows `Blueprint file changed, resending...` after the merge, or delete the connector pod. Deleting the resource before that is undone: the connector would send the old blueprint again on its next reconnect and recreate it.
 3. **Delete the resource in the dashboard.** Open Resources and delete the resource with that identifier. Until then it keeps routing to its target.
-4. **Approve the `Casper OpenTofu` apply** (or merge the `dns.tf` change now, if it was kept separate), which deletes the A and AAAA records. Records go last, the reverse of adding, so a live resource is never left without its name.
+4. **Merge the `dns.tf` change.** Its `Casper OpenTofu` apply deletes the A and AAAA records. Records go last, the reverse of adding, so a live resource is never left without its name.
 5. **Drop the certificate from Traefik's store.** Traefik v3.7 renews every certificate in `acme.json` whether or not a router still uses it, starting 30 days before expiry and retrying daily, and with the records gone every attempt fails HTTP-01. Before then, with SSH open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)):
 
    ```sh

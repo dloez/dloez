@@ -75,7 +75,7 @@ Each public hostname also needs DNS-only A and AAAA records pointing at `casper`
 - **external-dns on `tom` with a `DNSEndpoint`** would put the record next to the blueprint entry, but the records belong to `casper`'s root, which must not depend on the cluster ([casper → DNS](casper.md#dns)); external-dns is upsert-only, so a removed hostname would leave its record behind; and it would publish an address OpenTofu owns.
 - **A list in `casper.auto.tfvars`** would work the same as the existing local list, with a variable added for nothing.
 
-The cost is two places per hostname: the blueprint entry in `apps/tom/` and the line in `dns.tf`. The OpenTofu change waits for the owner's approval in the `Casper OpenTofu` workflow, while Flux applies the blueprint as soon as it is on `main`, so the DNS line lands first, in its own pull request or approved before the blueprint reaches `main` ([expose a service through casper](../how-to/expose-service-through-casper.md)).
+The cost is two places per hostname: the blueprint entry in `apps/tom/` and the line in `dns.tf`. The `Casper OpenTofu` workflow and Flux both act as soon as a change is on `main`, so the DNS line lands first, in its own pull request merged and applied before the blueprint's ([expose a service through casper](../how-to/expose-service-through-casper.md)).
 
 ## The trust boundary
 

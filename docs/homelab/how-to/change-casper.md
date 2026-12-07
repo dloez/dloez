@@ -5,13 +5,12 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after approval |
+| Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 
 ## Prerequisites
 
 - The `otofu` and `otofu_init` wrappers from [create casper](create-casper.md), for the local steps.
-- Approval rights on the `casper` GitHub environment.
 
 ## Change the stack
 
@@ -34,9 +33,9 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 ## Change the infrastructure
 
-1. Edit the `.tf` files on a branch, for example add an app hostname to `local.app_hostnames` in `dns.tf`, and open a pull request. The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in the job log.
-2. Merge. The workflow plans again on `main` and waits for approval on the `casper` environment; approve the `apply` job.
-3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `upcloud_server.casper` updated **in place**: after approval the provider stops the server, changes the plan and starts it, a few minutes of downtime. The disk does not grow with the plan; leave `disk_size` alone unless more space is needed, because an UpCloud disk can never shrink and a bigger disk is billed on top of a plan that includes less.
+1. Edit the `.tf` files on a branch, for example add an app hostname to `local.app_hostnames` in `dns.tf`, and open a pull request. The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in its pull request comment. Merging applies it.
+2. Merge. The workflow plans again on `main` and applies.
+3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `upcloud_server.casper` updated **in place**: on merge the provider stops the server, changes the plan and starts it, a few minutes of downtime. The disk does not grow with the plan; leave `disk_size` alone unless more space is needed, because an UpCloud disk can never shrink and a bigger disk is billed on top of a plan that includes less.
 4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `zone` is the one way to get there on purpose.
 
 ## Change a host file

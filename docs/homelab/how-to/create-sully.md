@@ -55,7 +55,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 7. **Give GitHub the token and the gate.** In the repository's Settings:
     - Secrets and variables → Actions: add the repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 6.
-    - Environments: create `sully`, add the owner as a **required reviewer** and limit deployment branches to `main`.
+    - Environments: create `sully` and limit deployment branches to `main`. No required reviewer: the pull request is the gate.
 
 8. **Check the plan locally.**
 
@@ -66,7 +66,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
     It must show 1 to add: `b2_bucket.tom_backups`, private, with SSE-B2 and one lifecycle rule. An authorization error here means the state key, its fields or its prefix from step 3 are wrong; a decryption error means the passphrase from step 4 is. A plan does not create anything, so it cannot catch a provider key without `writeBuckets` or a bucket name already taken in B2 (names are global); both fail only at apply. If the name is taken, change `bucket_name` in `main.tf` and the bucket name in [sully → Buckets](../explanation/sully.md#buckets), the dictionary and the backlog's backup task.
 
-9. **Merge the change that adds sully.** The pull request's `Sully OpenTofu` plan fails until steps 1 to 7 are done; re-run it then. It must match step 8. After merging, the workflow on `main` plans again and waits; approve the `apply` job.
+9. **Merge the change that adds sully.** The pull request's `Sully OpenTofu` plan fails until steps 1 to 7 are done; re-run it then. It must match step 8. After merging, the workflow on `main` plans again and applies.
 
 ## Verification
 

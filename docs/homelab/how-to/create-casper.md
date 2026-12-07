@@ -39,9 +39,9 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 9. **Give GitHub the token and the gate.** In the repository's Settings:
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
-    - Environments: create `Casper`, add the owner as a **required reviewer** and limit deployment branches to `main`. It holds no secret; it only makes the apply wait for approval. No environment exists for planning.
+    - Environments: create `Casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 4 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and waits; approve the `apply` job. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 4 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 

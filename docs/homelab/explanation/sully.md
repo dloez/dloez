@@ -13,7 +13,7 @@ Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-
 
 | Path | Holds | Deployed by |
 |------|-------|-------------|
-| `infrastructure/terraform/sully/` | OpenTofu root: the B2 buckets and the keys their consumers use. | GitHub Actions (`sully.yaml`), approved per apply |
+| `infrastructure/terraform/sully/` | OpenTofu root: the B2 buckets and the keys their consumers use. | GitHub Actions (`sully.yaml`), applied on merge |
 
 ## Credentials and vaults
 
