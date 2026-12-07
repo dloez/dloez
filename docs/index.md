@@ -14,7 +14,7 @@ Docs cover what code cannot: architecture, decisions, conventions, and gotchas.
 
 ## Homelab
 
-Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS location (`casper`, Madrid) managed with OpenTofu.
+Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS location (`casper`, Madrid) and one Backblaze B2 location (`sully`), both managed with OpenTofu.
 
 | Document | Type | Description |
 |----------|------|-------------|
@@ -31,6 +31,8 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS locati
 | [homelab/explanation/tom-casper-tunnel.md](homelab/explanation/tom-casper-tunnel.md) | Explanation | How `tom` connects to Pangolin on `casper`, what is declared where, and the trust boundary. |
 | [homelab/how-to/connect-tom-to-casper.md](homelab/how-to/connect-tom-to-casper.md) | How-to | Set up the tunnel from `tom` to `casper` the first time. |
 | [homelab/how-to/expose-service-through-casper.md](homelab/how-to/expose-service-through-casper.md) | How-to | Give a `tom` Service a public `enbraile.vip` hostname through `casper`, or remove one. |
+| [homelab/explanation/sully.md](homelab/explanation/sully.md) | Explanation | Why Backblaze B2 is a location of its own, `sully`, and how its buckets, credentials and state are kept. |
+| [homelab/how-to/create-sully.md](homelab/how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal
@@ -54,7 +56,7 @@ Repo-wide conventions and CI, shared by every area.
 | Document | Type | Description |
 |----------|------|-------------|
 | [general/reference/conventions.md](general/reference/conventions.md) | Reference | Commit/PR style, YAML markers + prettier, and the secrets policy. |
-| [general/reference/ci.md](general/reference/ci.md) | Reference | The four GitHub workflows and their gotchas. |
+| [general/reference/ci.md](general/reference/ci.md) | Reference | The five GitHub workflows and their gotchas. |
 
 ## Work in progress
 

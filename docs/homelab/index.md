@@ -1,6 +1,6 @@
 # Homelab
 
-GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired state by Flux CD. One cluster today — **tom** — named after the owner's cat, plus one VPS location, **casper**, that is the public front door for `tom`'s `enbraile.vip` APIs.
+GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired state by Flux CD. One cluster today — **tom** — named after the owner's cat, plus one VPS location, **casper**, that is the public front door for `tom`'s `enbraile.vip` APIs, and one storage location, **sully**, the Backblaze B2 account that holds `tom`'s backups.
 
 ## The tom cluster
 
@@ -19,6 +19,11 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with UpCloud Simple Backup (Week plan) on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
 
+## The sully location
+
+- **What:** the owner's Backblaze B2 account. Every bucket except OpenTofu's hand-made state bucket is created by its root; the first, `dloez-tom-backups`, holds Longhorn backups of `tom`'s volumes.
+- **Deploy:** OpenTofu from GitHub Actions (`infrastructure/terraform/sully/`), reading only the `Homelab - Sully` vault. See [sully](explanation/sully.md).
+
 ## GitOps model
 
 - Flux watches this repo and reconciles the cluster to match `homelab/`; nothing is applied by hand after bootstrap.
@@ -35,6 +40,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
 | `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, external-dns, MetalLB pools, Traefik service, Longhorn storage + gateway. |
 | `infrastructure/terraform/casper/` | OpenTofu root for `casper` (UpCloud): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
+| `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec config). Not read by Flux; pulled by `casper-sync` on the server. |
 | `apps/tom/` | Workloads: `pihole`, `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server), both from the `enbraile` repo, and `pangolin` (the site connector to `casper` and its blueprint). |
@@ -55,6 +61,8 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [tom and casper](explanation/tom-casper-tunnel.md) | Explanation | How `tom` reaches `casper`: the connector, the hand-made site, credentials, the blueprint, DNS and the trust boundary. |
 | [Connect tom to casper](how-to/connect-tom-to-casper.md) | How-to | One-time setup: create the site, store its credentials, roll out the connector and the test hostname. |
 | [Expose a service through casper](how-to/expose-service-through-casper.md) | How-to | Add or remove a public hostname: DNS line, blueprint entry, verification. |
+| [sully](explanation/sully.md) | Explanation | Why B2 is a location of its own, its buckets, vaults, state and cost. |
+| [Create sully](how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
 | [Dictionary](reference/dictionary.md) | Reference | Terms, hostnames, IPs, and naming conventions used across the homelab. |
 
 ---

@@ -1,0 +1,49 @@
+# sully
+
+Why Backblaze B2 is the homelab's third location, `sully`, and why it is shaped the way it is. `sully` is the owner's B2 account seen as a place, like `tom` (the cluster) and `casper` (the VPS): it holds buckets other locations use. Its infrastructure is the OpenTofu root `infrastructure/terraform/sully/`, applied by GitHub Actions. To build it, see [create sully](../how-to/create-sully.md).
+
+## Why a location of its own
+
+Every B2 bucket after OpenTofu's state bucket is created by IaC (owner, 2026-12-07). The first one holds backups of `tom`'s Longhorn volumes, so it could have lived in a `tom` root. It was made a location instead (owner, 2026-12-07) for two reasons:
+
+- **Credentials split by who reads them.** Creating buckets needs a B2 key for all buckets with `writeBuckets`, which can also delete any bucket in the account, `tom`'s backups and the state bucket included. The cluster's `ClusterSecretStore/1password` reads the whole `Homelab - Tom` vault and sets no namespace conditions, so any `ExternalSecret` in any namespace can read any item there. A key that can delete the backups must not sit where the cluster it protects can read it, and `casper` reads only its own vault, so the key gets a vault of its own: `Homelab - Sully`.
+- **One owner for B2.** Later buckets, for `casper` or anything else, land in the same root instead of each location growing a B2 provider.
+
+## Layout
+
+| Path | Holds | Deployed by |
+|------|-------|-------------|
+| `infrastructure/terraform/sully/` | OpenTofu root: the B2 buckets. | GitHub Actions (`sully.yaml`), approved per apply |
+
+## Credentials and vaults
+
+| Vault | Read by | Holds |
+|-------|---------|-------|
+| `Homelab - Sully` | the owner's `op run`, and the `GitHub - sully` service account in CI | `Backblaze - Sully IaC` (all buckets, read and write: the provider's key), `Backblaze - Tofu Sully State` (a key restricted to the state bucket and the prefix `sully/`, with the bucket and region), `Tofu - Sully State` (state passphrase) |
+| `Homelab - Tom` | the cluster, through External Secrets | the bucket-restricted key each consumer on `tom` uses, such as Longhorn's |
+
+- **Consumers' keys are made by hand, not by `sully`.** OpenTofu could create a bucket-restricted `b2_application_key`, but its secret would then sit in `sully`'s state and would have to be written into the consumer's vault, so `sully` would write to `Homelab - Tom`. A key made by hand in the B2 web UI, restricted to one bucket, keeps every vault read by one reader only.
+- **`sully` has its own state key**, separate from `casper`'s `Backblaze - Tofu Casper State`: both reach the same state bucket, but each only under its own prefix (see [State](#state)). Each location can be revoked alone, and neither can read or overwrite the other's state.
+- `op.env` holds only `op://` references, as in [casper](casper.md#credentials-and-the-two-vaults); the vault name appears only there.
+
+## State
+
+`sully`'s state lives in the hand-made state bucket under `sully/terraform.tfstate`, beside `casper/terraform.tfstate`, with its own passphrase and a key restricted to the `sully/` prefix; `workspace_key_prefix = "sully"` keeps the workspace listing `tofu init` does inside that prefix. The backend, encryption and lack of locking are the same as [casper's](casper.md#state), and so is the one-key-per-location rule. The state bucket stays the one bucket made by hand: `sully` cannot create the bucket its own state lives in.
+
+## Buckets
+
+| Bucket | For | Settings |
+|--------|-----|----------|
+| `dloez-tom-backups` | Longhorn backups of `tom`'s volumes | private, SSE-B2, keep only the last version |
+
+- **Keep only the last version** (`days_from_hiding_to_deleting = 1`). B2 keeps every version of a file by default, so a delete through the S3 API may only hide a file. With this rule a hidden or replaced version is deleted a day later, so Longhorn's own retention really frees space. Unfinished large uploads are cancelled after a day.
+- **`prevent_destroy`** on every bucket: removing one from the code fails the plan instead of deleting backups.
+- **Known gap:** the consumer's key needs delete rights for its retention, so a compromised cluster could delete its own backups. B2 Object Lock would stop that but conflicts with Longhorn's retention; accepted for now (2026-12-07).
+
+## Cost
+
+B2 charges for storage ($6.95 per TB a month after the first 10 GB) and for downloads beyond three times what is stored ($0.01 per GB). Class A, B and C requests are free (Backblaze's pricing page, read 2026-12-07), so requests to a private bucket cost nothing whoever sends them, and only a key holder can upload or download. That is why bucket names are committed even though the repo is public. Data caps on storage and downloads (B2 → Caps & Alerts, an account setting the provider does not manage) guard against a runaway backup job or a leaked key.
+
+---
+
+Up: [Homelab index](../index.md)

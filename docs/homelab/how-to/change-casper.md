@@ -56,6 +56,24 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 `sync-host.sh check` is also the drift check: it exits 1 and lists every host file that differs from the repo. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
 
+## Rotate the state key
+
+Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it leaks or when its owner changes ([casper → State](../explanation/casper.md#state)). Nothing else changes: the bucket, the state and the passphrase stay.
+
+1. In Backblaze, **Application Keys** → **Add a New Application Key**: **Name of Key** `dloez-casper-tofu-state`, **Allow access to Bucket(s)** the state bucket, **Type of Access** **Read and Write**, **File name prefix** `casper/`, **Duration** empty. Keep the page open.
+2. In `Homelab - Casper`, edit `Backblaze - Tofu Casper State`: replace `key-id` and `application-key` with the new `keyID` and `applicationKey`. Leave `bucket` and `region` as they are.
+3. Check the new key works before removing the old one:
+
+    ```sh
+    rm -rf .terraform
+    otofu_init
+    otofu plan
+    ```
+
+    It must initialise and plan no changes.
+4. Re-run the latest `Casper OpenTofu` workflow on `main`; its plan job must also plan no changes.
+5. In Backblaze, delete the old key.
+
 ## Verification
 
 - `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.

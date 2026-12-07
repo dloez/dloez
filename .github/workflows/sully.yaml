@@ -1,0 +1,133 @@
+name: Sully OpenTofu
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'homelab/infrastructure/terraform/sully/**'
+      - '.github/workflows/sully.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'homelab/infrastructure/terraform/sully/**'
+      - '.github/workflows/sully.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sully-tofu
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: homelab/infrastructure/terraform/sully
+
+env:
+  TOFU_VERSION: '1.10.5'
+  OP_CLI_VERSION: '2.43.0'
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Format
+        run: tofu fmt -check -recursive
+      - name: Validate
+        run: |
+          tofu init -backend=false
+          tofu validate
+
+  plan:
+    needs: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SULLY_OP_SERVICE_ACCOUNT_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
+        with:
+          version: ${{ env.OP_CLI_VERSION }}
+      - name: Init
+        run: op run --env-file=op.env -- ./tofu-init.sh
+      - name: Plan
+        shell: bash
+        run: |
+          set -o pipefail
+          op run --env-file=op.env -- tofu plan -no-color | tee "$RUNNER_TEMP/plan.txt"
+      - name: Comment the plan on the pull request
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          body="$RUNNER_TEMP/plan-comment.md"
+          {
+            echo '<!-- sully-plan -->'
+            echo "### Sully plan for \`${HEAD_SHA:0:7}\`"
+            echo
+            echo '```'
+            sed -n '/^OpenTofu will perform\|^No changes\.\|^Error/,$p' "$RUNNER_TEMP/plan.txt" | head -c 60000
+            echo '```'
+          } > "$body"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.body | startswith("<!-- sully-plan -->")) | .id' | head -n 1)"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F "body=@$body" > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F "body=@$body" > /dev/null
+          fi
+
+  apply:
+    needs: plan
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: sully
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SULLY_OP_SERVICE_ACCOUNT_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50
+        with:
+          version: ${{ env.OP_CLI_VERSION }}
+      - name: Init
+        run: op run --env-file=op.env -- ./tofu-init.sh
+      - name: Apply
+        run: op run --env-file=op.env -- tofu apply -auto-approve -no-color

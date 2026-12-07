@@ -12,6 +12,7 @@
 ## Homelab-specific rules
 
 - `apps/casper/` is not Flux's: it is the Pangolin stack `casper-sync` deploys to the `casper` server from `main`. It must never hold a secret (the repo is public); secrets are generated on the server. Infrastructure for `casper` changes only through `infrastructure/terraform/casper/` and the `Casper OpenTofu` workflow, and SSH to it is opened only from the owner's machine, never in CI.
+- Every Backblaze B2 bucket except OpenTofu's state bucket is created in `infrastructure/terraform/sully/`, never by hand or by another root. Keys that can manage buckets live only in `Homelab - Sully`; a consumer on `tom` gets a hand-made key restricted to its bucket, in `Homelab - Tom`.
 - New apps go under `apps/tom/` and must be wired in via `apps/tom/kustomization.yaml` — an unlisted manifest is never applied.
 - Respect the reconcile ordering **crds → controllers → configs → apps**. A resource that needs a CRD, controller, or config CR must land in a later stage than what it depends on; add `dependsOn` if you introduce a new stage.
 - Cluster secrets come from 1Password via the External Secrets Operator — add an `ExternalSecret`, never a literal `Secret` in git.
@@ -38,4 +39,6 @@
 - [tom and casper](../docs/homelab/explanation/tom-casper-tunnel.md)
 - [Connect tom to casper](../docs/homelab/how-to/connect-tom-to-casper.md)
 - [Expose a service through casper](../docs/homelab/how-to/expose-service-through-casper.md)
+- [sully](../docs/homelab/explanation/sully.md)
+- [Create sully](../docs/homelab/how-to/create-sully.md)
 - [Dictionary](../docs/homelab/reference/dictionary.md)
