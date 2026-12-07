@@ -15,7 +15,7 @@ Each stage produces the API types or running controllers the next one needs, so 
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
 | configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, external-dns (Helm), MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
-| apps | `apps/tom` | pihole, dj, showdown | — |
+| apps | `apps/tom` | pihole, dj, showdown, pangolin | — |
 
 - The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
@@ -82,6 +82,10 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 - **Secrets from the `showdown-enbraile` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
 - **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
 - **Its DNS record comes from a `DNSEndpoint`** (`showdown.enbraile.vip` CNAME to Vercel), published by external-dns.
+
+## The pangolin app
+
+The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart, plus the throwaway `whoami` behind `casper-test.enbraile.vip`. It dials out, so like dj and showdown it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
 
 ## External DNS
 

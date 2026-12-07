@@ -28,6 +28,9 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS locati
 | [homelab/how-to/create-casper.md](homelab/how-to/create-casper.md) | How-to | Create `casper` from nothing and hand it to GitHub Actions. |
 | [homelab/how-to/change-casper.md](homelab/how-to/change-casper.md) | How-to | Change `casper`'s stack, infrastructure or host files, and upgrade Pangolin. |
 | [homelab/how-to/restore-casper.md](homelab/how-to/restore-casper.md) | How-to | Restore `casper` from an UpCloud backup or a database copy, or rebuild it from nothing. |
+| [homelab/explanation/tom-casper-tunnel.md](homelab/explanation/tom-casper-tunnel.md) | Explanation | How `tom` connects to Pangolin on `casper`, what is declared where, and the trust boundary. |
+| [homelab/how-to/connect-tom-to-casper.md](homelab/how-to/connect-tom-to-casper.md) | How-to | Set up the tunnel from `tom` to `casper` the first time. |
+| [homelab/how-to/expose-service-through-casper.md](homelab/how-to/expose-service-through-casper.md) | How-to | Give a `tom` Service a public `enbraile.vip` hostname through `casper`, or remove one. |
 | [homelab/reference/dictionary.md](homelab/reference/dictionary.md) | Reference | Terms, hostnames, IPs, and paths used across the homelab. |
 
 ## Terminal

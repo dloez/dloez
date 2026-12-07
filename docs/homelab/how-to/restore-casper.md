@@ -60,7 +60,7 @@ The next CI apply runs without `-var template`, and `template` is in `ignore_cha
 ## Verification
 
 - `curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.enbraile.vip/` prints `200`, and the certificate is still valid (`openssl s_client` as in [create casper](create-casper.md#verification)).
-- The admin from `Pangolin - Casper Admin` can log in, and the organization's sites and resources are listed.
+- The admin login from the owner's private vault works, and the organization's sites and resources are listed.
 - The workflow's plan on `main` reports no changes.
 - The server's Backups tab shows Simple Backup on the Week plan.
 
