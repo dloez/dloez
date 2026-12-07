@@ -5,7 +5,9 @@ data "cloudflare_zone" "base" {
 }
 
 locals {
-  app_hostnames = []
+  app_hostnames = [
+    "api-staging.enbraile.vip",
+  ]
 
   hostnames = setunion([var.dashboard_hostname], local.app_hostnames)
 
