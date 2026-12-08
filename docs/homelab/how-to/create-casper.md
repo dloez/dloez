@@ -58,7 +58,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     ssh root@$IP 'cloud-init status --wait; cd /srv/pangolin && docker compose ps'
     ```
 
-    `pangolin`, `gerbil`, `traefik` and `crowdsec` should be running, with `pangolin`, `traefik` and `crowdsec` healthy.
+    `pangolin`, `gerbil`, `traefik`, `crowdsec` and `cache` should be running, with `pangolin`, `traefik`, `crowdsec` and `cache` healthy.
 
 13. **Read the setup token.** Pangolin prints it to its log until the first admin exists:
 

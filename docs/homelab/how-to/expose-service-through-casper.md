@@ -47,7 +47,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
    ```
 
    - Leave `site` out of the target: it defaults to `tom`, the site applying the blueprint.
-   - `sso-enabled: false` serves the API without Pangolin's login. Set it to `true` only for a page people open in a browser and should sign in to Pangolin for.
+   - `sso-enabled: false` serves the API without Pangolin's login. Set it to `true` only for a page people open in a browser and should sign in to Pangolin for. A hostname with a cache router in `homelab/apps/casper/config/traefik/dynamic_config.yml` (today `pkmn` and `showdown`) must lose that router before SSO or rules are turned on, because a cached file is served without Pangolin's checks ([casper → Cache](../explanation/casper.md#cache)).
    - The health check is optional. While it fails, Pangolin takes the target out of service and the hostname returns errors, so point it at a path that answers 200 without credentials, or leave it out.
    - Never put `password`, `pincode` or `basic-auth` in the blueprint: the repository is public.
    - Rate limits and request size caps cannot be declared here at Pangolin 1.27.2; see [tom and casper → Rate limits and request size caps](../explanation/tom-casper-tunnel.md#rate-limits-and-request-size-caps).

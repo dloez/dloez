@@ -14,7 +14,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 
 ## The casper VPS
 
-- **What:** one UpCloud server, running Pangolin (with Gerbil, Traefik and CrowdSec) as the public front door for `pangolin.enbraile.vip` and the `enbraile.vip` API hostnames; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git. See [tom and casper](explanation/tom-casper-tunnel.md).
+- **What:** one UpCloud server, running Pangolin (with Gerbil, Traefik, CrowdSec and an nginx cache for static files) as the public front door for `pangolin.enbraile.vip` and the `enbraile.vip` API hostnames; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git. See [tom and casper](explanation/tom-casper-tunnel.md).
 - **Location:** UpCloud `es-mad1` (Madrid), plan `STARTER-1xCPU-2GB`; its public IPv4 and IPv6 belong to the server.
 - **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with UpCloud Simple Backup (Week plan) on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
@@ -42,7 +42,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/terraform/casper/` | OpenTofu root for `casper` (UpCloud): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
-| `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec config). Not read by Flux; pulled by `casper-sync` on the server. |
+| `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec and cache config). Not read by Flux; pulled by `casper-sync` on the server. |
 | `apps/tom/` | Workloads: `blocky` (the LAN's DNS server and ad blocker), `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server, and its client at `showdown.enbraile.vip` through `casper`), both from the `enbraile` repo, `home` (the `enbraile` root site and sign-in API at `enbraile.vip`) and `pkmn` (the `enbraile` pkmn site's API and frontend at `pkmn.enbraile.vip`), both public through `casper`, and `pangolin` (the site connector to `casper` and its blueprint). |
 
 ## Documents

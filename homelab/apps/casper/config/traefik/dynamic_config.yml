@@ -99,6 +99,24 @@ http:
       tls:
         certResolver: letsencrypt
 
+    casper-cache-pkmn:
+      rule: 'Host(`pkmn.enbraile.vip`) && PathPrefix(`/assets/`) && (Method(`GET`) || Method(`HEAD`)) && !Header(`X-Casper-Cache-Fill`, `1`)'
+      service: casper-cache
+      entryPoints:
+        - websecure
+      priority: 200
+      tls:
+        certResolver: letsencrypt
+
+    casper-cache-showdown:
+      rule: 'Host(`showdown.enbraile.vip`) && !PathPrefix(`/~~`) && !PathPrefix(`/replays/`) && (Method(`GET`) || Method(`HEAD`)) && !Header(`X-Casper-Cache-Fill`, `1`)'
+      service: casper-cache
+      entryPoints:
+        - websecure
+      priority: 200
+      tls:
+        certResolver: letsencrypt
+
   services:
     next-service:
       loadBalancer:
@@ -109,6 +127,11 @@ http:
       loadBalancer:
         servers:
           - url: 'http://pangolin:3000'
+
+    casper-cache:
+      loadBalancer:
+        servers:
+          - url: 'http://cache:8080'
 
 tcp:
   serversTransports:

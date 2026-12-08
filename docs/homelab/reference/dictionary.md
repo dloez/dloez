@@ -26,6 +26,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, checks it was merged through a pull request by an account in `/etc/casper-sync/allowed-mergers`, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
+| **`X-Casper-Cache`** | Response header from `casper`'s nginx cache (`MISS`, `HIT` and the like) on the paths it serves; absent on every other path. See [casper → Cache](../explanation/casper.md#cache). |
 | **Gerbil** | Pangolin's WireGuard tunnel manager; site connectors dial it on UDP 51820. Traefik shares its network namespace. |
 | **Badger** | Pangolin's Traefik plugin that enforces resource authentication. |
 | **Newt / site connector** | The agent on a private network that dials Gerbil over WireGuard and serves Pangolin resources. On `tom` it is `pangolin-cli up site` (which embeds Newt), the Deployment `pangolin-site-pangolin-cli-tom` in namespace `pangolin`. |

@@ -10,7 +10,7 @@ Nothing on the home network listens for inbound traffic. One pod on `tom`, the s
 2. Pangolin answers with Gerbil's address and keys, and the connector opens a WireGuard tunnel to `pangolin.enbraile.vip` on UDP 51820. The tunnel runs in the connector's own userspace network stack, so the pod needs no capability and no host network.
 3. It sends its blueprint over the WebSocket (see [Resources are a blueprint](#resources-are-a-blueprint)), and Pangolin creates or updates the resources it declares.
 
-A public request then goes: client → Traefik on `casper` (TLS, CrowdSec, Badger) → Gerbil → the WireGuard tunnel → the connector pod → the target Service in the cluster, by its cluster DNS name. Responses return the same way. If the tunnel drops, the connector reconnects by itself; while it is down, Pangolin's resources for the site fail.
+A public request then goes: client → Traefik on `casper` (TLS, CrowdSec, Badger) → Gerbil → the WireGuard tunnel → the connector pod → the target Service in the cluster, by its cluster DNS name. Responses return the same way. Versioned static files of `pkmn.enbraile.vip` and `showdown.enbraile.vip` are answered by the cache on `casper` once stored, without crossing the tunnel ([casper → Cache](casper.md#cache)). If the tunnel drops, the connector reconnects by itself; while it is down, Pangolin's resources for the site fail.
 
 ## The connector: `pangolin-cli`, from Pangolin's Helm chart
 
