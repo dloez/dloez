@@ -75,6 +75,16 @@ certificatesResolvers:
       email: 'info@dloez.dev'
       storage: '/letsencrypt/acme.json'
       caServer: 'https://acme-v02.api.letsencrypt.org/directory'
+  letsencrypt-dns:
+    acme:
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - '8.8.8.8:53'
+          - '9.9.9.9:53'
+      email: 'info@dloez.dev'
+      storage: '/letsencrypt/acme.json'
+      caServer: 'https://acme-v02.api.letsencrypt.org/directory'
 
 entryPoints:
   traefik:

@@ -10,7 +10,7 @@ dest=$2
 secrets=/srv/pangolin/secrets
 
 umask 077
-install -d -m 0700 "$secrets" /srv/pangolin/backup
+install -d -m 0700 "$secrets" "$secrets/acme" /srv/pangolin/backup
 for name in server_secret traefik_config_token crowdsec_bouncer_key; do
   if [ ! -s "$secrets/$name" ]; then
     openssl rand -hex 32 > "$secrets/$name.tmp"

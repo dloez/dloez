@@ -60,6 +60,8 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
     `pangolin`, `gerbil`, `traefik`, `crowdsec` and `cache` should be running, with `pangolin`, `traefik`, `crowdsec` and `cache` healthy.
 
+    While SSH is open, give Traefik its ACME token for the wildcard certificates: steps 1, 2, 4 and 5 of [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token). The token's IP filter needs the server's addresses, so it can only be made now. Until it is placed, the stack runs and issues per-host certificates; only unknown names lack a valid certificate.
+
 13. **Read the setup token.** Pangolin prints it to its log until the first admin exists:
 
     ```sh
@@ -94,6 +96,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
   Expect `200`, a `30x` to `https://pangolin.enbraile.vip/`, the last commit that touched `homelab/apps/casper/`, and an issuer of Let's Encrypt. Let's Encrypt sends no expiry emails, so this check is how an expiring certificate is noticed; the account's contact is `info@dloez.dev`, set in `apps/casper/config/traefik/traefik_config.yml`.
 
+- Unknown names answer `404` under the wildcard certificates, as in [change casper → Verification](change-casper.md#verification).
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.
 - Backups are on: the server's Backups tab in the UpCloud Control Panel shows Simple Backup on the Week plan (the first backup appears after the next 03:00).
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.

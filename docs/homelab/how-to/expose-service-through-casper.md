@@ -14,7 +14,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 - **The apex `enbraile.vip`.** A wildcard never matches the name it hangs from, so the apex has its own A and AAAA records in `homelab/infrastructure/terraform/casper/dns.tf`, as the dashboard `pangolin.enbraile.vip` does.
 - **A name with a record of its own.** Any record at a name, or at a name below it, wins over the wildcard. A record written by external-dns from a `DNSEndpoint` stays after the `DNSEndpoint` goes, with its `_externaldns.` TXT records, since external-dns never deletes: delete them by hand in Cloudflare. The same goes for any record added by hand in Cloudflare.
 - **A name two labels deep, `<role>.<app>.enbraile.vip`.** `*.enbraile.vip` covers one label only. Such a name resolves only once its app is in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`; see [Add a `<role>.<app>` name](#add-a-roleapp-name).
-- **A name with no blueprint entry is not an error.** It resolves to `casper`, and Traefik answers it with its default certificate and a 404. That is what scanners and typos get.
+- **A name with no blueprint entry is not an error.** It resolves to `casper`, where Traefik's catch-all router `unknown-name` answers it with an empty `404` under a wildcard certificate, through CrowdSec. That is what scanners and typos get. A name deeper than any wildcard certificate (`a.b.enbraile.vip` where `b` has no `*.b.enbraile.vip` certificate) gets the same 404 under Traefik's default certificate ([casper → Certificates](../explanation/casper.md#certificates)).
 
 ## Choose the name
 
@@ -36,7 +36,8 @@ If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/t
 
    All three print the same address.
 
-4. Continue with [Add a hostname](#add-a-hostname).
+4. **Give the app its wildcard certificate**, so its role names ride it instead of each waiting on HTTP-01: [change casper → Add a wildcard certificate for an app with role names](change-casper.md#add-a-wildcard-certificate-for-an-app-with-role-names). A certificate's wildcard covers one label, so `*.enbraile.vip` does not cover `<role>.<app>.enbraile.vip`.
+5. Continue with [Add a hostname](#add-a-hostname).
 
 ## Add a hostname
 
@@ -88,7 +89,7 @@ If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/t
 
    Without it the connector cannot reach the target: the health check fails and the hostname answers `502` or `503`. The policy matches pods after the Service is resolved, so use the pods' labels and container port, not the Service's.
 
-4. **Open the pull request and merge it.** Flux updates the blueprint ConfigMap on its next run (`flux reconcile kustomization apps --with-source` to hurry it), the kubelet refreshes the mounted file within about a minute, and the connector resends the blueprint. Traefik on `casper` then requests the hostname's certificate over HTTP-01, which passes because the name already resolves to it.
+4. **Open the pull request and merge it.** Flux updates the blueprint ConfigMap on its next run (`flux reconcile kustomization apps --with-source` to hurry it), the kubelet refreshes the mounted file within about a minute, and the connector resends the blueprint. If a wildcard certificate covers the hostname (`<app>.enbraile.vip`, or `<role>.<app>.enbraile.vip` for an app in the wildcard list), Traefik serves it that certificate and orders nothing. Otherwise it requests the hostname's own certificate over HTTP-01, which passes because the name already resolves to it.
 
 5. **Confirm Pangolin accepted it:**
 
@@ -105,7 +106,7 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
 1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one), its pods' entry in the NetworkPolicy `pangolin-site`, and anything that only served it, in a pull request. Merge it.
 2. **Wait until the connector has the new blueprint:** the log shows `Blueprint file changed, resending...` after the merge, or delete the connector pod. Deleting the resource before that is undone: the connector would send the old blueprint again on its next reconnect and recreate it.
 3. **Delete the resource in the dashboard.** Open Resources and delete the resource with that identifier. Until then it keeps routing to its target.
-4. **Drop the certificate from Traefik's store.** Traefik v3.7 renews every certificate in `acme.json` whether or not a router still uses it, starting 30 days before expiry, and the name still resolves to `casper`, so it would go on renewing a certificate nothing serves. Next time SSH is open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)):
+4. **Drop the certificate from Traefik's store**, if the hostname had one of its own (one issued before the wildcard certificates of 2026-12-09, or a name no wildcard covers); a hostname that rode a wildcard has nothing to drop. Traefik v3.7 renews every certificate in `acme.json` whether or not a router still uses it, starting 30 days before expiry, and the name still resolves to `casper`, so it would go on renewing a certificate nothing serves. Next time SSH is open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)):
 
    ```sh
    ssh root@$IP 'cd /srv/pangolin && docker compose stop traefik && python3 - api.enbraile.vip <<"EOF"
@@ -126,14 +127,14 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
 
 ## Verification
 
-- The hostname answers through the tunnel with its own Let's Encrypt certificate, without Pangolin's login in front:
+- The hostname answers through the tunnel with a Let's Encrypt certificate, its own or a wildcard that covers it, without Pangolin's login in front:
 
   ```sh
   curl -sS -o /dev/null -w '%{http_code} %{time_total}s\n' https://api.enbraile.vip/healthz
-  echo | openssl s_client -connect api.enbraile.vip:443 -servername api.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+  echo | openssl s_client -connect api.enbraile.vip:443 -servername api.enbraile.vip 2>/dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName
   ```
 
-  Expect the API's own status code, and a subject of the hostname issued by Let's Encrypt. A `302` to `pangolin.enbraile.vip/auth/…` means the resource has Pangolin's authentication on; a certificate error or a `404` from Traefik means the resource does not exist yet or its certificate was not issued (see [Troubleshooting](#troubleshooting)); a `502` or `503` means the connector cannot reach the target or its health check fails. For scale, the first request to the test hostname took about 0.28 s including a fresh TLS handshake, from the owner's home network in Spain.
+  Expect the API's own status code, and a Let's Encrypt certificate naming the hostname or a wildcard that covers it (`*.enbraile.vip`, or `*.<app>.enbraile.vip`). A `302` to `pangolin.enbraile.vip/auth/…` means the resource has Pangolin's authentication on; an empty `404` with an `x-casper-revision` header is the catch-all, so the resource does not exist yet; a certificate error means its certificate was not issued (see [Troubleshooting](#troubleshooting)); a `502` or `503` means the connector cannot reach the target or its health check fails. For scale, the first request to the test hostname took about 0.28 s including a fresh TLS handshake, from the owner's home network in Spain.
 
 - If the API uses WebSockets, the upgrade passes:
 
@@ -145,13 +146,14 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
 
 - The dashboard lists the resource on site `tom` with the declared settings, and no resource exists for a hostname you removed.
 
-- After a removal, the hostname gets Traefik's default certificate and a 404, like any name without a resource.
+- After a removal, the hostname gets the catch-all's empty `404` under a wildcard certificate, like any name without a resource.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| The hostname still gets Traefik's default certificate (`TRAEFIK DEFAULT CERT`) minutes after its blueprint entry merged and Pangolin accepted it | Traefik tries HTTP-01 once when the router appears and does not retry a failed attempt by itself, for example when the name did not resolve to `casper` yet | Restart Traefik on `casper` with SSH open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)): `ssh root@$IP 'cd /srv/pangolin && docker compose restart traefik'`. Without SSH, disable the resource in Pangolin's dashboard and enable it again, which also makes Traefik try again. Let's Encrypt allows at most 5 failed validations per hostname per hour, so find why it failed (`docker compose logs traefik`) before retrying more than once or twice. |
+| Every name, known or not, under `enbraile.vip` or under an app in the wildcard list gets Traefik's default certificate (`TRAEFIK DEFAULT CERT`), while hostnames with their own certificate work | The wildcard certificates were not issued: the ACME token is missing on `casper`, or its IP filter does not match `casper`'s addresses | Place or fix the token: [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token). |
+| The hostname still gets Traefik's default certificate (`TRAEFIK DEFAULT CERT`) minutes after its blueprint entry merged and Pangolin accepted it, and no wildcard covers it (or the wildcards are missing, row above) | Traefik tries HTTP-01 when the router appears and again only when its configuration next changes or it restarts, so a failed attempt, for example when the name did not resolve to `casper` yet, can leave it there | Restart Traefik on `casper` with SSH open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)): `ssh root@$IP 'cd /srv/pangolin && docker compose restart traefik'`. Without SSH, disable the resource in Pangolin's dashboard and enable it again, which also makes Traefik try again. Let's Encrypt allows at most 5 failed validations per hostname per hour, so find why it failed (`docker compose logs traefik`) before retrying more than once or twice. |
 
 ## A temporary echo server
 

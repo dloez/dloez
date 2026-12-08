@@ -18,6 +18,9 @@ cd "$(dirname "$0")"
 host="root@$(tofu output -raw ipv4)"
 files=$(tofu output -json managed_files)
 ssh_cmd=${SSH:-ssh}
+acme_token_ref="op://Homelab - Casper/Cloudflare - Casper ACME Token/password"
+acme_dir=/srv/pangolin/secrets/acme
+acme_token=$acme_dir/cloudflare_dns_token
 
 drift=0
 while IFS= read -r -u 3 path; do
@@ -35,13 +38,33 @@ while IFS= read -r -u 3 path; do
   fi
 done 3< <(jq -r 'keys[]' <<<"$files")
 
-if [ "$drift" -eq 0 ]; then
+token_drift=0
+if ! want="$(op read --no-newline "$acme_token_ref" | sha256sum | cut -d' ' -f1) 600"; then
+  echo "cannot read $acme_token_ref" >&2
+  exit 1
+fi
+have=$("$ssh_cmd" -n "$host" "if [ -f '$acme_token' ]; then echo \"\$(sha256sum < '$acme_token' | cut -d' ' -f1) \$(stat -c %a '$acme_token')\"; fi")
+if [ "$want" != "$have" ]; then
+  token_drift=1
+  echo "differs: $acme_token"
+  if [ "$action" = apply ]; then
+    op read --no-newline "$acme_token_ref" |
+      "$ssh_cmd" "$host" "umask 077; install -d -m 0700 '$acme_dir'; tmp=\$(mktemp '$acme_dir/.token.XXXXXX'); cat > \"\$tmp\"; mv -f \"\$tmp\" '$acme_token'"
+  fi
+fi
+
+if [ "$drift" -eq 0 ] && [ "$token_drift" -eq 0 ]; then
   echo "server matches the repo"
   exit 0
 fi
 
 if [ "$action" = check ]; then
   exit 1
+fi
+
+if [ "$drift" -eq 0 ]; then
+  "$ssh_cmd" "$host" "cd /srv/pangolin && docker compose restart traefik && docker compose ps"
+  exit 0
 fi
 
 "$ssh_cmd" "$host" "sysctl --quiet --system && modprobe wireguard && systemctl reload docker && systemctl restart docker && systemctl daemon-reload && systemctl enable --now casper-db-backup.timer casper-sync.timer && systemctl restart pangolin.service && cd /srv/pangolin && docker compose ps"

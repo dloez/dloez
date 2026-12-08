@@ -7,6 +7,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
 | Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync`, `casper-apply`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
+| Traefik's ACME token | 1Password item `Cloudflare - Casper ACME Token` | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
 
 ## Prerequisites
 
@@ -55,7 +56,34 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 4. Close SSH with `otofu apply`.
 
-`sync-host.sh check` is also the drift check: it exits 1 and lists every host file that differs from the repo. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
+`sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.
+
+`sync-host.sh check` is also the drift check: it exits 1 and lists every host file, and the token's path, that differs from the repo or 1Password. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
+
+## Place or rotate the ACME token
+
+Traefik's `letsencrypt-dns` resolver issues the wildcard certificates with a Cloudflare token of its own ([casper → Credentials](../explanation/casper.md#credentials-and-the-two-vaults), [casper → Certificates](../explanation/casper.md#certificates)). Do this once after creating `casper`, after rebuilding it with new addresses, and to rotate the token. Until the token is on the box, unknown names get Traefik's default certificate and everything else works.
+
+1. **Create the token.** In Cloudflare, My Profile → API Tokens → Create Token → Custom token, named `dloez-casper-acme`, with permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, zone resources **Include → Specific zone → `enbraile.vip`**, and **Client IP Address Filtering** → **Is in** both of `casper`'s addresses, `otofu output -raw ipv4` and `otofu output -raw ipv6`. No TTL. Never reuse `Cloudflare - Casper DNS Token` or `Cloudflare - Cert Manager Token`. Copy the token; it is shown once.
+2. **Save it in 1Password** as the Password item `Cloudflare - Casper ACME Token` in `Homelab - Casper`, token in the `password` field (when rotating, replace the field's value). Check that `op read "op://Homelab - Casper/Cloudflare - Casper ACME Token/password" | wc -c` counts its characters, without printing it.
+3. **Open SSH** from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
+4. **Place it.** `check` lists `/srv/pangolin/secrets/acme/cloudflare_dns_token` when the box's copy is missing or differs; `apply` writes it (mode 0600, never echoed) and restarts Traefik, which then orders any wildcard it lacks:
+
+   ```sh
+   op run --env-file=op.env -- ./sync-host.sh check
+   op run --env-file=op.env -- ./sync-host.sh apply
+   ```
+
+5. **Check the wildcards** within a few minutes ([Verification](#verification)). If they did not issue, read `docker compose logs traefik | grep -i letsencrypt-dns` on the box: `some credentials information are missing` means the file is empty or missing, and a Cloudflare `9109` or `Cannot use the access token from location` error means the IP filter does not match the address `casper` calls from.
+6. **Close SSH** with `otofu apply`. When rotating, delete the old token in Cloudflare once the new one has issued or renewed a certificate.
+
+## Add a wildcard certificate for an app with role names
+
+A wildcard certificate covers one label, so each app with `<role>.<app>` names needs its own `*.<app>.enbraile.vip` in the wildcard list, for unknown names under it to get a 404 with a valid certificate and for its new role names to ride the wildcard instead of HTTP-01.
+
+1. In `homelab/apps/casper/config/traefik/dynamic_config.yml`, add `- main: '*.<app>.enbraile.vip'` to the `tls.domains` of the router `unknown-name`. That list is the one place the wildcards are named; keep it in step with the apps in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`.
+2. Open the pull request and squash-merge it like any [stack change](#change-the-stack). `dynamic_config.yml` reloads without a restart, and Traefik orders the new certificate at once.
+3. Check it: `echo | openssl s_client -connect casper-check.<app>.enbraile.vip:443 -servername casper-check.<app>.enbraile.vip 2>/dev/null | openssl x509 -noout -ext subjectAltName` shows `DNS:*.<app>.enbraile.vip`.
 
 ## Rotate the state key
 
@@ -79,7 +107,8 @@ Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it lea
 
 - `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.
 - The latest `Casper OpenTofu` run on `main` succeeded, and a manual re-run plans no changes.
-- After a host-file change, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
+- After a host-file change or placing the ACME token, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
+- An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.showdown.enbraile.vip` and `casper-check.dj.enbraile.vip`.
 
 ---
 
