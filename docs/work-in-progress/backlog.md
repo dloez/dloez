@@ -20,7 +20,7 @@ Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week p
 
 ### Drop `casper-test`'s certificate from casper's Traefik
 
-`casper-test.enbraile.vip` is gone, but its Let's Encrypt certificate (valid until 2027-03-07) stays in `/srv/pangolin/config/letsencrypt/acme.json`, and Traefik will try to renew it daily from about 2027-02-05, failing HTTP-01 each time since the records are deleted. Next time SSH is open, and before 2027-02-05, drop it with the script in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname) (step 5, hostname `casper-test.enbraile.vip`).
+`casper-test.enbraile.vip` is gone, but its Let's Encrypt certificate (valid until 2027-03-07) stays in `/srv/pangolin/config/letsencrypt/acme.json`, and Traefik will try to renew it from about 2027-02-05. With the wildcard `*.enbraile.vip` (2026-12-08) the name resolves to casper again, so a renewal may succeed and keep an unused certificate alive, or fail HTTP-01 daily if Traefik does not answer the challenge for a name with no router; either way it should go. Next time SSH is open, and before 2027-02-05, drop it with the script in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname) (step 5, hostname `casper-test.enbraile.vip`).
 
 ### Retire the old state bucket after 2026-12-14
 

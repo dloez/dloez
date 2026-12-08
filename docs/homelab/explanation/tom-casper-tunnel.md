@@ -67,15 +67,16 @@ Every public hostname that leads into `tom` is declared in the blueprint in `app
 
 So a per-API limit belongs in the API itself on `tom`, and a limit for every public hostname at once would be one change in `apps/casper/` through `additional_middlewares`. Neither is built yet; the backlog tracks it.
 
-## DNS: one line in `dns.tf` per hostname
+## DNS: a wildcard to casper
 
-Each public hostname also needs DNS-only A and AAAA records pointing at `casper`, which Traefik needs before it can get the hostname's certificate over HTTP-01. They are one entry each in `local.app_hostnames` in `infrastructure/terraform/casper/dns.tf` (2026-12-07). Alternatives not taken:
+Each public hostname needs DNS-only A and AAAA records pointing at `casper`, which Traefik needs before it can get the hostname's certificate over HTTP-01. **A wildcard `*.enbraile.vip` gives them to every name at once** (owner, 2026-12-08): `infrastructure/terraform/casper/dns.tf` holds A and AAAA records for the wildcard, the apex `enbraile.vip` (which a wildcard does not cover) and the dashboard `pangolin.enbraile.vip`, and nothing per hostname. Exposing a hostname is one blueprint entry ([expose a service through casper](../how-to/expose-service-through-casper.md)).
 
-- **A wildcard `*.enbraile.vip` record** would point every unused name at `casper`, where scanners and typos would reach Pangolin and CrowdSec instead of getting no answer. It would save no step that matters: Traefik still issues one certificate per hostname over HTTP-01, and the hostname still has to be declared in the blueprint.
-- **external-dns on `tom` with a `DNSEndpoint`** would put the record next to the blueprint entry, but the records belong to `casper`'s root, which must not depend on the cluster ([casper → DNS](casper.md#dns)); external-dns is upsert-only, so a removed hostname would leave its record behind; and it would publish an address OpenTofu owns.
-- **A list in `casper.auto.tfvars`** would work the same as the existing local list, with a variable added for nothing.
+Why: until then each hostname was a line in `local.app_hostnames` in `dns.tf` (2026-12-07) as well as its blueprint entry, and the records had to be applied before Flux applied the blueprint. Traefik makes its HTTP-01 attempt when the router appears and does not retry a failure by itself, so a blueprint that landed before its records left the hostname on Traefik's default certificate. That happened at the `enbraile` cutover on 2026-12-08, and only restarting Traefik on `casper` made it try again. With the wildcard, every name resolves to `casper` before any blueprint entry exists, so the race cannot happen.
 
-The cost is two places per hostname: the blueprint entry in `apps/tom/` and the line in `dns.tf`. The `Casper OpenTofu` workflow and Flux both act as soon as a change is on `main`, so the DNS line lands first, in its own pull request merged and applied before the blueprint's ([expose a service through casper](../how-to/expose-service-through-casper.md)).
+The cost, accepted: every unused name under `enbraile.vip` now reaches `casper`, where scanners and typos get Traefik's default certificate and a 404, behind CrowdSec, instead of no answer. Traefik still issues one certificate per hostname, and only for names in the blueprint.
+
+- **An explicit record overrides the wildcard**, for the name and every name below it. `showdown.enbraile.vip`, written by external-dns from a `DNSEndpoint` on `tom`, keeps pointing at Vercel for that reason.
+- **Alternatives not taken:** keeping one line per hostname, ordered in two pull requests (the race above); and external-dns on `tom` with a `DNSEndpoint` per hostname, because the records belong to `casper`'s root, which must not depend on the cluster ([casper → DNS](casper.md#dns)), external-dns is upsert-only, so a removed hostname would leave its record behind, and it would publish an address OpenTofu owns.
 
 ## The trust boundary
 
@@ -90,7 +91,7 @@ The cost is two places per hostname: the blueprint entry in `apps/tom/` and the 
 - **The connector runs on the CM5 nodes.** The `linux/arm64` image of `pangolin-cli` 0.23.0 connected, applied the blueprint and served traffic.
 - **WebSockets pass through Pangolin, Badger and CrowdSec.** A WebSocket upgrade to `/echo` on the resource answered `101`, so APIs that need WebSockets (Showdown's, for one) can go behind `casper` unchanged.
 - **Latency is small.** The first request through the tunnel took about 0.28 s including a fresh TLS handshake, measured from the owner's home network in Spain, which reaches Madrid and comes back home through the tunnel.
-- **A lookup before the records existed was cached as "no such name"** by the cluster's Blocky for up to the zone's negative TTL (1800 seconds), so new hostnames are not looked up until their records exist ([expose a service through casper → Add a hostname](../how-to/expose-service-through-casper.md#add-a-hostname)).
+- **A lookup before the records existed was cached as "no such name"** by the cluster's Blocky for up to the zone's negative TTL (1800 seconds). With the [wildcard](#dns-a-wildcard-to-casper) a name under `enbraile.vip` always resolves, so this no longer arises.
 
 To test the path again without a real service, the how-to keeps the echo server as a [temporary recipe](../how-to/expose-service-through-casper.md#a-temporary-echo-server).
 
