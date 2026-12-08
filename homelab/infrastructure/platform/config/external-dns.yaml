@@ -10,6 +10,7 @@ metadata:
   name: cloudflare-api-token
   namespace: external-dns
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

@@ -41,7 +41,7 @@ Alternatives not taken:
 - **1Password item `Pangolin - Tom Site` in `Homelab - Tom`**, fields `site-id` and `site-secret`, copied from the dashboard when the site is created. The cluster's `ClusterSecretStore` reads them and `ExternalSecret/pangolin-site` writes `Secret/pangolin-site` with `SITE_ID`, `SITE_SECRET` and `PANGOLIN_ENDPOINT`.
 - **The endpoint is not secret.** `https://pangolin.enbraile.vip` is a literal in the ExternalSecret's template, because the chart reads all three values from one Secret when `auth.existingSecretName` is set.
 - **The site secret is stronger than it looks.** It cannot log in to the dashboard or call Pangolin's API, but a connector holding it can send a blueprint, and Pangolin applies a site's blueprint to the whole organization (`handleApplyBlueprintMessage` passes the site's `orgId`): it can create or overwrite any public resource whose identifier it names, including its authentication settings. Treat it like an admin credential for public resources. The Pangolin admin login itself is the owner's personal credential, in the owner's private vault, not in either homelab vault (owner, 2026-12-07).
-- **Rotating the secret:** regenerate it on the site in the dashboard, update the 1Password item, then delete the connector pod once ESO has synced (within an hour, or annotate the ExternalSecret with `force-sync`), since environment variables are read only at start.
+- **Rotating the secret:** regenerate it on the site in the dashboard, update the 1Password item, then delete the connector pod once ESO has synced (within a day, or annotate the ExternalSecret with `force-sync`), since environment variables are read only at start.
 
 ## Resources are a blueprint
 
