@@ -75,7 +75,7 @@ Why: until then each hostname was a line in `local.app_hostnames` in `dns.tf` (2
 
 The cost, accepted: every unused name under `enbraile.vip` now reaches `casper`, where scanners and typos get Traefik's default certificate and a 404, behind CrowdSec, instead of no answer. Traefik still issues one certificate per hostname, and only for names in the blueprint.
 
-- **An explicit record overrides the wildcard**, for the name and every name below it. `showdown.enbraile.vip`, written by external-dns from a `DNSEndpoint` on `tom`, keeps pointing at Vercel for that reason.
+- **An explicit record overrides the wildcard**, for the name and every name below it. `showdown.enbraile.vip` kept pointing at Vercel for that reason until its `DNSEndpoint` and records went on 2026-12-08.
 - **Alternatives not taken:** keeping one line per hostname, ordered in two pull requests (the race above); and external-dns on `tom` with a `DNSEndpoint` per hostname, because the records belong to `casper`'s root, which must not depend on the cluster ([casper → DNS](casper.md#dns)), external-dns is upsert-only, so a removed hostname would leave its record behind, and it would publish an address OpenTofu owns.
 
 ## The trust boundary
