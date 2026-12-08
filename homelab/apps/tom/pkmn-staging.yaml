@@ -13,6 +13,7 @@ metadata:
   name: pkmn-api-staging-enbraile
   namespace: pkmn-staging
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

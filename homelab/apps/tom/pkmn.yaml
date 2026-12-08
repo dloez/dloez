@@ -13,6 +13,7 @@ metadata:
   name: pkmn-api-enbraile
   namespace: pkmn
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

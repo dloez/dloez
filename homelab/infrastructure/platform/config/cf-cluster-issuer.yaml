@@ -5,6 +5,7 @@ metadata:
   name: cloudflare-api-token-secret
   namespace: cert-manager
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

@@ -14,6 +14,7 @@ metadata:
   name: pangolin-site
   namespace: pangolin
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

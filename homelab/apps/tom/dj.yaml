@@ -13,6 +13,7 @@ metadata:
   name: discord-bot-enbraile
   namespace: dj
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

@@ -5,6 +5,7 @@ metadata:
   name: longhorn-backup-target
   namespace: longhorn-system
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

@@ -13,6 +13,7 @@ metadata:
   name: home-api-enbraile
   namespace: home
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

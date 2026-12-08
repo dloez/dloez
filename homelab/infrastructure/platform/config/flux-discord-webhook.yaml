@@ -5,6 +5,7 @@ metadata:
   name: discord-webhook
   namespace: flux-system
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password

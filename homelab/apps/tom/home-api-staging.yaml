@@ -13,6 +13,7 @@ metadata:
   name: home-api-staging-enbraile
   namespace: home-staging
 spec:
+  refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
     name: 1password
