@@ -155,3 +155,31 @@ spec:
                     hostname: pkmn-web.pkmn-staging.svc.cluster.local
                     port: 8080
                     path: /
+            home:
+              name: home
+              mode: http
+              full-domain: enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: home-api.home.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: home-api.home.svc.cluster.local
+                    port: 8080
+                    path: /api/health
+            pkmn:
+              name: pkmn
+              mode: http
+              full-domain: pkmn.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: pkmn-web.pkmn.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: pkmn-web.pkmn.svc.cluster.local
+                    port: 8080
+                    path: /api/health
