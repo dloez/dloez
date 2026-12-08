@@ -24,32 +24,17 @@ link_into_repo() {
   esac
 }
 
-claude_hook_registered() {
-  jq -e '[.hooks.StopFailure[]? | .hooks[]?
-          | select(((.command // "") | contains("stop-failure.sh")))] | length > 0' \
-    "$HOME/.claude/settings.json" >/dev/null 2>&1
+pinned() {
+  sed -n "s/^$1=//p" "$REPO/terminal/install.sh"
 }
 
-claude_stop_hook_registered() {
-  jq -e '[.hooks.Stop[]? | .hooks[]?
-          | select(((.command // "") | contains("stop-failure.sh subagent_limit")))] | length > 0' \
-    "$HOME/.claude/settings.json" >/dev/null 2>&1
+tool_version() {
+  "$HOME/.local/bin/$1" --version 2>/dev/null |
+    sed -n '1s/^[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p'
 }
 
-claude_statusline_registered() {
-  jq -e '(.statusLine.command // "") | contains("statusline.sh")' \
-    "$HOME/.claude/settings.json" >/dev/null 2>&1
-}
-
-resume_autostart_enabled() {
-  case "$(uname -s)" in
-    Darwin) test -f "$HOME/Library/LaunchAgents/dev.dloez.cc-resume.plist" ;;
-    *)
-      command -v systemctl >/dev/null 2>&1 || return 0
-      systemctl --user show-environment >/dev/null 2>&1 || return 0
-      systemctl --user is-enabled cc-resume.service >/dev/null 2>&1
-      ;;
-  esac
+plugin_ref() {
+  git -C "$HOME/.local/share/zsh/plugins/$1" rev-parse HEAD 2>/dev/null
 }
 
 current_shell() {
@@ -67,10 +52,9 @@ check "git installed"      command -v git
 check "curl installed"     command -v curl
 check "zsh installed"      command -v zsh
 check "jq installed"       command -v jq
-check "starship installed" test -x "$HOME/.local/bin/starship"
-check "fzf installed"      test -x "$HOME/.local/bin/fzf"
-check "herdr installed"    test -x "$HOME/.local/bin/herdr"
-check "nvim installed"     test -x "$HOME/.local/bin/nvim"
+check "starship at pinned version" test "$(tool_version starship)" = "$(pinned STARSHIP_VERSION)"
+check "fzf at pinned version"      test "$(tool_version fzf)" = "$(pinned FZF_VERSION)"
+check "nvim at pinned version"     test "$(tool_version nvim)" = "$(pinned NVIM_VERSION)"
 check "nvim config present" test -d "$HOME/.config/nvim"
 
 for f in .zshrc \
@@ -81,13 +65,14 @@ for f in .zshrc \
          .config/zsh/completion.zsh \
          .config/zsh/history-search.zsh \
          .config/zsh/async-prompt.zsh \
-         .config/zsh/transient-prompt.zsh \
-         .config/herdr/config.toml; do
+         .config/zsh/transient-prompt.zsh; do
   check "symlink $f" link_into_repo "$HOME/$f"
 done
 
-check "plugin zsh-autosuggestions"     test -d "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/.git"
-check "plugin zsh-syntax-highlighting" test -d "$HOME/.local/share/zsh/plugins/zsh-syntax-highlighting/.git"
+check "plugin zsh-autosuggestions at pinned ref"     test "$(plugin_ref zsh-autosuggestions)" = "$(pinned ZSH_AUTOSUGGESTIONS_REF)"
+check "plugin zsh-syntax-highlighting at pinned ref" test "$(plugin_ref zsh-syntax-highlighting)" = "$(pinned ZSH_SYNTAX_HIGHLIGHTING_REF)"
+check "herdr removed"     test ! -e "$HOME/.local/bin/herdr"
+check "cc-resume removed" test ! -e "$HOME/.local/bin/cc-resume"
 
 if [ "${INSTALL_CLAUDE:-}" = "1" ]; then
   if [ -d "$REPO/.claude/skills" ]; then
@@ -105,16 +90,6 @@ if [ "${INSTALL_CLAUDE:-}" = "1" ]; then
     0 | n | N | no | NO | false | FALSE) ;;
     *) check "claude installed" command -v claude ;;
   esac
-  for f in .claude/statusline.sh \
-           .claude/hooks/stop-failure.sh \
-           .local/bin/cc-resume; do
-    check "symlink $f" link_into_repo "$HOME/$f"
-  done
-  check "cc-resume executable"          test -x "$HOME/.local/bin/cc-resume"
-  check "StopFailure hook registered"   claude_hook_registered
-  check "Stop hook registered"          claude_stop_hook_registered
-  check "statusLine registered"         claude_statusline_registered
-  check "resume watcher autostarts"     resume_autostart_enabled
   check "nvim learning plugin present"  test -f "$HOME/.config/nvim/plugin/learning.lua"
   check "learning loop enabled"         test -f "$HOME/.config/nvim/.learning-enabled"
 fi
@@ -182,11 +157,12 @@ check "async skips redundant render" async_skips_redundant_render
 
 echo "-- second install (idempotency) --"
 if out=$(sh "$REPO/terminal/install.sh" 2>&1); then
-  if printf '%s\n' "$out" | grep -q 'starship already installed'; then
-    echo "PASS  re-run reuses existing starship"
-  else
-    echo "FAIL  re-run reinstalled starship"
+  if printf '%s\n' "$out" | grep -qE '(Installing|Updating) (starship|fzf|nvim|zsh-)'; then
+    echo "FAIL  re-run reinstalled a pinned tool"
+    printf '%s\n' "$out" | grep -E '(Installing|Updating) (starship|fzf|nvim|zsh-)'
     fail=1
+  else
+    echo "PASS  re-run keeps every pinned tool"
   fi
 else
   echo "FAIL  re-run exited non-zero"

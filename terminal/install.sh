@@ -6,10 +6,14 @@ REPO_URL="https://github.com/dloez/dloez.git"
 MANAGED_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dloez"
 PLUGIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-FZF_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fzf"
 NVIM_DIST="${XDG_DATA_HOME:-$HOME/.local/share}/nvim-dist"
 KICKSTART_URL="https://github.com/dloez/kickstart.nvim.git"
-NVIM_MIN_MINOR=11
+
+STARSHIP_VERSION=1.28.0
+FZF_VERSION=0.75.0
+NVIM_VERSION=0.12.7
+ZSH_AUTOSUGGESTIONS_REF=85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5
+ZSH_SYNTAX_HIGHLIGHTING_REF=e6683f20e5c38d3e5447f45845d04ddda75d0f23
 
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -160,43 +164,211 @@ ensure_skip_global_compinit() {
   printf 'skip_global_compinit=1\n' >>"$zshenv"
 }
 
-install_fzf() {
-  if command -v fzf >/dev/null 2>&1; then
-    info "fzf already installed ($(command -v fzf))"
-    return 0
-  fi
-  info "Installing fzf"
-  mkdir -p "$HOME/.local/bin"
-  clone_or_update https://github.com/junegunn/fzf "$FZF_DIR"
-  fzf_log=$(mktemp)
-  if "$FZF_DIR/install" --bin >"$fzf_log" 2>&1; then
-    ln -sf "$FZF_DIR/bin/fzf" "$HOME/.local/bin/fzf"
-    rm -f "$fzf_log"
+platform() {
+  case "$(uname -s)" in
+    Linux) os=linux ;;
+    Darwin) os=darwin ;;
+    *) os='' ;;
+  esac
+  case "$(uname -m)" in
+    x86_64 | amd64) arch=x86_64 ;;
+    arm64 | aarch64) arch=arm64 ;;
+    *) arch='' ;;
+  esac
+}
+
+tool_version() {
+  "$HOME/.local/bin/$1" --version 2>/dev/null |
+    sed -n '1s/^[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p'
+}
+
+fetch_tarball() {
+  ft_url=$1
+  ft_dest=$2
+  shift 2
+  ft_tgz=$(mktemp)
+  ft_log=$(mktemp)
+  if curl -fsSL "$ft_url" -o "$ft_tgz" 2>"$ft_log" \
+     && tar -xzf "$ft_tgz" -C "$ft_dest" "$@" 2>>"$ft_log"; then
+    rm -f "$ft_tgz" "$ft_log"
   else
-    err "fzf install failed:"
-    cat "$fzf_log" >&2
-    rm -f "$fzf_log"
+    err "download failed: $ft_url"
+    cat "$ft_log" >&2
+    rm -f "$ft_tgz" "$ft_log"
     exit 1
   fi
 }
 
-install_herdr() {
-  if command -v herdr >/dev/null 2>&1; then
-    info "herdr already installed ($(command -v herdr))"
+install_binary() {
+  ib_name=$1
+  ib_url=$2
+  ib_tmp=$(mktemp -d)
+  fetch_tarball "$ib_url" "$ib_tmp"
+  mv -f "$ib_tmp/$ib_name" "$HOME/.local/bin/$ib_name"
+  rm -rf "$ib_tmp"
+}
+
+install_starship() {
+  case "$arch" in
+    arm64) ss_arch=aarch64 ;;
+    *) ss_arch=$arch ;;
+  esac
+  case "$os" in
+    linux) ss_target="$ss_arch-unknown-linux-musl" ;;
+    darwin) ss_target="$ss_arch-apple-darwin" ;;
+  esac
+  install_binary starship \
+    "https://github.com/starship/starship/releases/download/v$STARSHIP_VERSION/starship-$ss_target.tar.gz"
+}
+
+install_fzf() {
+  case "$arch" in
+    x86_64) fz_arch=amd64 ;;
+    *) fz_arch=$arch ;;
+  esac
+  install_binary fzf \
+    "https://github.com/junegunn/fzf/releases/download/v$FZF_VERSION/fzf-$FZF_VERSION-${os}_$fz_arch.tar.gz"
+}
+
+install_nvim() {
+  case "$os" in
+    darwin) nv_os=macos ;;
+    *) nv_os=$os ;;
+  esac
+  nv_new="$NVIM_DIST.new"
+  rm -rf "$nv_new"
+  mkdir -p "$nv_new"
+  fetch_tarball "https://github.com/neovim/neovim/releases/download/v$NVIM_VERSION/nvim-$nv_os-$arch.tar.gz" \
+    "$nv_new" --strip-components=1
+  if [ "$os" = darwin ]; then
+    xattr -c "$nv_new/bin/nvim" 2>/dev/null || true
+  fi
+  rm -rf "$NVIM_DIST"
+  mv "$nv_new" "$NVIM_DIST"
+  ln -sf "$NVIM_DIST/bin/nvim" "$HOME/.local/bin/nvim"
+}
+
+ensure_tool() {
+  et_name=$1
+  et_want=$2
+  et_have=$(tool_version "$et_name")
+  if [ "$et_have" = "$et_want" ]; then
+    info "ok:     $et_name $et_want"
     return 0
   fi
-  info "Installing herdr"
-  mkdir -p "$HOME/.local/bin"
-  hd_log=$(mktemp)
-  hd_script=$(mktemp)
-  if curl -fsSL https://herdr.dev/install.sh -o "$hd_script" 2>"$hd_log" \
-     && HERDR_INSTALL_DIR="$HOME/.local/bin" sh "$hd_script" >>"$hd_log" 2>&1; then
-    rm -f "$hd_log" "$hd_script"
+  if [ -z "$os" ] || [ -z "$arch" ]; then
+    warn "no $et_name build for $(uname -s)/$(uname -m) — install $et_name $et_want manually"
+    return 0
+  fi
+  if [ -n "$et_have" ]; then
+    info "Updating $et_name $et_have -> $et_want"
   else
-    err "herdr install failed:"
-    cat "$hd_log" >&2
-    rm -f "$hd_log" "$hd_script"
-    exit 1
+    info "Installing $et_name $et_want"
+  fi
+  mkdir -p "$HOME/.local/bin"
+  "install_$et_name"
+}
+
+ensure_plugin() {
+  ep_url=$1
+  ep_dest=$2
+  ep_ref=$3
+  ep_name=$(basename "$ep_dest")
+  ep_short=$(printf '%.7s' "$ep_ref")
+  if [ -d "$ep_dest/.git" ]; then
+    if [ "$(git -C "$ep_dest" rev-parse HEAD 2>/dev/null)" = "$ep_ref" ]; then
+      info "ok:     $ep_name $ep_short"
+      return 0
+    fi
+    info "Updating $ep_name -> $ep_short"
+  else
+    info "Installing $ep_name $ep_short"
+    mkdir -p "$ep_dest"
+    git -C "$ep_dest" init -q
+    git -C "$ep_dest" remote add origin "$ep_url"
+  fi
+  git -C "$ep_dest" fetch -q --depth 1 origin "$ep_ref"
+  git -C "$ep_dest" checkout -q --detach FETCH_HEAD
+}
+
+remove_retired() {
+  case "$(uname -s)" in
+    Darwin)
+      rr_plist="$HOME/Library/LaunchAgents/dev.dloez.cc-resume.plist"
+      if [ -f "$rr_plist" ]; then
+        launchctl bootout "gui/$(id -u)/dev.dloez.cc-resume" >/dev/null 2>&1 ||
+          launchctl unload -w "$rr_plist" >/dev/null 2>&1 || true
+        rm -f "$rr_plist"
+        info "removed: cc-resume LaunchAgent"
+      fi
+      ;;
+    *)
+      rr_units="$HOME/.config/systemd/user"
+      if systemctl --user is-active --quiet cc-resume.service 2>/dev/null; then
+        systemctl --user stop cc-resume.service >/dev/null 2>&1 || true
+        info "stopped: cc-resume.service"
+      fi
+      if [ -e "$rr_units/cc-resume.service" ] || [ -L "$rr_units/cc-resume.service" ] ||
+        [ -L "$rr_units/default.target.wants/cc-resume.service" ]; then
+        systemctl --user disable cc-resume.service >/dev/null 2>&1 || true
+        rm -f "$rr_units/cc-resume.service" "$rr_units/default.target.wants/cc-resume.service"
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        info "removed: cc-resume.service"
+      fi
+      ;;
+  esac
+
+  for rr_link in "$HOME/.claude/statusline.sh" \
+                 "$HOME/.claude/hooks/stop-failure.sh" \
+                 "$HOME/.local/bin/cc-resume" \
+                 "$CONFIG_HOME/herdr/config.toml"; do
+    [ -L "$rr_link" ] || continue
+    case "$(readlink "$rr_link")" in
+      */terminal/config/*)
+        rm -f "$rr_link"
+        info "removed: ${rr_link#"$HOME"/}"
+        ;;
+    esac
+  done
+  rmdir "$CONFIG_HOME/herdr" 2>/dev/null || true
+  rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/cc-resume"
+
+  if [ -x "$HOME/.local/bin/herdr" ]; then
+    rm -f "$HOME/.local/bin/herdr"
+    info "removed: .local/bin/herdr"
+  fi
+
+  rr_fzf="${XDG_DATA_HOME:-$HOME/.local/share}/fzf"
+  if [ -d "$rr_fzf/.git" ] && [ ! -L "$HOME/.local/bin/fzf" ]; then
+    rm -rf "$rr_fzf"
+    info "removed: the old fzf clone"
+  fi
+
+  rr_settings="$HOME/.claude/settings.json"
+  [ -f "$rr_settings" ] || return 0
+  jq -e '[.. | .command? | strings
+          | select(contains("stop-failure.sh") or endswith("/.claude/statusline.sh"))]
+         | length > 0' "$rr_settings" >/dev/null 2>&1 || return 0
+  rr_tmp="$rr_settings.retire.$$"
+  if jq '
+      def strip($e):
+        if .hooks[$e] == null then .
+        else .hooks[$e] = [ .hooks[$e][]
+               | .hooks = [ (.hooks // [])[]
+                   | select(((.command // "") | contains("stop-failure.sh")) | not) ]
+               | select((.hooks | length) > 0) ]
+             | if (.hooks[$e] | length) == 0 then del(.hooks[$e]) else . end
+        end;
+      strip("StopFailure") | strip("Stop")
+      | if .hooks == {} then del(.hooks) else . end
+      | if ((.statusLine.command // "") | endswith("/.claude/statusline.sh"))
+        then del(.statusLine) else . end
+    ' "$rr_settings" >"$rr_tmp" 2>/dev/null; then
+    mv -f "$rr_tmp" "$rr_settings"
+    info "removed: cc-resume hooks and status line from .claude/settings.json"
+  else
+    rm -f "$rr_tmp"
+    warn "could not remove the cc-resume entries from ${rr_settings#"$HOME"/}"
   fi
 }
 
@@ -225,52 +397,6 @@ install_claude() {
     fi
     rm -f "$cc_log" "$cc_script"
   fi
-}
-
-nvim_recent_enough() {
-  command -v nvim >/dev/null 2>&1 || return 1
-  ver=$(nvim --version 2>/dev/null | sed -n '1s/^NVIM v\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
-  [ -n "$ver" ] || return 1
-  nv_major=${ver%%.*}
-  nv_minor=${ver#*.}
-  [ "$nv_major" -gt 0 ] && return 0
-  [ "$nv_minor" -ge "$NVIM_MIN_MINOR" ]
-}
-
-install_nvim() {
-  if nvim_recent_enough; then
-    info "nvim already installed ($(command -v nvim))"
-    return 0
-  fi
-  case "$(uname -s)" in
-    Linux) nv_os=linux ;;
-    Darwin) nv_os=macos ;;
-    *) warn "no automatic Neovim install for this OS — install Neovim >= 0.$NVIM_MIN_MINOR manually"; return 0 ;;
-  esac
-  case "$(uname -m)" in
-    x86_64 | amd64) nv_arch=x86_64 ;;
-    arm64 | aarch64) nv_arch=arm64 ;;
-    *) warn "no automatic Neovim install for this arch — install Neovim >= 0.$NVIM_MIN_MINOR manually"; return 0 ;;
-  esac
-  nv_asset="nvim-${nv_os}-${nv_arch}.tar.gz"
-  info "Installing Neovim ($nv_asset)"
-  mkdir -p "$HOME/.local/bin" "$NVIM_DIST"
-  nv_log=$(mktemp)
-  nv_tgz=$(mktemp)
-  if curl -fsSL "https://github.com/neovim/neovim/releases/latest/download/$nv_asset" -o "$nv_tgz" 2>"$nv_log" \
-     && tar -xzf "$nv_tgz" -C "$NVIM_DIST" --strip-components=1 2>>"$nv_log"; then
-    rm -f "$nv_log" "$nv_tgz"
-  else
-    err "nvim install failed:"
-    cat "$nv_log" >&2
-    rm -f "$nv_log" "$nv_tgz"
-    exit 1
-  fi
-  if [ "$nv_os" = macos ]; then
-    xattr -c "$NVIM_DIST/bin/nvim" 2>/dev/null || true
-  fi
-  ln -sf "$NVIM_DIST/bin/nvim" "$HOME/.local/bin/nvim"
-  info "linked: .local/bin/nvim"
 }
 
 setup_windows() {
@@ -440,134 +566,6 @@ link_skills() {
   done
 }
 
-link_claude_runtime() {
-  runtime_src="$REPO_ROOT/terminal/config/claude"
-  [ -d "$runtime_src" ] || return 0
-  info "Linking the Claude Code session-resume runtime"
-  link_file "$runtime_src/statusline.sh" "$HOME/.claude/statusline.sh"
-  link_file "$runtime_src/hooks/stop-failure.sh" "$HOME/.claude/hooks/stop-failure.sh"
-  link_file "$runtime_src/cc-resume" "$HOME/.local/bin/cc-resume"
-}
-
-install_resume_agent_darwin() {
-  tmpl="$REPO_ROOT/terminal/config/claude/cc-resume.plist.in"
-  [ -f "$tmpl" ] || return 0
-  if ! command -v launchctl >/dev/null 2>&1; then
-    info "No launchctl — start the watcher yourself: cc-resume watch"
-    return 0
-  fi
-
-  agent_label=dev.dloez.cc-resume
-  agent_plist="$HOME/Library/LaunchAgents/$agent_label.plist"
-  mkdir -p "$HOME/Library/LaunchAgents" "${XDG_STATE_HOME:-$HOME/.local/state}/cc-resume"
-
-  # Generated, not symlinked: launchd plists take no $HOME expansion.
-  if ! sed "s|@HOME@|$HOME|g" "$tmpl" >"$agent_plist"; then
-    warn "could not write $agent_plist"
-    return 0
-  fi
-  info "wrote:  ${agent_plist#"$HOME"/}"
-
-  agent_target="gui/$(id -u)"
-  launchctl bootout "$agent_target/$agent_label" >/dev/null 2>&1 || true
-  if launchctl bootstrap "$agent_target" "$agent_plist" >/dev/null 2>&1 ||
-    launchctl load -w "$agent_plist" >/dev/null 2>&1; then
-    info "ok:     cc-resume LaunchAgent loaded (starts at login)"
-  else
-    warn "could not load the LaunchAgent — try: launchctl bootstrap $agent_target $agent_plist"
-  fi
-}
-
-install_resume_service_systemd() {
-  unit_src="$REPO_ROOT/terminal/config/claude/cc-resume.service"
-  [ -f "$unit_src" ] || return 0
-
-  if ! command -v systemctl >/dev/null 2>&1 ||
-    ! systemctl --user show-environment >/dev/null 2>&1; then
-    info "No systemd user session — start the watcher yourself: cc-resume watch"
-    return 0
-  fi
-
-  link_file "$unit_src" "$HOME/.config/systemd/user/cc-resume.service"
-  systemctl --user daemon-reload >/dev/null 2>&1 || true
-
-  if systemctl --user enable --now cc-resume.service >/dev/null 2>&1; then
-    info "ok:     cc-resume.service enabled and started"
-  else
-    warn "could not enable cc-resume.service — try: systemctl --user enable --now cc-resume"
-    return 0
-  fi
-
-  who=$(id -un)
-  if [ "$(loginctl show-user "$who" -p Linger --value 2>/dev/null)" = "yes" ]; then
-    info "ok:     lingering already on (watcher survives logout)"
-  elif loginctl enable-linger "$who" >/dev/null 2>&1; then
-    info "ok:     lingering enabled (watcher survives logout and reboot)"
-  else
-    warn "lingering is off, so the watcher stops when your last session ends"
-    warn "  enable it with: sudo loginctl enable-linger $who"
-  fi
-}
-
-install_resume_service() {
-  case "$(uname -s)" in
-    Darwin) install_resume_agent_darwin ;;
-    *) install_resume_service_systemd ;;
-  esac
-}
-
-register_claude_settings() {
-  settings="$HOME/.claude/settings.json"
-  hook="$HOME/.claude/hooks/stop-failure.sh"
-  statusline="$HOME/.claude/statusline.sh"
-
-  mkdir -p "$HOME/.claude"
-  [ -f "$settings" ] || printf '{}\n' >"$settings"
-
-  if ! jq -e . "$settings" >/dev/null 2>&1; then
-    warn "${settings#"$HOME"/} is not valid JSON — leaving it untouched"
-    return 0
-  fi
-
-  existing_statusline=$(jq -r '.statusLine.command // empty' "$settings")
-  case "$existing_statusline" in
-    '' | *statusline.sh) set_statusline=true ;;
-    *)
-      set_statusline=false
-      warn "keeping your existing statusLine — cc-resume cannot cache quota resets without ours"
-      warn "  to keep both, set CC_STATUSLINE_DELEGATE=$existing_statusline and point statusLine at $statusline"
-      ;;
-  esac
-
-  tmp="$settings.cc-resume.$$"
-  if jq --arg hook "$hook" \
-    --arg statusline "$statusline" \
-    --argjson set_statusline "$set_statusline" '
-      def strip_ours($event):
-        [ (.hooks[$event] // [])[]
-          | .hooks = [ (.hooks // [])[]
-              | select(((.command // "") | contains("stop-failure.sh")) | not) ]
-          | select((.hooks | length) > 0) ];
-      .hooks = (.hooks // {})
-      | .hooks.StopFailure = ( strip_ours("StopFailure") + [
-          {matcher: "rate_limit",
-           hooks: [{type: "command", command: ($hook + " rate_limit")}]},
-          {matcher: "overloaded",
-           hooks: [{type: "command", command: ($hook + " overloaded")}]} ])
-      | .hooks.Stop = ( strip_ours("Stop") + [
-          {hooks: [{type: "command", command: ($hook + " subagent_limit")}]} ])
-      | if $set_statusline
-        then .statusLine = {type: "command", command: $statusline}
-        else . end
-    ' "$settings" >"$tmp" 2>/dev/null; then
-    mv -f "$tmp" "$settings"
-    info "ok:     .claude/settings.json registers the StopFailure and Stop hooks"
-  else
-    rm -f "$tmp"
-    warn "could not merge cc-resume entries into ${settings#"$HOME"/}"
-  fi
-}
-
 clone_kickstart() {
   nvim_cfg="$CONFIG_HOME/nvim"
   if [ -e "$nvim_cfg" ]; then
@@ -596,9 +594,6 @@ claude_setup_steps() {
     *) install_claude ;;
   esac
   link_skills
-  link_claude_runtime
-  register_claude_settings
-  install_resume_service
   enable_learning_loop
 }
 
@@ -609,7 +604,7 @@ setup_claude() {
       ;;
     ask)
       if (exec </dev/tty) 2>/dev/null; then
-        printf '\033[1;34m==>\033[0m Set up Claude Code (CLI + skills + session resume + nvim learning loop)? [y/N] ' >/dev/tty
+        printf '\033[1;34m==>\033[0m Set up Claude Code (CLI + skills + nvim learning loop)? [y/N] ' >/dev/tty
         read -r reply </dev/tty || reply=""
         case "$reply" in
           y | Y | yes | YES) claude_setup_steps ;;
@@ -629,35 +624,16 @@ else
 fi
 CONFIG_DIR="$REPO_ROOT/terminal/config"
 
-if command -v starship >/dev/null 2>&1; then
-  info "starship already installed ($(command -v starship))"
-else
-  info "Installing starship"
-  mkdir -p "$HOME/.local/bin"
-  ss_log=$(mktemp)
-  ss_script=$(mktemp)
-  if curl -fsSL https://starship.rs/install.sh -o "$ss_script" 2>"$ss_log" \
-     && sh "$ss_script" -y -b "$HOME/.local/bin" >>"$ss_log" 2>&1; then
-    rm -f "$ss_log" "$ss_script"
-  else
-    err "starship install failed:"
-    cat "$ss_log" >&2
-    rm -f "$ss_log" "$ss_script"
-    exit 1
-  fi
-fi
+platform
+ensure_tool starship "$STARSHIP_VERSION"
+ensure_tool fzf "$FZF_VERSION"
+ensure_tool nvim "$NVIM_VERSION"
 
 mkdir -p "$PLUGIN_DIR"
-clone_or_update https://github.com/zsh-users/zsh-autosuggestions \
-  "$PLUGIN_DIR/zsh-autosuggestions"
-clone_or_update https://github.com/zsh-users/zsh-syntax-highlighting \
-  "$PLUGIN_DIR/zsh-syntax-highlighting"
-
-install_fzf
-
-install_herdr
-
-install_nvim
+ensure_plugin https://github.com/zsh-users/zsh-autosuggestions \
+  "$PLUGIN_DIR/zsh-autosuggestions" "$ZSH_AUTOSUGGESTIONS_REF"
+ensure_plugin https://github.com/zsh-users/zsh-syntax-highlighting \
+  "$PLUGIN_DIR/zsh-syntax-highlighting" "$ZSH_SYNTAX_HIGHLIGHTING_REF"
 
 clone_kickstart
 
@@ -671,7 +647,6 @@ link_file "$CONFIG_DIR/zsh/completion.zsh"        "$CONFIG_HOME/zsh/completion.z
 link_file "$CONFIG_DIR/zsh/history-search.zsh"    "$CONFIG_HOME/zsh/history-search.zsh"
 link_file "$CONFIG_DIR/zsh/async-prompt.zsh"      "$CONFIG_HOME/zsh/async-prompt.zsh"
 link_file "$CONFIG_DIR/zsh/transient-prompt.zsh"  "$CONFIG_HOME/zsh/transient-prompt.zsh"
-link_file "$CONFIG_DIR/herdr/config.toml"         "$CONFIG_HOME/herdr/config.toml"
 
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/"*-init.zsh*
 
@@ -682,5 +657,7 @@ set_default_shell
 setup_windows
 
 setup_claude
+
+remove_retired
 
 info "Done. Restart your shell or run: exec zsh"
