@@ -92,7 +92,7 @@ spec:
             - name: AUTH_COOKIE_DOMAIN
               value: 'enbraile.vip'
             - name: TRUSTED_ORIGINS
-              value: 'https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip,https://zombies.enbraile.vip'
+              value: 'https://enbraile.vip,https://pkmn.enbraile.vip,https://dj.enbraile.vip'
             - name: INTERNAL_SECRET
               valueFrom:
                 secretKeyRef:
