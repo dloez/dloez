@@ -1,15 +1,77 @@
 #!/bin/bash
 set -euo pipefail
 
-repo_url=https://github.com/dloez/dloez.git
+repo=dloez/dloez
+repo_url=https://github.com/$repo.git
+api=https://api.github.com/repos/$repo
 branch=main
 subdir=homelab/apps/casper
+mergers=/etc/casper-sync/allowed-mergers
 state=/var/lib/casper-sync
 git_dir=$state/repo.git
 releases=$state/releases
 
 log() {
-  echo "casper-sync: $*"
+  echo "casper-sync: $*" >&2
+}
+
+git_() {
+  git --git-dir="$git_dir" "$@"
+}
+
+api_get() {
+  curl --fail --silent --show-error --max-time 20 --retry 2 \
+    -H 'Accept: application/vnd.github+json' -H 'User-Agent: casper-sync' "$api/$1"
+}
+
+# Prints the commit that last changed $subdir as of $1 and when it was merged, if
+# it is the squash or rebase merge of a pull request into $branch, merged by an
+# account in $mergers and not before the release already deployed.
+# Returns 1 when it is not, 2 when GitHub could not be asked.
+verify() {
+  local tip=$1 tree source pr merged_by fields head merged_at status
+  tree=$(git_ rev-parse "$tip:$subdir")
+  source=$(api_get "commits?sha=$tip&path=$subdir&per_page=1" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["sha"])') || return 2
+  git_ fetch --quiet --depth 1 "$repo_url" "$source" || return 2
+  if [ "$(git_ rev-parse "$source:$subdir")" != "$tree" ]; then
+    log "$source, the last commit to change $subdir, does not hold tree $tree"
+    return 1
+  fi
+  pr=$(api_get "commits/$source/pulls" | python3 -c '
+import json, sys
+repo, branch, sha = sys.argv[1:]
+for p in json.load(sys.stdin):
+    if p.get("merged_at") and p.get("merge_commit_sha") == sha and p["base"]["ref"] == branch and p["base"]["repo"]["full_name"] == repo:
+        print(p["number"])
+        break
+' "$repo" "$branch" "$source") || return 2
+  if [ -z "$pr" ]; then
+    log "$source was not merged into $branch through a pull request"
+    return 1
+  fi
+  fields=$(api_get "pulls/$pr" | python3 -c '
+import json, sys
+p = json.load(sys.stdin)
+print(p["head"]["sha"], p["merged_at"], (p.get("merged_by") or {}).get("login") or "-")
+') || return 2
+  read -r head merged_at merged_by <<<"$fields"
+  if ! grep -qxF -- "$merged_by" "$mergers"; then
+    log "$source came from pull request #$pr, merged by '$merged_by', who is not in $mergers"
+    return 1
+  fi
+  status=$(api_get "compare/$head...$source" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["status"])') || return 2
+  if [ "$status" != diverged ]; then
+    log "pull request #$pr's head $head is part of $branch's history, so it was merged by a push or a merge commit, not squashed or rebased on GitHub"
+    return 1
+  fi
+  if [ -f "$state/merged-at" ] && [[ "$merged_at" < "$(cat "$state/merged-at")" ]]; then
+    log "pull request #$pr was merged at $merged_at, before the deployed release ($(cat "$state/merged-at")); refusing to go back"
+    return 1
+  fi
+  log "$source came from pull request #$pr, merged by $merged_by at $merged_at"
+  echo "$source $merged_at"
 }
 
 install -d -m 0755 "$state" "$releases"
@@ -17,9 +79,19 @@ if [ ! -d "$git_dir" ]; then
   git init --quiet --bare "$git_dir"
 fi
 
-git --git-dir="$git_dir" fetch --quiet --depth 1 "$repo_url" "+refs/heads/$branch:refs/remotes/origin/$branch"
-commit=$(git --git-dir="$git_dir" rev-parse "refs/remotes/origin/$branch")
-tree=$(git --git-dir="$git_dir" rev-parse "$commit:$subdir")
+git_ fetch --quiet --depth 1 "$repo_url" "+refs/heads/$branch:refs/remotes/origin/$branch"
+tip=$(git_ rev-parse "refs/remotes/origin/$branch")
+
+if [ "${1:-}" = verify ]; then
+  if [ -n "${2:-}" ]; then
+    git_ fetch --quiet --depth 1 "$repo_url" "$2"
+    tip=$(git_ rev-parse "$2^{commit}")
+  fi
+  verify "$tip"
+  exit
+fi
+
+tree=$(git_ rev-parse "$tip:$subdir")
 
 previous=""
 if [ -L "$state/current" ]; then
@@ -29,14 +101,25 @@ if [ "$tree" = "$previous" ]; then
   exit 0
 fi
 if [ -f "$state/rejected" ] && [ "$(cat "$state/rejected")" = "$tree" ]; then
-  log "main still has rejected tree $tree ($commit); waiting for a new commit"
+  log "main still has rejected tree $tree ($tip); waiting for a new commit"
   exit 0
+fi
+
+if accepted=$(verify "$tip"); then
+  read -r commit merged_at <<<"$accepted"
+elif [ $? -eq 2 ]; then
+  log "could not check $tip with GitHub; keeping the running release until the next run"
+  exit 1
+else
+  log "rejected tree $tree ($tip): not merged through a pull request by an allowed account"
+  echo "$tree" > "$state/rejected"
+  exit 1
 fi
 
 release=$releases/$tree
 if [ ! -d "$release" ]; then
   tmp=$(mktemp -d "$releases/.incoming.XXXXXX")
-  git --git-dir="$git_dir" archive "$commit" "$subdir" | tar -x -C "$tmp" --strip-components=3
+  git_ archive "$commit" "$subdir" | tar -x -C "$tmp" --strip-components=3
   echo "$commit" > "$tmp/.revision"
   mv "$tmp" "$release"
 fi
@@ -64,6 +147,7 @@ mv -T "$state/current.new" "$state/current"
 log "deploying $commit (tree $tree)"
 if systemctl restart pangolin.service; then
   rm -f "$state/rejected"
+  echo "$merged_at" > "$state/merged-at"
   log "deployed $commit"
   find "$releases" -mindepth 1 -maxdepth 1 -not -name "$tree" -not -name "$previous" -exec rm -rf {} +
   find /srv/pangolin/backup -name 'db-before-*.sqlite' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | xargs -r rm -f
