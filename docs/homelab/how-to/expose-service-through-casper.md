@@ -13,7 +13,30 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 - **The apex `enbraile.vip`.** A wildcard never matches the name it hangs from, so the apex has its own A and AAAA records in `homelab/infrastructure/terraform/casper/dns.tf`, as the dashboard `pangolin.enbraile.vip` does.
 - **A name with a record of its own.** Any record at a name, or at a name below it, wins over the wildcard. A record written by external-dns from a `DNSEndpoint` stays after the `DNSEndpoint` goes, with its `_externaldns.` TXT records, since external-dns never deletes: delete them by hand in Cloudflare. The same goes for any record added by hand in Cloudflare.
+- **A name two labels deep, `<role>.<app>.enbraile.vip`.** `*.enbraile.vip` covers one label only. Such a name resolves only once its app is in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`; see [Add a `<role>.<app>` name](#add-a-roleapp-name).
 - **A name with no blueprint entry is not an error.** It resolves to `casper`, and Traefik answers it with its default certificate and a 404. That is what scanners and typos get.
+
+## Choose the name
+
+An app's frontend is `<app>.enbraile.vip`; any other public name of the app is `<role>.<app>.enbraile.vip`, such as `server.showdown.enbraile.vip` (owner, 2026-12-08; [tom and casper → DNS](../explanation/tom-casper-tunnel.md#dns-a-wildcard-to-casper)).
+
+## Add a `<role>.<app>` name
+
+If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`, its wildcard `*.<app>.enbraile.vip` already covers the name: skip to [Add a hostname](#add-a-hostname). Otherwise:
+
+1. **Add the app to the list, in a pull request of its own.** Add `"<app>"` to `local.apps_with_subnames`. One apply then creates A and AAAA records for `<app>.enbraile.vip` and, after them, for `*.<app>.enbraile.vip`. The first pair matters: once anything exists below `<app>.enbraile.vip`, `*.enbraile.vip` no longer answers for `<app>.enbraile.vip`, so without its own records the app's frontend would stop resolving. Check the plan the `Casper OpenTofu` workflow comments on the pull request.
+2. **Merge it and wait for the apply.** The workflow applies on `main`, with `ssh_allowed_cidrs` empty, so it also closes `casper`'s SSH if it was open.
+3. **Check both names resolve to casper** before any blueprint entry uses the new name:
+
+   ```sh
+   dig @1.1.1.1 +short A <app>.enbraile.vip
+   dig @1.1.1.1 +short A <role>.<app>.enbraile.vip
+   dig @1.1.1.1 +short A pangolin.enbraile.vip
+   ```
+
+   All three print the same address.
+
+4. Continue with [Add a hostname](#add-a-hostname).
 
 ## Add a hostname
 

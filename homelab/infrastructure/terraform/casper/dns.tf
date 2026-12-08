@@ -11,6 +11,18 @@ locals {
     { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = local.ipv4 } },
     { for name in local.hostnames : "${name}/AAAA" => { name = name, type = "AAAA", content = local.ipv6 } },
   )
+
+  apps_with_subnames = ["showdown"]
+
+  app_records = merge(
+    { for app in local.apps_with_subnames : "${app}/A" => { name = "${app}.${var.base_domain}", type = "A", content = local.ipv4 } },
+    { for app in local.apps_with_subnames : "${app}/AAAA" => { name = "${app}.${var.base_domain}", type = "AAAA", content = local.ipv6 } },
+  )
+
+  app_subname_records = merge(
+    { for app in local.apps_with_subnames : "*.${app}/A" => { name = "*.${app}.${var.base_domain}", type = "A", content = local.ipv4 } },
+    { for app in local.apps_with_subnames : "*.${app}/AAAA" => { name = "*.${app}.${var.base_domain}", type = "AAAA", content = local.ipv6 } },
+  )
 }
 
 resource "cloudflare_dns_record" "pangolin" {
@@ -23,4 +35,30 @@ resource "cloudflare_dns_record" "pangolin" {
   ttl     = 300
   proxied = false
   comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+}
+
+resource "cloudflare_dns_record" "app" {
+  for_each = local.app_records
+
+  zone_id = data.cloudflare_zone.base.id
+  name    = each.value.name
+  type    = each.value.type
+  content = each.value.content
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+}
+
+resource "cloudflare_dns_record" "app_subnames" {
+  for_each = local.app_subname_records
+
+  zone_id = data.cloudflare_zone.base.id
+  name    = each.value.name
+  type    = each.value.type
+  content = each.value.content
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+
+  depends_on = [cloudflare_dns_record.app]
 }
