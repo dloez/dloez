@@ -50,8 +50,15 @@ Resources created at a provider (B2 buckets and application keys, UpCloud server
 - **A resource every location shares uses `homelab` as its location**, as OpenTofu's state bucket `dloez-homelab-tofu-state` does.
 - **A resource found breaking the convention gets a proposed fix**: a rename, or a migration plan when the provider cannot rename (B2 buckets cannot be renamed; the state bucket moved by copying its objects to a new bucket and new keys, 2026-12-07).
 - **Where a provider forbids hyphens**, use underscores in the same order (`dloez_casper_iac`).
-- **Not covered:** 1Password vaults and items keep their `Homelab - <Location>` and `<Service> - <Purpose>` titles, and Kubernetes objects keep their own names.
+- **Not covered:** 1Password names (next section) and Kubernetes objects, which keep their own names.
 - **Existing resources are not renamed in place.** They take the new name when they are recreated anyway (rotation, rebuild). Older names still in use: the UpCloud subaccount `casper_iac`, to become `dloez_casper_iac` when its token is renewed.
+
+## 1Password names
+
+- **Vaults** are `Homelab - <Location>` (`Homelab - Tom`, `Homelab - Casper`, `Homelab - Sully`).
+- **Items** are titled `<Service> - <Purpose>` (`Backblaze - Tom Backups`, `Longhorn - Volume Encryption`), never a bare hyphenated name like `discord-bot-enbraile` (owner, 2026-12-07).
+- **A field holding a Backblaze value is named `b2-<what>`**: `b2-key-id`, `b2-application-key`, `b2-bucket`, `b2-region` (owner, 2026-12-07). A bare `key-id` or `region` says nothing in an item that is not only about Backblaze.
+- **Renaming** an item or field must change every reference in the same pull request (`op.env` lines, `ExternalSecret` `remoteRef` keys, docs), or `op run` and External Secrets stop resolving it. Existing names are renamed at the end of the `tom` migration, after unused secrets are cleared, or earlier whenever the item is touched for another reason. Still to rename: `discord-bot-enbraile` (with the move of `dj-data`, a backlog task), `Discord webhook` (Flux's alert webhook, read by `homelab/infrastructure/platform/config/flux-discord-webhook.yaml`), and the bare B2 fields in the backlog task "Rename B2 fields in 1Password to `b2-*`".
 
 ## Secrets
 
