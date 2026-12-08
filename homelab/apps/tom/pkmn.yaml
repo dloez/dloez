@@ -73,7 +73,7 @@ metadata:
   labels:
     app: pkmn-api
 spec:
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:
