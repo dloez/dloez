@@ -121,6 +121,79 @@ spec:
       port: 8000
       targetPort: http
 ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: showdown-web
+  namespace: showdown
+  labels:
+    app: showdown-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: showdown-web
+  template:
+    metadata:
+      labels:
+        app: showdown-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      containers:
+        - name: showdown-web
+          image: ghcr.io/dloez/enbraile-showdown-web:main-20261208164626-d1cc455 # {"$imagepolicy": "flux-system:enbraile-showdown-web"}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SITE_API_URL
+              value: 'http://pkmn-api.pkmn.svc.cluster.local:8080'
+            - name: SHOWDOWN_ASSETS_URL
+              value: 'https://s3.eu-central-003.backblazeb2.com/showdown-assets-enbraile'
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: showdown-web
+  namespace: showdown
+spec:
+  selector:
+    app: showdown-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:

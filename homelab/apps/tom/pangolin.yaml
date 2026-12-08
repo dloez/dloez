@@ -142,3 +142,17 @@ spec:
                     hostname: pkmn-web.pkmn.svc.cluster.local
                     port: 8080
                     path: /api/health
+            showdown-web:
+              name: showdown-web
+              mode: http
+              full-domain: showdown.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: showdown-web.showdown.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: showdown-web.showdown.svc.cluster.local
+                    port: 8080
+                    path: /
