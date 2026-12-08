@@ -36,9 +36,12 @@ _async_prompt_dir() {
     [[ $logical == /* ]] && shown="/$shown"
   fi
 
-  REPLY=$'%{\e[1;36m%}'$shown$'%{\e[0m%}'
-  [[ -w $PWD ]] || REPLY+=$'%{\e[31m%}🔒%{\e[0m%}'
-  REPLY+=' '
+  REPLY=$'%{\e[1;36m%}'$shown
+  if [[ -w $PWD ]]; then
+    REPLY+=$'%{\e[0m%} '
+  else
+    REPLY+=$'%{\e[0m\e[31m%}🔒%{\e[0m%} '
+  fi
 }
 
 _async_prompt_char() {

@@ -1,6 +1,6 @@
 # Startup performance
 
-The [async prompt](async-prompt.md) makes each *prompt* cheap. This is the other axis: the cost of *starting* an interactive shell — `zsh -i`. It is paid on every new pane, tab, SSH session, and every shell an AI agent spawns, so under a herdr + agents workload it is felt constantly. The target is the same as the prompt's: as close to zero as the tooling allows.
+The [async prompt](async-prompt.md) makes each *prompt* cheap. This is the other axis: the cost of *starting* an interactive shell — `zsh -i`. It is paid on every new pane, tab, SSH session, and every shell an AI agent spawns, so with agents running it is felt constantly. The target is the same as the prompt's: as close to zero as the tooling allows.
 
 ## The global-compinit trap
 

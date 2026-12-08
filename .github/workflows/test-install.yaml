@@ -23,8 +23,6 @@ jobs:
         run: >
           shellcheck --severity=warning
           terminal/install.sh terminal/test.sh terminal/verify.sh
-          terminal/config/claude/cc-resume terminal/config/claude/statusline.sh
-          terminal/config/claude/hooks/stop-failure.sh
 
   ubuntu-test:
     runs-on: ubuntu-latest

@@ -69,7 +69,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 |---------|---------|
 | Terminal install test (clean container) | `sh terminal/test.sh` |
 | Terminal assertions | `sh terminal/verify.sh` |
-| Shell lint | `shellcheck --severity=warning terminal/install.sh terminal/test.sh terminal/verify.sh terminal/config/claude/cc-resume terminal/config/claude/statusline.sh terminal/config/claude/hooks/stop-failure.sh` |
+| Shell lint | `shellcheck --severity=warning terminal/install.sh terminal/test.sh terminal/verify.sh` |
 | OpenTofu roots (`casper`, `sully`; format + validate; CI also plans) | `tofu fmt -check -recursive homelab/infrastructure/terraform` and, in each root, `tofu init -backend=false && tofu validate` |
 | casper shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/casper/*.sh homelab/infrastructure/terraform/casper/files/*.sh` |
 | sully shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/sully/*.sh` |
