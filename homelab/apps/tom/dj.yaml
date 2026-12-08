@@ -29,15 +29,6 @@ spec:
     - secretKey: TS_AUTHKEY
       remoteRef:
         key: Enbraile - Discord Bot/ts-authkey
-    - secretKey: ANTHROPIC_API_KEY
-      remoteRef:
-        key: Enbraile - Discord Bot/anthropic-api-key
-    - secretKey: B2_KEY_ID
-      remoteRef:
-        key: Enbraile - Discord Bot/b2-key-id
-    - secretKey: B2_APPLICATION_KEY
-      remoteRef:
-        key: Enbraile - Discord Bot/b2-application-key
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -100,28 +91,6 @@ spec:
                 secretKeyRef:
                   name: discord-bot-enbraile
                   key: INTERNAL_SECRET
-            - name: ANTHROPIC_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: discord-bot-enbraile
-                  key: ANTHROPIC_API_KEY
-                  optional: true
-            - name: TRANSCRIPTS_ENDPOINT
-              value: 'https://s3.eu-central-003.backblazeb2.com'
-            - name: TRANSCRIPTS_BUCKET
-              value: 'discord-voice-transcriptions-enbraile'
-            - name: B2_KEY_ID
-              valueFrom:
-                secretKeyRef:
-                  name: discord-bot-enbraile
-                  key: B2_KEY_ID
-                  optional: true
-            - name: B2_APPLICATION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: discord-bot-enbraile
-                  key: B2_APPLICATION_KEY
-                  optional: true
           readinessProbe:
             httpGet:
               path: /healthz
