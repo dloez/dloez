@@ -184,6 +184,20 @@ spec:
                     hostname: dj-panel-web.dj.svc.cluster.local
                     port: 8080
                     path: /api/health
+            bot:
+              name: bot
+              mode: http
+              full-domain: bot.dj.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: dj.dj.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: dj.dj.svc.cluster.local
+                    port: 8080
+                    path: /healthz
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -249,6 +263,12 @@ spec:
           podSelector:
             matchLabels:
               app: dj-panel-web
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dj
+          podSelector:
+            matchLabels:
+              app: dj
       ports:
         - protocol: TCP
           port: 8080

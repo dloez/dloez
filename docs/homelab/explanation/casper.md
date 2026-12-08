@@ -8,7 +8,7 @@ The `enbraile` apps are moving their APIs, Postgres and buckets off Vercel, Neon
 
 - **The home network is never exposed.** No router port forward, and the home IP stays private.
 - **No Cloudflare proxy or Tunnel.** Spanish ISPs block Cloudflare's IPs, and other shared CDNs, during LaLiga matches. This is the same reason every `enbraile.vip` record is DNS-only (see [External DNS](architecture.md#external-dns)).
-- **No Tailscale Funnel.** It serves only `*.ts.net` names, not custom domains. `dj` uses it today because its clients can live with a `ts.net` URL (`showdown` did until 2026-12-08, when its server moved to `casper`); the new APIs need `enbraile.vip`.
+- **No Tailscale Funnel.** It serves only `*.ts.net` names, not custom domains. The new APIs need `enbraile.vip`. `showdown` and the `dj` bot, which used it while their clients could live with a `ts.net` URL, moved to `casper` on 2026-12-08 and 2026-12-09, so no app uses Tailscale.
 
 A rented server with its own public IP fills the gap: it terminates HTTPS for the public hostnames, and `tom` dials out to it, so nothing at home listens for inbound traffic.
 
