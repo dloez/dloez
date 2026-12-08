@@ -159,7 +159,7 @@ spec:
             showdown-server:
               name: showdown-server
               mode: http
-              full-domain: showdown-server.enbraile.vip
+              full-domain: server.showdown.enbraile.vip
               auth:
                 sso-enabled: false
               targets:
