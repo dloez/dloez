@@ -14,4 +14,4 @@ spec:
   data:
     - secretKey: address
       remoteRef:
-        key: Discord webhook/password
+        key: Discord - Flux Alerts/password

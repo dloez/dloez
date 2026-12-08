@@ -32,12 +32,12 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
         - **Duration (seconds):** empty, so the key does not expire. Rotation is by hand (step 2 again, then delete the old key).
     3. Click **Create New Key**. The page shows `keyID`, `keyName` and `applicationKey` once; leave it open until the item below is saved.
     4. In the key list, check that the new key's capabilities include `listBuckets`, `writeBuckets`, `deleteBuckets`, `readBucketEncryption`, `writeBucketEncryption`, `writeKeys` and `deleteKeys` (the last two let `sully` create its consumers' keys). Without `writeBuckets` the apply in step 9 fails; the plan before it does not notice.
-    5. In 1Password, in `Homelab - Sully`, create an **API Credential** item titled `Backblaze - Sully IaC` with two fields: `key-id`, a text field holding the `keyID`, and `application-key`, a password field holding the `applicationKey`. The field names must match `op.env` exactly.
+    5. In 1Password, in `Homelab - Sully`, create an **API Credential** item titled `Backblaze - Sully IaC` with two fields: `b2-key-id`, a text field holding the `keyID`, and `b2-application-key`, a password field holding the `applicationKey`. The field names must match `op.env` exactly.
     6. Check the references resolve, then close the Backblaze page:
 
         ```sh
-        op read "op://Homelab - Sully/Backblaze - Sully IaC/key-id"
-        op read "op://Homelab - Sully/Backblaze - Sully IaC/application-key" | wc -c
+        op read "op://Homelab - Sully/Backblaze - Sully IaC/b2-key-id"
+        op read "op://Homelab - Sully/Backblaze - Sully IaC/b2-application-key" | wc -c
         ```
 
         The first prints the keyID; the second prints a non-zero length without printing the key.
@@ -45,7 +45,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 3. **Create sully's state key.** The state bucket is shared with `casper`, so this key is restricted to `sully`'s part of it: it can read and write `sully/…` and nothing else, and `casper`'s key cannot touch `sully/…`.
     1. In **Application Keys**, click **Add a New Application Key**: **Name of Key** `dloez-sully-tofu-state`; **Allow access to Bucket(s)** the state bucket; **Type of Access** **Read and Write**; **File name prefix** `sully/` (with the slash, so a future `sullyx/` is not covered); **Duration** empty.
     2. Click **Create New Key** and keep the page open.
-    3. In `Homelab - Sully`, create an **API Credential** item `Backblaze - Tofu Sully State` with fields `key-id` (text, the `keyID`), `application-key` (password, the `applicationKey`), `bucket` (text, the state bucket's name) and `region` (text, the part between `s3.` and `.backblazeb2.com` in the bucket's S3 endpoint, shown on the Buckets page). Never copy `casper`'s `Backblaze - Tofu Casper State`: its key covers `casper/` only.
+    3. In `Homelab - Sully`, create an **API Credential** item `Backblaze - Tofu Sully State` with fields `b2-key-id` (text, the `keyID`), `b2-application-key` (password, the `applicationKey`), `b2-bucket` (text, the state bucket's name) and `b2-region` (text, the part between `s3.` and `.backblazeb2.com` in the bucket's S3 endpoint, shown on the Buckets page). Never copy `casper`'s `Backblaze - Tofu Casper State`: its key covers `casper/` only.
 
 4. **Create the state passphrase.** Save a generated password of at least 32 characters as a Password item `Tofu - Sully State`, field `password`. Losing it makes the state unreadable.
 
