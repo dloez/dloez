@@ -26,9 +26,15 @@ done
 token=$(cat "$secrets/traefik_config_token")
 revision=$(cat "$src/.revision")
 while IFS= read -r -d '' file; do
-  install -D -m 0600 "$src/$file" "$dest/$file"
+  tmp="$(dirname "$dest/$file")/.casper-render.$(basename "$file").tmp"
+  install -D -m 0600 "$src/$file" "$tmp"
   sed -i \
     -e "s|@@TRAEFIK_CONFIG_TOKEN@@|$token|g" \
     -e "s|@@CASPER_REVISION@@|$revision|g" \
-    "$dest/$file"
+    "$tmp"
+  if cmp -s "$tmp" "$dest/$file"; then
+    rm -f "$tmp"
+  else
+    mv -f "$tmp" "$dest/$file"
+  fi
 done < <(cd "$src" && find . -type f -not -name '.*' -printf '%P\0')
