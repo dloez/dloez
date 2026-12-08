@@ -110,7 +110,7 @@ jobs:
     needs: plan
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: Casper
+    environment: casper
     env:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.CASPER_OP_SERVICE_ACCOUNT_TOKEN }}
     steps:
