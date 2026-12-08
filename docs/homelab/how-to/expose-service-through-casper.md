@@ -52,9 +52,22 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
    - Never put `password`, `pincode` or `basic-auth` in the blueprint: the repository is public.
    - Rate limits and request size caps cannot be declared here at Pangolin 1.27.2; see [tom and casper → Rate limits and request size caps](../explanation/tom-casper-tunnel.md#rate-limits-and-request-size-caps).
 
-3. **Open the pull request and merge it.** Flux updates the blueprint ConfigMap on its next run (`flux reconcile kustomization apps --with-source` to hurry it), the kubelet refreshes the mounted file within about a minute, and the connector resends the blueprint. Traefik on `casper` then requests the hostname's certificate over HTTP-01, which passes because the name already resolves to it.
+3. **Let the connector reach the target.** In the same file, the NetworkPolicy `pangolin-site` allows the connector's egress only to the pods it lists. Add the target's pods to its last egress rule, a `namespaceSelector` and `podSelector` pair, and the pods' container port to that rule's `ports` if it is not 8080:
 
-4. **Confirm Pangolin accepted it:**
+   ```yaml
+   - namespaceSelector:
+       matchLabels:
+         kubernetes.io/metadata.name: api
+     podSelector:
+       matchLabels:
+         app: api
+   ```
+
+   Without it the connector cannot reach the target: the health check fails and the hostname answers `502` or `503`. The policy matches pods after the Service is resolved, so use the pods' labels and container port, not the Service's.
+
+4. **Open the pull request and merge it.** Flux updates the blueprint ConfigMap on its next run (`flux reconcile kustomization apps --with-source` to hurry it), the kubelet refreshes the mounted file within about a minute, and the connector resends the blueprint. Traefik on `casper` then requests the hostname's certificate over HTTP-01, which passes because the name already resolves to it.
+
+5. **Confirm Pangolin accepted it:**
 
    ```sh
    kubectl -n pangolin logs deploy/pangolin-site-pangolin-cli-tom --since=10m | grep -i blueprint
@@ -66,7 +79,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 Removing an entry from the blueprint does not delete the resource in Pangolin, and Traefik on `casper` keeps the hostname's certificate after the resource is gone. The name itself keeps resolving to `casper` through the wildcard, so there is no record to remove. The order matters:
 
-1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one) and anything that only served it, in a pull request. Merge it.
+1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one), its pods' entry in the NetworkPolicy `pangolin-site`, and anything that only served it, in a pull request. Merge it.
 2. **Wait until the connector has the new blueprint:** the log shows `Blueprint file changed, resending...` after the merge, or delete the connector pod. Deleting the resource before that is undone: the connector would send the old blueprint again on its next reconnect and recreate it.
 3. **Delete the resource in the dashboard.** Open Resources and delete the resource with that identifier. Until then it keeps routing to its target.
 4. **Drop the certificate from Traefik's store.** Traefik v3.7 renews every certificate in `acme.json` whether or not a router still uses it, starting 30 days before expiry, and the name still resolves to `casper`, so it would go on renewing a certificate nothing serves. Next time SSH is open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)):
@@ -119,7 +132,7 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
 
 ## A temporary echo server
 
-To test the path before a real service exists, expose `whoami` (`docker.io/traefik/whoami`, published for `linux/arm64`), which answers `/` with the request as it saw it, `/health` with 200, and `/echo` with a WebSocket echo. Add these to `homelab/apps/tom/pangolin.yaml` with a hostname such as `casper-test.enbraile.vip`, following [Add a hostname](#add-a-hostname); remove all of it afterwards following [Remove a hostname](#remove-a-hostname).
+To test the path before a real service exists, expose `whoami` (`docker.io/traefik/whoami`, published for `linux/arm64`), which answers `/` with the request as it saw it, `/health` with 200, and `/echo` with a WebSocket echo. Add these to `homelab/apps/tom/pangolin.yaml` with a hostname such as `casper-test.enbraile.vip`, following [Add a hostname](#add-a-hostname), including its entry in the NetworkPolicy `pangolin-site` (namespace `pangolin`, `app: whoami`); remove all of it afterwards following [Remove a hostname](#remove-a-hostname).
 
 ```yaml
 ---
