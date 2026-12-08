@@ -6,6 +6,8 @@ data "cloudflare_zone" "base" {
 
 locals {
   app_hostnames = [
+    "enbraile.vip",
+    "pkmn.enbraile.vip",
     "api-staging.enbraile.vip",
     "api-staging.pkmn.enbraile.vip",
     "staging.pkmn.enbraile.vip",
