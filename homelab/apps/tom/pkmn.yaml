@@ -1,0 +1,262 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pkmn
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pkmn-api-enbraile
+  namespace: pkmn
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        OAUTH_CLIENT_SECRET: '{{ .oauthClientSecret }}'
+        S3_ACCESS_KEY_ID: '{{ .keyId }}'
+        S3_SECRET_ACCESS_KEY: '{{ .applicationKey }}'
+        S3_REGION: '{{ .region }}'
+        S3_ENDPOINT: 'https://s3.{{ .region }}.backblazeb2.com'
+        SHOWDOWN_LOGIN_KEY: '{{ .showdownLoginKey }}'
+        SHOWDOWN_SECRET: '{{ .showdownSecret }}'
+        HOME_INTERNAL_SECRET: '{{ .homeInternalSecret }}'
+  data:
+    - secretKey: oauthClientSecret
+      remoteRef:
+        key: Enbraile - Pkmn API/oauth-client-secret
+    - secretKey: keyId
+      remoteRef:
+        key: Enbraile - Pkmn API/b2-key-id
+    - secretKey: applicationKey
+      remoteRef:
+        key: Enbraile - Pkmn API/b2-application-key
+    - secretKey: region
+      remoteRef:
+        key: Enbraile - Pkmn API/b2-region
+    - secretKey: showdownLoginKey
+      remoteRef:
+        key: Enbraile - Pkmn API/showdown-login-key
+    - secretKey: showdownSecret
+      remoteRef:
+        key: Enbraile - Showdown/site-secret
+    - secretKey: homeInternalSecret
+      remoteRef:
+        key: Enbraile - Home API/internal-secret
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pkmn-api-data
+  namespace: pkmn
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-encrypted
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pkmn-api
+  namespace: pkmn
+  labels:
+    app: pkmn-api
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pkmn-api
+  template:
+    metadata:
+      labels:
+        app: pkmn-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: pkmn-api
+          image: ghcr.io/dloez/enbraile-pkmn-api:main-20261207225628-04fe1f4 # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SQLITE_PATH
+              value: '/data/pkmn.db'
+            - name: SITE_URL
+              value: 'https://pkmn.enbraile.vip'
+            - name: HOME_API_URL
+              value: 'http://home-api.home.svc.cluster.local:8080'
+            - name: HOME_INTERNAL_URL
+              value: 'http://home-api.home.svc.cluster.local:8081'
+            - name: S3_BUCKET
+              value: 'pkmn-site-enbraile'
+            - name: SHOWDOWN_CLIENT_URL
+              value: 'https://showdown.enbraile.vip'
+            - name: SHOWDOWN_SERVER_URL
+              value: 'http://showdown.showdown.svc.cluster.local:8000'
+            - name: HOME_INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: HOME_INTERNAL_SECRET
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: OAUTH_CLIENT_SECRET
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: S3_ACCESS_KEY_ID
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: S3_SECRET_ACCESS_KEY
+            - name: S3_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: S3_REGION
+            - name: S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: S3_ENDPOINT
+            - name: SHOWDOWN_LOGIN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: SHOWDOWN_LOGIN_KEY
+            - name: SHOWDOWN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-api-enbraile
+                  key: SHOWDOWN_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pkmn-api-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pkmn-api
+  namespace: pkmn
+spec:
+  selector:
+    app: pkmn-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pkmn-web
+  namespace: pkmn
+  labels:
+    app: pkmn-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pkmn-web
+  template:
+    metadata:
+      labels:
+        app: pkmn-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      containers:
+        - name: pkmn-web
+          image: ghcr.io/dloez/enbraile-pkmn-web:main-20261207225628-04fe1f4 # {"$imagepolicy": "flux-system:enbraile-pkmn-web"}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pkmn-web
+  namespace: pkmn
+spec:
+  selector:
+    app: pkmn-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
