@@ -100,19 +100,19 @@ The `enbraile` group's Discord music bot: one Node pod (gateway, voice, yt-dlp, 
 
 ## The showdown app
 
-The `enbraile` group's private Pokémon Showdown: the server (one Node pod on port 8000 and a `tailscale` pod) and, beside it, its client (`showdown-web`, nginx serving the static build on port 8080). Its owning docs are in the `enbraile` repo (`docs/pkmn/showdown/`).
+The `enbraile` group's private Pokémon Showdown: the server (one Node pod on port 8000) and, beside it, its client (`showdown-web`, nginx serving the static build on port 8080). Its owning docs are in the `enbraile` repo (`docs/pkmn/showdown/`).
 
-- **Same Funnel pattern as dj.** The `tailscale` pod joins as `showdown` (tag `tag:showdown`, set by its auth key) and funnels `https://showdown.<tailnet>.ts.net` to `http://showdown.showdown.svc.cluster.local:8000`. The client, served at `showdown.enbraile.vip`, has players' browsers connect there over websockets on 443.
+- **The server is public through `casper`, like the client** (owner, 2026-12-08). The blueprint resource `showdown-server` serves `server.showdown.enbraile.vip` (a `<role>.<app>` name, resolved by the wildcard `*.showdown.enbraile.vip` in `casper`'s `dns.tf`; [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper)) from `showdown.showdown.svc.cluster.local:8000`, with SSO off and its health check on `/`, the path the pod's probes use. The client, served at `showdown.enbraile.vip`, has players' browsers connect there over websockets on 443. It replaced a Tailscale Funnel at `showdown.<tailnet>.ts.net`, so the group's Showdown no longer depends on Tailscale and every public name it has is under `enbraile.vip`. Traefik on `casper` keeps WebSockets open past its 30-minute `readTimeout` (the connector's own WebSocket to `casper` stayed connected 43 and 80 minutes on 2026-12-08); a player's connection held over 30 minutes is checked after the merge.
 - **No volume.** The server keeps nothing it cannot rebuild, so a restart loses only live battles.
-- **`SHOWDOWN_PROXY_IPS` is the pod network (`10.244.0.0/16`).** The Funnel pod sends `X-Forwarded-For`, so with it set the server sees each player's public IP rather than the tailscale pod's (checked with `/whois` on 2026-11-30). Without it, every player would share one address for Showdown's per-address limits and locks.
-- **Secrets from the `Enbraile - Showdown` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
+- **`SHOWDOWN_PROXY_IPS` is the pod network (`10.244.0.0/16`).** The site connector, whose pod is on that network, passes on the `X-Forwarded-For` Traefik on `casper` sets, so with it set the server sees each player's public IP rather than the connector's (checked with `/whois` through the former Funnel on 2026-11-30). Without it, every player would share one address for Showdown's per-address limits and locks.
+- **Secrets from the `Enbraile - Showdown` 1Password item** (`login-public-key`, `site-secret`).
 - **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
-- **The client is public through `casper`, the server through Funnel.** The blueprint resource `showdown-web` serves `showdown.enbraile.vip` from `showdown-web.showdown.svc.cluster.local:8080`, with SSO off and its health check on `/`. The name has no record of its own since 2026-12-08, when its `DNSEndpoint` (a CNAME to the client's former Vercel project) was removed, so it resolves to `casper` through the wildcard `*.enbraile.vip`.
+- **The client is public through `casper` too.** The blueprint resource `showdown-web` serves `showdown.enbraile.vip` from `showdown-web.showdown.svc.cluster.local:8080`, with SSO off and its health check on `/`. Its `DNSEndpoint` (a CNAME to the client's former Vercel project) was removed on 2026-12-08; since the server's name sits below it, it has its own A and AAAA records to `casper` in `casper`'s `dns.tf` rather than relying on `*.enbraile.vip`.
 - **The client's nginx passes `/~~<id>/action.php` and `/replays/<id>` to pkmn's API in-cluster** (`SITE_API_URL`, `http://pkmn-api.pkmn.svc.cluster.local:8080`), and fetches the sprites and sounds the build does not ship from the public B2 mirror (`SHOWDOWN_ASSETS_URL`). It renders its config from those two values at start into `/tmp`, an `emptyDir`, so the root filesystem stays read-only.
 
 ## The pangolin app
 
-The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart. It dials out, so like dj and showdown it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
+The site connector that links `tom` to Pangolin on `casper`, from Pangolin's `pangolin-cli` Helm chart. It dials out, so like dj's Funnel it needs no Gateway or open port; unlike them it serves `enbraile.vip` hostnames, declared in a blueprint in its HelmRelease. Its owning doc is [tom and casper](tom-casper-tunnel.md).
 
 ## The home app
 
