@@ -97,7 +97,7 @@ The `enbraile` group's private Pokémon Showdown server: one Node pod on port 80
 - **`SHOWDOWN_PROXY_IPS` is the pod network (`10.244.0.0/16`).** The Funnel pod sends `X-Forwarded-For`, so with it set the server sees each player's public IP rather than the tailscale pod's (checked with `/whois` on 2026-11-30). Without it, every player would share one address for Showdown's per-address limits and locks.
 - **Secrets from the `Enbraile - Showdown` 1Password item** (`login-public-key`, `site-secret`, `ts-authkey`).
 - **A `startupProbe` guards the liveness probe**, giving the first boot up to three minutes before liveness can restart the pod. This is a precaution. Nobody has measured the arm64 boot time.
-- **Its DNS record comes from a `DNSEndpoint`** (`showdown.enbraile.vip` CNAME to Vercel), published by external-dns.
+- **`showdown.enbraile.vip` has no record of its own since 2026-12-08.** Its `DNSEndpoint` (a CNAME to the client's Vercel project) was removed with that project, and the name falls under the wildcard `*.enbraile.vip` to `casper`, which answers 404 until the `enbraile` repo's client image runs here behind a blueprint entry.
 
 ## The pangolin app
 
@@ -130,7 +130,7 @@ The `enbraile` pkmn site in production at `pkmn.enbraile.vip`: its API (one Node
 external-dns publishes the `enbraile.vip` records that live workloads declare, so they are reviewed in git instead of clicked in Cloudflare. It runs from the config stage (`config/external-dns.yaml`).
 
 - **`crd` source only.** It reads `DNSEndpoint` objects and ignores Services, Gateways and Ingresses, so nothing publishes a record unless it says so explicitly.
-- **`upsert-only`.** It never deletes. The hand-made records (the apex, `pkmn`, `dj`, `zombies`) are safe, and deleting a `DNSEndpoint` leaves its record behind, to remove by hand.
+- **`upsert-only`.** It never deletes. Deleting a `DNSEndpoint` leaves its record and its `_externaldns.` TXT records behind, to remove by hand. No `DNSEndpoint` is left since 2026-12-08.
 - **Records for `casper` are not external-dns's.** `pangolin.enbraile.vip` and the API hostnames behind it are owned by the Cloudflare provider in `infrastructure/terraform/casper/`, so `casper` does not depend on the cluster; never declare them in a `DNSEndpoint` too. See [casper](casper.md#dns).
 - **Never proxied.** Every record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches. Never pass `--cloudflare-proxied` or set the proxied annotation.
 - **TXT registry with owner `tom` and prefix `_externaldns.`** The ownership TXT record cannot share a name with a CNAME, so the prefix moves it aside.

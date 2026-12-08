@@ -12,7 +12,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 ## Names the wildcard does not cover
 
 - **The apex `enbraile.vip`.** A wildcard never matches the name it hangs from, so the apex has its own A and AAAA records in `homelab/infrastructure/terraform/casper/dns.tf`, as the dashboard `pangolin.enbraile.vip` does.
-- **A name with a record of its own.** Any record at a name, or at a name below it, wins over the wildcard. Today that is `showdown.enbraile.vip`, a `CNAME` to Vercel that external-dns on `tom` writes from the `DNSEndpoint` in `homelab/apps/tom/showdown.yaml`, with its `_externaldns.` TXT records beside it. It reaches `casper` only once the `DNSEndpoint` is removed and its records are deleted by hand in Cloudflare: external-dns never deletes. The same goes for any record added by hand in Cloudflare.
+- **A name with a record of its own.** Any record at a name, or at a name below it, wins over the wildcard. A record written by external-dns from a `DNSEndpoint` stays after the `DNSEndpoint` goes, with its `_externaldns.` TXT records, since external-dns never deletes: delete them by hand in Cloudflare. The same goes for any record added by hand in Cloudflare.
 - **A name with no blueprint entry is not an error.** It resolves to `casper`, and Traefik answers it with its default certificate and a 404. That is what scanners and typos get.
 
 ## Add a hostname
