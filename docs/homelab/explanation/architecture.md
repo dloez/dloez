@@ -49,6 +49,16 @@ Every web app is reached over HTTPS at `<app>.dloez.dev` through the same four p
 
 Why Gateway API over Ingress: it is the successor API, keeps routing — redirects and path rewrites — declarative and portable, and avoids Traefik-proprietary CRDs.
 
+## Network policies
+
+NetworkPolicy is enforced (2026-12-08) by [kube-network-policies](https://kube-network-policies.sigs.k8s.io/), which Talos deploys beside Flannel because `base.patch.yaml` sets `cluster.network.cni.flannel.kubeNetworkPoliciesEnabled`. Before that, Flannel accepted policies and enforced none.
+
+- **Only pods a policy selects are restricted.** Today that is Flux's own policies in `flux-system` and the site connector's in `pangolin` ([tom and casper → The trust boundary](tom-casper-tunnel.md#the-trust-boundary)).
+- **Traffic from root processes on the node is never filtered**, which covers the kubelet's probes (an explicit `meta skuid 0 accept` rule in its nftables setup, read in the project's source; on v1.1.2 the Flux controllers, behind an ingress policy that does not list the node, kept passing their probes after enforcement went on).
+- **It runs as a `kube-network-policies` container in Talos's `kube-flannel` DaemonSet**, (v1.1.2 on Talos 1.14.5) with the project's default flags, so it fails open (`--fail-open` defaults to true): if the container is down, traffic passes unfiltered. Turning the option on or off reaches the cluster only through `talosctl upgrade-k8s`, which re-applies Talos's bootstrap manifests (run with the current version to change nothing else).
+- **UDP to port 53 of a ClusterIP Service is not filtered** (observed 2026-12-08 on v1.1.2): a pod whose egress policy allows only `kube-dns` still got an answer from `blocky-dns`'s ClusterIP, and the agent logged no verdict for it, while the same query to blocky's pod IP, its LAN IP or `8.8.8.8` was dropped. It matches the agent's DNS workaround for a netfilter conntrack race (`--netfilter-bug-1766-fix`, on by default, which Talos does not let us change). Count every in-cluster DNS server as reachable from every pod.
+- **Talos 1.14's `KubeFlannelCNIConfig` document is not used.** It is accepted only on control plane machines and refuses to coexist with `cluster.network` in the v1alpha1 config, which holds the pod and service subnets; the legacy `cluster.network.cni` field still works and is one line in the shared patch.
+
 ## Image automation
 
 blocky's container tag is updated by Flux, but changes land through a reviewed PR, never a direct push to `main`:

@@ -156,3 +156,59 @@ spec:
                     hostname: showdown-web.showdown.svc.cluster.local
                     port: 8080
                     path: /
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pangolin-site
+  namespace: pangolin
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: pangolin-site
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 5.22.219.54/32
+      ports:
+        - protocol: UDP
+          port: 51820
+        - protocol: TCP
+          port: 443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: home
+          podSelector:
+            matchLabels:
+              app: home-api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pkmn
+          podSelector:
+            matchLabels:
+              app: pkmn-web
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: showdown
+          podSelector:
+            matchLabels:
+              app: showdown-web
+      ports:
+        - protocol: TCP
+          port: 8080

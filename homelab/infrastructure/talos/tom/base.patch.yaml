@@ -1,3 +1,9 @@
+cluster:
+  network:
+    cni:
+      name: flannel
+      flannel:
+        kubeNetworkPoliciesEnabled: true
 machine:
   install:
     disk: /dev/nvme0n1
