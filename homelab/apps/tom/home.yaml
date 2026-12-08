@@ -1,4 +1,3 @@
----
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -76,7 +75,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: home-api
-          image: ghcr.io/dloez/enbraile-home-api:main-20261207230211-08e266a # {"$imagepolicy": "flux-system:enbraile-home-api"}
+          image: ghcr.io/dloez/enbraile-home-api:main-20261208005545-2dfadba # {"$imagepolicy": "flux-system:enbraile-home-api"}
           ports:
             - name: http
               containerPort: 8080
