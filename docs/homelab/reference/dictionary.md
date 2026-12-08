@@ -23,7 +23,6 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **casper** | The homelab's second location: one UpCloud server (zone `es-mad1`, Madrid) running Pangolin as the public front door for `tom`'s `enbraile.vip` APIs. Infrastructure `homelab/infrastructure/terraform/casper/`, stack `homelab/apps/casper/`, vault `Homelab - Casper`. |
 | **sully** | The homelab's third location: the owner's Backblaze B2 account, owning every bucket except OpenTofu's state bucket. Infrastructure `homelab/infrastructure/terraform/sully/`, vault `Homelab - Sully`. |
 | **`dloez-tom-backups`** | `sully`'s private B2 bucket for Longhorn backups of `tom`'s volumes. |
-| **`dloez-tom-pkmn-staging`** | `sully`'s private B2 bucket for the files of the `enbraile` pkmn site at staging, a scratch copy of production's. |
 | **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
@@ -35,9 +34,6 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **Provisioning key** | Pangolin token a connector exchanges for its own site ID and secret. Enterprise Edition only, so not used here. |
 | **`*.enbraile.vip`** | Wildcard DNS-only A and AAAA records to `casper`, in `casper`'s `dns.tf`: every name under `enbraile.vip` without a record of its own resolves to `casper`, where a name without a blueprint resource gets Traefik's default certificate and a 404. Does not cover the apex. |
 | **`casper-test.enbraile.vip`** | Throwaway public resource that proved the tunnel and WebSockets on 2026-12-07, then removed. |
-| **`api-staging.enbraile.vip`** | The `enbraile` root site's sign-in API at staging: blueprint resource `home-api-staging`, served from the `home-api` Service in namespace `home-staging`. |
-| **`api-staging.pkmn.enbraile.vip`** | The `enbraile` pkmn site's API at staging: blueprint resource `pkmn-api-staging`, served from the `pkmn-api` Service in namespace `pkmn-staging`. |
-| **`staging.pkmn.enbraile.vip`** | The `enbraile` pkmn site's frontend at staging, which calls `api-staging.pkmn.enbraile.vip`: blueprint resource `pkmn-web-staging`, served from the `pkmn-web` Service in namespace `pkmn-staging`. |
 | **`enbraile.vip`** | The `enbraile` root site in production, page and sign-in API: blueprint resource `home`, the base domain itself, served from the `home-api` Service in namespace `home`. Has its own A and AAAA records in `casper`'s `dns.tf`, since the wildcard does not cover the apex. |
 | **`pkmn.enbraile.vip`** | The `enbraile` pkmn site in production: blueprint resource `pkmn`, served from the `pkmn-web` Service in namespace `pkmn`, whose nginx passes `/api/` to `pkmn-api`. Resolves to `casper` through the wildcard `*.enbraile.vip`. |
 | **Local site** | A Pangolin site with no tunnel, serving resources that run on `casper` itself. |
