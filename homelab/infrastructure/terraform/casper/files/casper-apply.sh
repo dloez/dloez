@@ -24,7 +24,7 @@ files() {
   (cd "$1" && find . -type f -not -name '.*' -printf '%P\n')
 }
 
-compose_needs_full() {
+compose_changes() {
   python3 - "$from/docker-compose.yml" "$to/docker-compose.yml" <<'EOF'
 import sys, yaml
 
@@ -37,7 +37,12 @@ def load(path):
 
 a, b = load(sys.argv[1]), load(sys.argv[2])
 services_a, services_b = a.pop("services", {}), b.pop("services", {})
-sys.exit(0 if a != b or services_a.get("gerbil") != services_b.get("gerbil") else 1)
+if a != b or services_a.get("gerbil") != services_b.get("gerbil"):
+    print("full")
+else:
+    for name, service in services_b.items():
+        if services_a.get(name) != service:
+            print(name)
 EOF
 }
 
@@ -61,6 +66,7 @@ container_ids() {
 }
 
 restart=()
+recreate=()
 removed=()
 while IFS= read -r file; do
   if cmp -s "$from/$file" "$to/$file"; then
@@ -71,8 +77,12 @@ while IFS= read -r file; do
   fi
   case "$file" in
     docker-compose.yml)
-      if compose_needs_full; then
+      changes=$(compose_changes)
+      if [ "$changes" = full ]; then
         full "$file changes gerbil or more than service definitions"
+      fi
+      if [ -n "$changes" ]; then
+        mapfile -t recreate <<<"$changes"
       fi
       ;;
     config/traefik/dynamic_config.yml) ;;
@@ -90,7 +100,7 @@ while IFS= read -r file; do
 done < <({ files "$from"; files "$to"; } | sort -u)
 
 mapfile -t restart < <(printf '%s\n' "${restart[@]}" | sort -u | sed '/^$/d')
-log "applying $(cat "$to/.revision") in place over $(cat "$from/.revision"); config restarts: ${restart[*]:-none}"
+log "applying $(cat "$to/.revision") in place over $(cat "$from/.revision"); definitions changed: ${recreate[*]:-none}; config restarts: ${restart[*]:-none}"
 
 "$render" "$to" "$stack"
 for file in "${removed[@]}"; do
@@ -99,6 +109,12 @@ done
 cd "$stack"
 
 before=$(container_ids)
+for service in "${recreate[@]}"; do
+  if ! docker compose up --detach --no-deps --wait --wait-timeout "$timeout" "$service"; then
+    log "$service did not come up healthy"
+    exit 1
+  fi
+done
 if ! docker compose up --detach --wait --wait-timeout "$timeout" --remove-orphans; then
   log "the stack is not healthy after docker compose up"
   exit 1

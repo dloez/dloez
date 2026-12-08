@@ -72,7 +72,7 @@ The server's SSH is closed, CI never opens it, and `user_data` is ignored after 
 3. Check that the tree came through a pull request (see **Trust** below): ask GitHub's API for the last commit that changed `apps/casper/`, fetch it and confirm it holds the same tree, then confirm GitHub links it to a pull request into `main` whose merge commit it is, merged by an account in `/etc/casper-sync/allowed-mergers`, whose head is not in `main`'s history (a squash or rebase merge made by GitHub), and merged no earlier than the release already deployed (kept in `/var/lib/casper-sync/merged-at`). Otherwise the tree is rejected.
 4. Export that tree with `git archive` into a temporary directory and rename it into `releases/<tree>`, so a release directory is always complete.
 5. Render it into a scratch directory and validate it: `docker compose config` and a YAML parse of every file. Failure rejects the commit.
-6. Take a consistent copy of the database (`backup/db-before-<commit>.sqlite`, the last three kept), switch the `current` symlink atomically, and apply the new release in place with `casper-apply` (see **Applying in place** below): it renders the release into `/srv/pangolin` with the stack running, runs `docker compose up --wait --remove-orphans` without a `down`, so Compose recreates only the services whose definition changed, then restarts only the services whose config files changed and waits for them to be healthy. A change no rule covers, the first release, or a stack that `pangolin.service` does not report active takes the old path instead: restart `pangolin.service`, which renders `current`, runs `docker compose down` and then `up --wait`.
+6. Take a consistent copy of the database (`backup/db-before-<commit>.sqlite`, the last three kept), switch the `current` symlink atomically, and apply the new release in place with `casper-apply` (see **Applying in place** below): it renders the release into `/srv/pangolin` with the stack running, recreates each service whose definition changed on its own with `docker compose up --no-deps --wait`, runs `docker compose up --wait --remove-orphans` without a `down`, then restarts only the services whose config files changed and waits for them to be healthy. A change no rule covers, the first release, or a stack that `pangolin.service` does not report active takes the old path instead: restart `pangolin.service`, which renders `current`, runs `docker compose down` and then `up --wait`.
 7. If the stack is not healthy within five minutes, record the tree as rejected, switch `current` back to the previous release and apply it in place the same way; if that fails too, restart `pangolin.service` on the previous release. `merged-at` is written only after a successful deploy, so a rollback leaves it as it was.
 
 Failure cases:
@@ -95,10 +95,10 @@ Failure cases:
 |--------|--------------------------|---------------|
 | `config/traefik/dynamic_config.yml` | Nothing: Traefik's file provider reloads it | Nothing |
 | `config/cache/**` | Restart `cache` | The cached paths answer `502` for about a second |
-| `config/config.yml` | Restart `pangolin` | The dashboard, and every request to a Pangolin resource, answers `500` while Pangolin starts (see below); cache hits and open WebSockets keep working |
+| `config/config.yml` | Restart `pangolin` | The dashboard, and every request to a Pangolin resource, answers `500` while Pangolin starts (see below); cache hits keep working |
 | `config/traefik/traefik_config.yml`, or Traefik's service definition | Restart (or Compose recreates) `traefik` | Every request fails for a few seconds, and every WebSocket drops |
 | `config/crowdsec/**` | Restart `crowdsec` | Requests are blocked while AppSec is unreachable, since `crowdsecAppsecUnreachableBlock` is on |
-| Another service's definition in `docker-compose.yml` (image, environment, ports) | Nothing beyond `up`, which recreates that service | That service's outage only |
+| Another service's definition in `docker-compose.yml` (image, environment, ports) | Recreate that service alone with `up --no-deps`, one service at a time | That service's outage, as in its config row: Pangolin's means `500`s, CrowdSec's blocked requests, Traefik's a few seconds of failures |
 | Gerbil's service definition, the `gerbil` section of `config.yml`, a top-level key of `docker-compose.yml`, or any other path | Exit 3: `casper-sync` restarts `pangolin.service` | The whole stack, about a minute |
 
 Why these rules:
@@ -108,13 +108,14 @@ Why these rules:
 - **Unknown means the whole stack.** A path without a rule takes the full restart, so no change is ever left unapplied.
 - **Files removed from a release** are deleted from `/srv/pangolin` and mapped like any other change; the full restart path does not delete them.
 - **Rendered atomically.** `casper-render` writes each file to a temporary name in the same directory and renames it into place, and leaves unchanged files alone, so Traefik's watcher never reads a half-written `dynamic_config.yml` or the copy that still holds `@@` placeholders. The temporary names end in `.tmp`, which neither nginx's `*.conf` nor CrowdSec's `*.yaml` loads. `dynamic_config.yml` differs on every deploy (it carries `X-Casper-Revision`), which costs nothing.
-- **No double restart.** A service that `up` recreated is not restarted again for its config.
+- **One service at a time, without its dependents.** A plain `docker compose up` that recreates a service first stops the services that depend on it: locally, recreating Pangolin stopped Gerbil and Traefik for 30 seconds, and recreating CrowdSec stopped Traefik for 15. `--no-deps` recreates only the service named, and recreating each changed service in its own call keeps Traefik up while the others wait for their health checks.
+- **No double restart.** A service that was recreated is not restarted again for its config.
 - **Readiness comes only from Docker's health checks**, through `docker compose up --wait`; nothing calls Traefik's API.
 
 **What happens to Pangolin's routes while Pangolin restarts**, read from the source of Traefik v3.7.20, Pangolin 1.27.2 and Badger v1.8.0 (2026-12-08):
 
 - **Traefik keeps them.** In `pkg/provider/http/http.go`, `updateConfiguration` returns the fetch error before it sends any message, and `Provide` retries with backoff; in `pkg/server/configurationwatcher.go`, `receiveConfigurations` keeps each provider's last configuration until that provider sends a new one. Pangolin's `traefikConfigProvider` answers `500` when it cannot build the configuration, which Traefik treats the same way. Locally, with the HTTP provider's endpoint stopped for 25 seconds, its route answered every request.
-- **Badger still fails them.** The `badger` middleware Pangolin adds to every resource router does forward auth (unlike the file provider's, which has `disableForwardAuth: true`): `ServeHTTP` in Badger's `main.go` posts every request to Pangolin's `/api/v1/badger/verify-session` and answers `500` when that fails. So a Pangolin restart is not harmless: every Pangolin resource answers `500` until Pangolin is back. It is still far cheaper than a full restart: the WireGuard tunnels, Traefik, open WebSockets and the cache stay up.
+- **Badger still fails them.** The `badger` middleware Pangolin adds to every resource router does forward auth (unlike the file provider's, which has `disableForwardAuth: true`): `ServeHTTP` in Badger's `main.go` posts every request to Pangolin's `/api/v1/badger/verify-session` and answers `500` when that fails. So a Pangolin restart is not harmless: every Pangolin resource answers `500` until Pangolin is back. It is still cheaper than a full restart: Traefik, Gerbil and the cache keep running, and a WebSocket already open does not pass through Badger again. Not verified: whether `tom`'s connector keeps its tunnel up while its control connection to Pangolin is down.
 
 Measured locally on 2026-12-08 with the real `casper-sync` deploy code, `casper-apply` and `casper-render` against a Compose project shaped like the stack (Traefik v3.7.20 and the cache's nginx at the same digests, stand-ins for the rest), a request every 100 ms through Traefik:
 
@@ -124,9 +125,14 @@ Measured locally on 2026-12-08 with the real `casper-sync` deploy code, `casper-
 | `cache.conf` | `cache` only | 2 to 3, all on the cached host, over half a second |
 | `traefik_config.yml` | `traefik` only | 6 per host over 0.6 s (the real Traefik also loads its plugins on start, so expect longer) |
 | `config.yml` | `pangolin` only | 0 (no Badger in the test) |
-| The cache's service definition | `cache` recreated by `up` | 4, on the cached host |
+| The cache's service definition | `cache` recreated | 4, on the cached host |
+| Pangolin's, then CrowdSec's service definition | Only that service recreated | 0 |
+| Traefik's service definition | `traefik` recreated | 17 per host over 2 s |
+| Pangolin's, Traefik's, CrowdSec's and the cache's definitions at once | The four recreated one at a time | 2 per host, 6 on the cached host |
 | A path without a rule, or Gerbil's definition | Everything, through the full restart | Every request for about 30 s |
-| A broken `cache.conf` | `cache`, then rolled back in place to the previous release | 9, on the cached host; the tree was recorded as rejected and `merged-at` did not change |
+| A broken `cache.conf` | `cache`, then rolled back in place to the previous release | 8, on the cached host; the tree was recorded as rejected and `merged-at` did not change |
+| A broken `cache.conf` whose in-place rollback was made to fail | The whole stack, restarted on the previous release | Every request for about 30 s |
+| A `cache` config file added, then removed | `cache` only, each time; the removed file was deleted from the stack | 3, on the cached host |
 
 **Trust: only what was merged through a pull request** (owner, 2026-12-08). Pushing to `main` is not enough to change `casper`: Flux's deploy key on `tom` bypasses the `main` ruleset to push image bumps, so without a check, whoever took `tom` could push a Compose file that `casper` runs as root, with the plaintext of every hostname and the tunnel back into `tom`. `casper-sync` therefore deploys a tree only if the last commit that changed `apps/casper/` is the merge commit of a pull request into `main`, and:
 
