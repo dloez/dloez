@@ -33,7 +33,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 ## Change the infrastructure
 
-1. Edit the `.tf` files on a branch, for example add an app hostname to `local.app_hostnames` in `dns.tf`, and open a pull request. The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in its pull request comment. Merging applies it.
+1. Edit the `.tf` files on a branch and open a pull request. App hostnames need no change here: the wildcard record already covers them ([expose a service through casper](expose-service-through-casper.md)). The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in its pull request comment. Merging applies it.
 2. Merge. The workflow plans again on `main` and applies.
 3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `upcloud_server.casper` updated **in place**: on merge the provider stops the server, changes the plan and starts it, a few minutes of downtime. The disk does not grow with the plan; leave `disk_size` alone unless more space is needed, because an UpCloud disk can never shrink and a bigger disk is billed on top of a plan that includes less.
 4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `zone` is the one way to get there on purpose.

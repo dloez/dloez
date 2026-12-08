@@ -5,15 +5,7 @@ data "cloudflare_zone" "base" {
 }
 
 locals {
-  app_hostnames = [
-    "enbraile.vip",
-    "pkmn.enbraile.vip",
-    "api-staging.enbraile.vip",
-    "api-staging.pkmn.enbraile.vip",
-    "staging.pkmn.enbraile.vip",
-  ]
-
-  hostnames = setunion([var.dashboard_hostname], local.app_hostnames)
+  hostnames = [var.base_domain, var.dashboard_hostname, "*.${var.base_domain}"]
 
   records = merge(
     { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = local.ipv4 } },

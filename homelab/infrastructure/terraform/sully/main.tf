@@ -45,7 +45,7 @@ resource "b2_bucket" "tom_pkmn_staging" {
     allowed_origins    = ["https://staging.pkmn.enbraile.vip"]
     allowed_operations = ["s3_head", "s3_put", "s3_get"]
     allowed_headers    = ["*"]
-    expose_headers     = ["ETag"]
+    expose_headers     = ["etag"]
     max_age_seconds    = 3600
   }
 

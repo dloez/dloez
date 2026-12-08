@@ -41,7 +41,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 4 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), and A and AAAA records for `pangolin.enbraile.vip` with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 8 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), and A and AAAA records for `pangolin.enbraile.vip`, `enbraile.vip` and `*.enbraile.vip`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -97,12 +97,12 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.
 - Backups are on: the server's Backups tab in the UpCloud Control Panel shows Simple Backup on the Week plan (the first backup appears after the next 03:00).
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
-- **Optional, the proxy end to end without `tom`:** Pangolin's *local* site serves resources running on the server itself, with no tunnel. Add `"whoami.enbraile.vip"` to `local.app_hostnames` in `dns.tf` and apply, open SSH (see below), then:
+- **Optional, the proxy end to end without `tom`:** Pangolin's *local* site serves resources running on the server itself, with no tunnel. The wildcard record already resolves `whoami.enbraile.vip` to the server. Open SSH (see below), then:
   1. Start a throwaway backend on the stack's network: `ssh root@$IP docker run -d --name whoami --network pangolin_frontend docker.io/traefik/whoami:v1.12.0`.
   2. In the dashboard, add a site of type **Local**, then a public HTTP resource `whoami.enbraile.vip` on it with target `http://whoami:80`, and turn its authentication off for the test.
   3. `curl -sS https://whoami.enbraile.vip/` prints the request as whoami saw it.
   4. WebSockets: `curl -sS -o /dev/null -w '%{http_code}\n' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' --max-time 5 https://whoami.enbraile.vip/echo` prints `101` if upgrades pass through.
-  5. Clean up: delete the resource and the site in the dashboard, `ssh root@$IP docker rm -f whoami`, remove the hostname, close SSH, and apply.
+  5. Clean up: delete the resource and the site in the dashboard, `ssh root@$IP docker rm -f whoami`, drop the hostname's certificate as in [expose a service through casper → Remove a hostname](expose-service-through-casper.md#remove-a-hostname), and close SSH.
 
 ## Log in over SSH
 

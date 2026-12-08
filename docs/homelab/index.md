@@ -60,7 +60,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Restore casper](how-to/restore-casper.md) | How-to | Restore from an UpCloud backup or a database copy, or rebuild from nothing. |
 | [tom and casper](explanation/tom-casper-tunnel.md) | Explanation | How `tom` reaches `casper`: the connector, the hand-made site, credentials, the blueprint, DNS and the trust boundary. |
 | [Connect tom to casper](how-to/connect-tom-to-casper.md) | How-to | One-time setup: create the site, store its credentials, roll out the connector and the test hostname. |
-| [Expose a service through casper](how-to/expose-service-through-casper.md) | How-to | Add or remove a public hostname: DNS line, blueprint entry, verification. |
+| [Expose a service through casper](how-to/expose-service-through-casper.md) | How-to | Add or remove a public hostname: blueprint entry, the names the wildcard does not cover, verification. |
 | [sully](explanation/sully.md) | Explanation | Why B2 is a location of its own, its buckets, vaults, state and cost. |
 | [Create sully](how-to/create-sully.md) | How-to | Create `sully`'s vault, keys and CI, and apply its buckets. |
 | [Test a restore](how-to/test-tom-restore.md) | How-to | Restore a Longhorn backup from `sully` next to the original, check the data, clean up. |
