@@ -169,6 +169,7 @@ CrowdSec runs in the stack as Pangolin's installer sets it up with `--crowdsec`:
 - **Unattended upgrades cover security updates and Docker's repository, with automatic reboots at 04:30 UTC** (2026-12-07). `pangolin.service` brings the stack back after a reboot.
 - **Ubuntu from UpCloud's public template** (`Ubuntu Server 24.04 LTS (Noble Numbat)`), configured by cloud-init through UpCloud's metadata service (`metadata = true`), which cloud-init's UpCloud datasource reads. The disk is 20 GB on the Standard tier, the storage the Starter plan includes, so nothing is billed on top.
 - **Pangolin's anonymous telemetry is off** (`app.telemetry.anonymous_usage: false`, owner's choice, 2026-12-07).
+- **Pangolin's login is limited to 10 attempts a minute** (`rate_limits.auth`, owner, 2026-12-08), against its default of 500, so the public dashboard's password cannot be guessed at speed. Pangolin takes the client address from the one proxy in front of it (`server.trust_proxy`, default 1), Traefik, which sets `X-Forwarded-For` itself and trusts none from clients. Its general API limit (`rate_limits.global`, 500 a minute) is left at the default.
 - Images are pinned by tag and digest in `apps/casper/docker-compose.yml`, with the Traefik plugin versions in `traefik_config.yml`, matching what Pangolin's installer for that release ships; the [cache](#cache)'s `nginx` is not part of the installer and is pinned on its own. Traefik has a health check (`traefik healthcheck`) so a deploy waits for it, and so has the cache.
 
 ---

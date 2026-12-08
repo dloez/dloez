@@ -31,3 +31,14 @@ Bucket names, B2 regions and endpoints are stored twice or inconsistently (2026-
 The `enbraile` pkmn site's production bucket, `pkmn-site-enbraile`, was made by hand before `sully` existed and breaks the [naming convention](../general/reference/conventions.md#resource-names). `sully` only reads it to restrict `dloez-tom-pkmn-site` to it ([sully → Buckets](../homelab/explanation/sully.md#buckets)). After the `enbraile` cutover of home and pkmn to `tom`, decide: import it into `sully` as it is (with `prevent_destroy`, its CORS rule for `https://pkmn.enbraile.vip` and a lifecycle rule that deletes hidden versions, since the site's deletes only hide files), or copy it to a new `dloez-tom-pkmn-site` bucket and switch the key and `S3_BUCKET` in `homelab/apps/tom/pkmn.yaml`. The `enbraile` repo's later entry that moves pkmn's files to a bucket store on `tom` may make the question moot; decide with it in view. The owner's call (2026-12-08).
 
 ## Ideas
+
+### Homelab SSO with Zitadel Cloud
+
+One login with central 2FA (passkeys or TOTP) for the homelab's own tools, for 1 to 10 people, from a hosted identity provider rather than one run on `tom` (owner, 2026-12-08: hosted, like hosted monitoring, so the login does not share the cluster's fate). Zitadel Cloud is the pick so far: its login is served from Google Cloud, while Auth0 and WorkOS serve theirs from Cloudflare addresses, which Spanish ISPs block during LaLiga matches ([casper → Why a VPS front door](../homelab/explanation/casper.md#why-a-vps-front-door)); Microsoft Entra ID Free is the fallback. Zitadel is open source, so self-hosting the same product stays an exit.
+
+Scope it before building. Known so far:
+
+- **Check first:** Zitadel Cloud's current free limit (sources disagree: about 100 daily active users in recent ones, monthly figures in older ones) and whether passkeys and TOTP are on the free plan; and whether Pangolin 1.27.2's Community Edition takes a generic OIDC identity provider for its dashboard and for resources with `sso-enabled`. If that is Enterprise-only, `casper`'s dashboard keeps its local login and SSO covers only `tom`'s apps.
+- **Consumers:** Pangolin on `casper`; `tom`'s apps with OIDC support directly; apps without a login of their own through a forward-auth proxy on `tom` (for example oauth2-proxy pointed at Zitadel) attached to their `HTTPRoute`s. The client secrets reach the cluster through 1Password and ESO like every other secret.
+- **Break-glass:** keep a local Pangolin admin with TOTP in 1Password. Talos, the Kubernetes API, Flux and 1Password itself never go behind SSO, so the cluster can always be recovered without it.
+- **Not `enbraile`:** the `enbraile` apps keep their own sign-in (Better Auth in `home-api`, with Discord) for the friends who use them; a homelab admin login and a friend-facing app's login stay separate. At most, Zitadel could later become one more sign-in option in `home-api`, which is work in the `enbraile` repo.

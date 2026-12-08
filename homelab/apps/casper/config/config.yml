@@ -20,6 +20,11 @@ server:
     allowed_headers: ['X-CSRF-Token', 'Content-Type']
     credentials: false
 
+rate_limits:
+  auth:
+    window_minutes: 1
+    max_requests: 10
+
 traefik:
   config_token: '@@TRAEFIK_CONFIG_TOKEN@@'
 
