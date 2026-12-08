@@ -147,7 +147,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: showdown-web
-          image: ghcr.io/dloez/enbraile-showdown-web:main-00000000000000-0000000 # {"$imagepolicy": "flux-system:enbraile-showdown-web"}
+          image: ghcr.io/dloez/enbraile-showdown-web:main-20261208164626-d1cc455 # {"$imagepolicy": "flux-system:enbraile-showdown-web"}
           ports:
             - name: http
               containerPort: 8080
