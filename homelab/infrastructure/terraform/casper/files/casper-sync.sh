@@ -142,10 +142,27 @@ if [ -n "$previous" ]; then
   fi
 fi
 
+in_place=false
+if [ -n "$previous" ] && systemctl is-active --quiet pangolin.service; then
+  in_place=true
+fi
+
 ln -sfn "$release" "$state/current.new"
 mv -T "$state/current.new" "$state/current"
 log "deploying $commit (tree $tree)"
-if systemctl restart pangolin.service; then
+status=3
+if [ "$in_place" = true ]; then
+  /usr/local/sbin/casper-apply "$releases/$previous" "$release" && status=0 || status=$?
+fi
+if [ "$status" -eq 3 ]; then
+  log "restarting the whole stack"
+  if systemctl restart pangolin.service; then
+    status=0
+  else
+    status=1
+  fi
+fi
+if [ "$status" -eq 0 ]; then
   rm -f "$state/rejected"
   echo "$merged_at" > "$state/merged-at"
   log "deployed $commit"
@@ -159,7 +176,10 @@ echo "$tree" > "$state/rejected"
 if [ -n "$previous" ]; then
   ln -sfn "$releases/$previous" "$state/current.new"
   mv -T "$state/current.new" "$state/current"
-  systemctl restart pangolin.service || true
+  if ! /usr/local/sbin/casper-apply "$release" "$releases/$previous"; then
+    log "rolling back in place did not work; restarting the whole stack on the previous release"
+    systemctl restart pangolin.service || true
+  fi
   log "rolled back to $(cat "$releases/$previous/.revision")"
 fi
 exit 1

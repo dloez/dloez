@@ -25,6 +25,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **`dloez-tom-backups`** | `sully`'s private B2 bucket for Longhorn backups of `tom`'s volumes. |
 | **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, checks it was merged through a pull request by an account in `/etc/casper-sync/allowed-mergers`, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
+| **`casper-apply`** | Script `casper-sync` runs to apply a new release of the stack in place: it recreates only changed services and restarts only those whose config changed, or exits 3 when the change needs the whole stack restarted. See [casper → Applying in place](../explanation/casper.md#stack-updates-are-pulled-like-flux). |
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
 | **`X-Casper-Cache`** | Response header from `casper`'s nginx cache (`MISS`, `HIT` and the like) on the paths it serves; absent on every other path. See [casper → Cache](../explanation/casper.md#cache). |
 | **Gerbil** | Pangolin's WireGuard tunnel manager; site connectors dial it on UDP 51820. Traefik shares its network namespace. |

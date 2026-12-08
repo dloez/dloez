@@ -5,6 +5,7 @@ locals {
 
   managed_files = {
     "/usr/local/sbin/casper-render"                = { mode = "0755", content = file("${path.module}/files/casper-render.sh") }
+    "/usr/local/sbin/casper-apply"                 = { mode = "0755", content = file("${path.module}/files/casper-apply.sh") }
     "/usr/local/sbin/casper-sync"                  = { mode = "0755", content = file("${path.module}/files/casper-sync.sh") }
     "/usr/local/sbin/casper-db-backup"             = { mode = "0755", content = file("${path.module}/files/casper-db-backup.sh") }
     "/etc/casper-sync/allowed-mergers"             = { mode = "0644", content = file("${path.module}/files/allowed-mergers") }
