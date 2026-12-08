@@ -134,7 +134,7 @@ Traefik issues one Let's Encrypt certificate per hostname over the **HTTP-01** c
 - **The Cloudflare provider in the OpenTofu root owns the records** (2026-12-07), not an external-dns `DNSEndpoint` in the cluster: casper must come up while `tom` is being upgraded, and the records point at IPs the same root creates.
 - **external-dns does not fight it.** It reads only `DNSEndpoint` objects, never deletes, and only touches names it owns through its `_externaldns.` TXT records. Never declare the same hostname in both places.
 - **Always DNS-only** (`proxied = false`), for the LaLiga reason above.
-- **A wildcard `*.enbraile.vip`, plus the apex and `pangolin.enbraile.vip`** (owner, 2026-12-08), each with A and AAAA records, so every app hostname resolves to `casper` before its blueprint entry exists and no hostname needs a record of its own. Why, and what it costs: [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper).
+- **A wildcard `*.enbraile.vip`, plus the apex and `pangolin.enbraile.vip`** (owner, 2026-12-08), each with A and AAAA records, so every app hostname resolves to `casper` before its blueprint entry exists and no hostname needs a record of its own. An app with `<role>.<app>` names (today `showdown`) also gets records for `<app>.enbraile.vip` and `*.<app>.enbraile.vip`. Why, and what it costs: [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper).
 - **The Compose network has IPv6 enabled**, as the installer's default does. Without it Docker would answer IPv6 clients through its userland proxy, so Traefik would see the bridge gateway (inside CrowdSec's trusted `172.16.0.0/12`) instead of the client, and the AAAA records would bypass CrowdSec.
 
 ## CrowdSec
