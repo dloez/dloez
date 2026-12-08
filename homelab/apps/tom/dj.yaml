@@ -298,3 +298,143 @@ spec:
         - name: serve
           configMap:
             name: tailscale-serve
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dj-panel-api
+  namespace: dj
+  labels:
+    app: dj-panel-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dj-panel-api
+  template:
+    metadata:
+      labels:
+        app: dj-panel-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: dj-panel-api
+          image: ghcr.io/dloez/enbraile-dj-panel-api:main-00000000000000-0000000 # {"$imagepolicy": "flux-system:enbraile-dj-panel-api"}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ROOT_URL
+              value: 'http://home-api.home.svc.cluster.local:8080'
+            - name: BOT_URL
+              value: 'http://dj.dj.svc.cluster.local:8080'
+            - name: INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: discord-bot-enbraile
+                  key: INTERNAL_SECRET
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dj-panel-api
+  namespace: dj
+spec:
+  selector:
+    app: dj-panel-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dj-panel-web
+  namespace: dj
+  labels:
+    app: dj-panel-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dj-panel-web
+  template:
+    metadata:
+      labels:
+        app: dj-panel-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      containers:
+        - name: dj-panel-web
+          image: ghcr.io/dloez/enbraile-dj-panel-web:main-00000000000000-0000000 # {"$imagepolicy": "flux-system:enbraile-dj-panel-web"}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dj-panel-web
+  namespace: dj
+spec:
+  selector:
+    app: dj-panel-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

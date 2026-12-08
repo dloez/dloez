@@ -170,6 +170,20 @@ spec:
                     hostname: showdown.showdown.svc.cluster.local
                     port: 8000
                     path: /
+            dj:
+              name: dj
+              mode: http
+              full-domain: dj.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: dj-panel-web.dj.svc.cluster.local
+                  port: 8080
+                  method: http
+                  healthcheck:
+                    hostname: dj-panel-web.dj.svc.cluster.local
+                    port: 8080
+                    path: /api/health
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -229,6 +243,12 @@ spec:
           podSelector:
             matchLabels:
               app: showdown
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dj
+          podSelector:
+            matchLabels:
+              app: dj-panel-web
       ports:
         - protocol: TCP
           port: 8080

@@ -104,6 +104,58 @@ spec:
       order: asc
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: enbraile-dj-panel-api
+  namespace: flux-system
+spec:
+  image: ghcr.io/dloez/enbraile-dj-panel-api
+  interval: 1m0s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: enbraile-dj-panel-api
+  namespace: flux-system
+  labels:
+    app: enbraile-production
+spec:
+  imageRepositoryRef:
+    name: enbraile-dj-panel-api
+  filterTags:
+    pattern: '^main-(?P<ts>\d{14})-[0-9a-f]{7}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: enbraile-dj-panel-web
+  namespace: flux-system
+spec:
+  image: ghcr.io/dloez/enbraile-dj-panel-web
+  interval: 1m0s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: enbraile-dj-panel-web
+  namespace: flux-system
+  labels:
+    app: enbraile-production
+spec:
+  imageRepositoryRef:
+    name: enbraile-dj-panel-web
+  filterTags:
+    pattern: '^main-(?P<ts>\d{14})-[0-9a-f]{7}$'
+    extract: '$ts'
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImageUpdateAutomation
 metadata:
   name: enbraile-production
