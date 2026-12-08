@@ -27,7 +27,7 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 | Path | Holds | Deployed by |
 |------|-------|-------------|
 | `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), applied on merge |
-| `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik and CrowdSec config. No secrets. | `casper-sync` on the server, pulling `main` |
+| `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik, CrowdSec and cache config. No secrets. | `casper-sync` on the server, pulling `main` |
 
 `apps/casper/` sits beside `apps/tom/` but Flux never reads it: Flux's `apps` Kustomization points at `apps/tom` only. Its YAML is still formatted by the [format workflow](../../general/reference/ci.md) like the rest of `homelab/`.
 
@@ -147,13 +147,29 @@ CrowdSec runs in the stack as Pangolin's installer sets it up with `--crowdsec`:
 - **Fail-closed.** `crowdsecAppsecUnreachableBlock` is kept: if CrowdSec is down, Traefik blocks requests rather than serving them unchecked.
 - Access logs rotate daily, seven kept, through `/etc/logrotate.d/pangolin-traefik`.
 
+## Cache
+
+**An nginx cache on `casper` keeps the apps' versioned static files, so they cross the tunnel to `tom` once** (owner, 2026-12-08). Players saw the Showdown client unstyled while each of its files travelled from `tom`'s nginx through the WireGuard tunnel on every page load. The `cache` service in the stack (the official `nginx` image, config in `apps/casper/config/cache/`, store in the named volume `cache`) now answers them from `casper`'s disk.
+
+- **What reaches it.** Two routers in `dynamic_config.yml`, one host each so Traefik never asks Let's Encrypt for a two-name certificate, send `GET` and `HEAD` to the `casper-cache` service (`http://cache:8080`): `casper-cache-pkmn` for `pkmn.enbraile.vip` under `/assets/`, and `casper-cache-showdown` for all of `showdown.enbraile.vip` except `/~~…` and `/replays/`, the two paths the client's nginx passes to pkmn's API. Their explicit priority 200 beats the 100 Pangolin gives each resource router. Everything else, and every other method, goes straight to Pangolin's routers as before.
+- **How a miss is filled.** nginx asks Traefik again, at `https://gerbil:443` with the same `Host` and SNI, adding `X-Casper-Cache-Fill: 1`. The cache routers refuse any request carrying that header, so the fill takes Pangolin's router to `tom` instead of looping back; a client that sends the header itself just skips the cache. Traefik's address is a variable with Docker's resolver, so nginx starts while `gerbil` is down and finds it again after a restart. The hop is on the same host's bridge, so the certificate is not verified. The fill drops `Cookie` and `Authorization`, so nothing personal is stored.
+- **What is stored.** Only a `200` whose origin sent its own `Cache-Control` allowing it, for as long as that header says: there is no `proxy_cache_valid`, so an answer with no caching header is never stored, and nginx already refuses `private`, `no-cache`, `no-store` and `Set-Cookie`. Today that means pkmn's hashed `/assets/` (a year, immutable) and the Showdown files whose `?hash` the client's build stamped (a day). Pages, `/api/`, errors and redirects are never stored. The client's nginx marks only its own build's `path?hash` pairs cacheable and answers any other query `no-cache`, so during a rolling update an old pod cannot have its file stored under a new version.
+- **Two copies per file at most.** The key is host, path and query, plus `gzip` when the client's `Accept-Encoding` names it, and the fill asks the origin for exactly that, so a file has a gzip copy and a plain one whatever string browsers send (`Vary` is ignored for this reason). Traefik's proxy asks for gzip itself when a client sends no `Accept-Encoding` and unzips the answer, so most requests use the gzip copy.
+- **Bounded and disposable.** At most 2 GB on disk, and an entry nobody asked for in 30 days is dropped. Stale entries are revalidated with the origin, and served stale if the origin errors. The volume lives on the server's disk but holds nothing to restore: a lost cache only refills.
+- **Seeing it work.** Every answer through the cache carries `X-Casper-Cache` (`MISS`, `HIT`, `EXPIRED`, `REVALIDATED`, `STALE` or `UPDATING`); an answer with no such header did not go through it.
+- **A hit skips Pangolin.** A cached file is served without Badger and without the resource's rules, which is fine while every resource behind the cache has SSO off and no rules. A resource that turns either on must leave the cache first (remove its router), or its files stay public. CrowdSec still checks every request, since it runs on the entrypoint; the fills come from the stack's own network, which its trusted IPs let through.
+- **If the cache is down**, those paths answer `502` while the rest of each site works. Its health check asks a second server that listens on `127.0.0.1:8081` only, so `docker compose up --wait` waits for nginx without touching the proxy path.
+- **Why nginx beside Traefik.** Traefik 3.7.20 has no cache middleware, and a cache plugin could reach Pangolin's routers only through Pangolin's `additional_middlewares`, which applies to every router of every resource. A separate cache with routers of its own limits it to the paths named above.
+- **The official image, not `nginx-unprivileged`.** `casper-render` writes every stack file root-owned with mode 0600, and only a master process running as root can read them.
+- **No fill lock** (owner, 2026-12-08). With `proxy_cache_lock` on, the first miss for a key fills alone so a cold file crosses the tunnel once. But nginx cannot know beforehand that an answer will not be stored, so simultaneous requests for the same uncacheable URL, such as the Showdown page itself, queued up by half a second each, at most five seconds; six at once took 0.01 to 2.5 seconds, measured locally on 2026-12-08. Without the lock, a cold file can cross the tunnel once per simultaneous request until the first fill is stored, a cost paid once per file version.
+
 ## Host
 
 - Ubuntu 24.04 LTS, Docker Engine from Docker's own apt repository, and a 2 GB swapfile, since the Starter plan has exactly Pangolin's documented minimum of 2 GB RAM and CrowdSec adds to it (2026-12-07).
 - **Unattended upgrades cover security updates and Docker's repository, with automatic reboots at 04:30 UTC** (2026-12-07). `pangolin.service` brings the stack back after a reboot.
 - **Ubuntu from UpCloud's public template** (`Ubuntu Server 24.04 LTS (Noble Numbat)`), configured by cloud-init through UpCloud's metadata service (`metadata = true`), which cloud-init's UpCloud datasource reads. The disk is 20 GB on the Standard tier, the storage the Starter plan includes, so nothing is billed on top.
 - **Pangolin's anonymous telemetry is off** (`app.telemetry.anonymous_usage: false`, owner's choice, 2026-12-07).
-- Images are pinned by tag and digest in `apps/casper/docker-compose.yml`, with the Traefik plugin versions in `traefik_config.yml`, matching what Pangolin's installer for that release ships. Traefik has a health check (`traefik healthcheck`) so a deploy waits for it.
+- Images are pinned by tag and digest in `apps/casper/docker-compose.yml`, with the Traefik plugin versions in `traefik_config.yml`, matching what Pangolin's installer for that release ships; the [cache](#cache)'s `nginx` is not part of the installer and is pinned on its own. Traefik has a health check (`traefik healthcheck`) so a deploy waits for it, and so has the cache.
 
 ---
 

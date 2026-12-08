@@ -1,10 +1,10 @@
 # Change casper
 
-Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Traefik or CrowdSec config), the infrastructure (DNS hostnames, server plan, firewall), or the host files cloud-init wrote. For why changes flow this way, see [casper](../explanation/casper.md#stack-updates-are-pulled-like-flux).
+Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Traefik, CrowdSec or cache config), the infrastructure (DNS hostnames, server plan, firewall), or the host files cloud-init wrote. For why changes flow this way, see [casper](../explanation/casper.md#stack-updates-are-pulled-like-flux).
 
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
-| Stack: Compose, images, Pangolin/Traefik/CrowdSec config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
+| Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
 | Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 
@@ -19,7 +19,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 3. **Squash-merge** it. `casper-sync` deploys only a pull request that GitHub squash- or rebase-merged, merged by an account in `homelab/infrastructure/terraform/casper/files/allowed-mergers` ([casper → Trust](../explanation/casper.md#stack-updates-are-pulled-like-flux)); a merge commit is rejected. Within about five minutes `casper-sync` validates the new tree, copies the database, restarts the stack and waits for it to be healthy, or rolls back.
 4. Confirm the server runs the merge commit: `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision`. If it still shows the previous commit after ten minutes, the change was rejected (not merged through a pull request by an account in `files/allowed-mergers`, or invalid) or rolled back; open SSH and read `journalctl -u casper-sync`. A rejected tree is not retried until `main` changes `apps/casper/` again; to retry the same tree after fixing the cause (for example a new name in `allowed-mergers`), delete `/var/lib/casper-sync/rejected`. `casper-sync verify` prints whether the tip of `main` would pass the pull-request check, without deploying.
 
-## Upgrade Pangolin, Gerbil, Traefik or CrowdSec
+## Upgrade Pangolin, Gerbil, Traefik, CrowdSec or the cache
 
 1. Read the release notes of the target [Pangolin release](https://github.com/fosrl/pangolin/releases) and its `server/setup/migrationNotes/` for config changes. Database migrations run on start and cannot be undone.
 2. Take the versions the installer of that release uses: Traefik in `install/config/docker-compose.yml`, the CrowdSec bouncer plugin in `install/config/crowdsec/traefik_config.yml`, and the newest [Gerbil](https://github.com/fosrl/gerbil/releases) and [Badger](https://github.com/fosrl/badger/releases) releases.
@@ -28,6 +28,8 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
    ```sh
    docker buildx imagetools inspect docker.io/fosrl/pangolin:<version> --format '{{json .Manifest.Digest}}'
    ```
+
+   The cache's `nginx` is not in the installer: take a stable `docker.io/library/nginx:<version>-alpine` tag and resolve its digest the same way.
 
 4. Update the `image:` lines (tag and digest) in `homelab/apps/casper/docker-compose.yml`, the plugin versions in `config/traefik/traefik_config.yml`, and anything the migration notes require, then follow [Change the stack](#change-the-stack). `casper-sync` keeps the database as it was before the upgrade in `/srv/pangolin/backup/db-before-<commit>.sqlite`; if the new version migrated the database and then failed, restore that copy as in [restore casper](restore-casper.md#restore-the-database-from-a-pre-upgrade-copy).
 

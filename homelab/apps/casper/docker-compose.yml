@@ -94,11 +94,28 @@ services:
       - ./config/crowdsec/db:/var/lib/crowdsec/data
       - ./config/traefik/logs:/var/log/traefik:ro
 
+  cache:
+    image: docker.io/library/nginx:1.29.8-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    container_name: cache
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./config/cache:/etc/nginx/conf.d:ro
+      - cache:/var/cache/nginx
+
 secrets:
   server_secret:
     file: ./secrets/server_secret
   crowdsec_bouncer_key:
     file: ./secrets/crowdsec_bouncer_key
+
+volumes:
+  cache:
 
 networks:
   default:
