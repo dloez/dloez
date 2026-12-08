@@ -66,7 +66,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     ssh root@$IP 'cd /srv/pangolin && docker compose logs pangolin' | grep -A1 'SETUP TOKEN'
     ```
 
-14. **Create the admin account.** Open `https://pangolin.enbraile.vip/auth/initial-setup`, paste the token, and set the admin email and a strong password. Save them in the owner's private vault, not in `Homelab - Casper`, which the CI service account can read (owner, 2026-12-07). Then create the organization when the dashboard asks. Until this is done anyone who reads the log could claim the dashboard, so do it straight after first boot.
+14. **Create the admin account.** Open `https://pangolin.enbraile.vip/auth/initial-setup`, paste the token, and set the admin email and a strong password. Save them in the owner's private vault, not in `Homelab - Casper`, which the CI service account can read (owner, 2026-12-07). Then create the organization when the dashboard asks. Until this is done anyone who reads the log could claim the dashboard, so do it straight after first boot. Turn on two-factor authentication for the account at once: profile menu (top right) → enable two-factor authentication, scan the code into an authenticator (1Password works), and keep the recovery codes with the login in the private vault.
 
 15. **Close SSH.** Apply without the variable; only the firewall changes:
 
@@ -97,12 +97,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.
 - Backups are on: the server's Backups tab in the UpCloud Control Panel shows Simple Backup on the Week plan (the first backup appears after the next 03:00).
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
-- **Optional, the proxy end to end without `tom`:** Pangolin's *local* site serves resources running on the server itself, with no tunnel. The wildcard record already resolves `whoami.enbraile.vip` to the server. Open SSH (see below), then:
-  1. Start a throwaway backend on the stack's network: `ssh root@$IP docker run -d --name whoami --network pangolin_frontend docker.io/traefik/whoami:v1.12.0`.
-  2. In the dashboard, add a site of type **Local**, then a public HTTP resource `whoami.enbraile.vip` on it with target `http://whoami:80`, and turn its authentication off for the test.
-  3. `curl -sS https://whoami.enbraile.vip/` prints the request as whoami saw it.
-  4. WebSockets: `curl -sS -o /dev/null -w '%{http_code}\n' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' --max-time 5 https://whoami.enbraile.vip/echo` prints `101` if upgrades pass through.
-  5. Clean up: delete the resource and the site in the dashboard, `ssh root@$IP docker rm -f whoami`, drop the hostname's certificate as in [expose a service through casper → Remove a hostname](expose-service-through-casper.md#remove-a-hostname), and close SSH.
+- **The proxy end to end** is checked through `tom` once the connector runs, with the temporary echo server in [expose a service through casper → A temporary echo server](expose-service-through-casper.md#a-temporary-echo-server). Pangolin's *local* sites, which could serve a container on the server itself without a tunnel, are turned off (`disable_local_sites`, see [casper → Host](../explanation/casper.md#host)).
 
 ## Log in over SSH
 
