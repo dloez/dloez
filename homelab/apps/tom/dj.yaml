@@ -22,22 +22,22 @@ spec:
   data:
     - secretKey: DISCORD_BOT_TOKEN
       remoteRef:
-        key: discord-bot-enbraile/bot-token
+        key: Enbraile - Discord Bot/bot-token
     - secretKey: INTERNAL_SECRET
       remoteRef:
-        key: discord-bot-enbraile/internal-secret
+        key: Enbraile - Discord Bot/internal-secret
     - secretKey: TS_AUTHKEY
       remoteRef:
-        key: discord-bot-enbraile/ts-authkey
+        key: Enbraile - Discord Bot/ts-authkey
     - secretKey: ANTHROPIC_API_KEY
       remoteRef:
-        key: discord-bot-enbraile/anthropic-api-key
+        key: Enbraile - Discord Bot/anthropic-api-key
     - secretKey: B2_KEY_ID
       remoteRef:
-        key: discord-bot-enbraile/b2-key-id
+        key: Enbraile - Discord Bot/b2-key-id
     - secretKey: B2_APPLICATION_KEY
       remoteRef:
-        key: discord-bot-enbraile/b2-application-key
+        key: Enbraile - Discord Bot/b2-application-key
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -20,13 +20,13 @@ spec:
   data:
     - secretKey: keyId
       remoteRef:
-        key: Backblaze - Tom Backups/key-id
+        key: Backblaze - Tom Backups/b2-key-id
     - secretKey: applicationKey
       remoteRef:
-        key: Backblaze - Tom Backups/application-key
+        key: Backblaze - Tom Backups/b2-application-key
     - secretKey: region
       remoteRef:
-        key: Backblaze - Tom Backups/region
+        key: Backblaze - Tom Backups/b2-region
 ---
 apiVersion: longhorn.io/v1beta2
 kind: BackupTarget
