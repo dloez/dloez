@@ -156,6 +156,20 @@ spec:
                     hostname: showdown-web.showdown.svc.cluster.local
                     port: 8080
                     path: /
+            showdown-server:
+              name: showdown-server
+              mode: http
+              full-domain: showdown-server.enbraile.vip
+              auth:
+                sso-enabled: false
+              targets:
+                - hostname: showdown.showdown.svc.cluster.local
+                  port: 8000
+                  method: http
+                  healthcheck:
+                    hostname: showdown.showdown.svc.cluster.local
+                    port: 8000
+                    path: /
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -209,6 +223,14 @@ spec:
           podSelector:
             matchLabels:
               app: showdown-web
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: showdown
+          podSelector:
+            matchLabels:
+              app: showdown
       ports:
         - protocol: TCP
           port: 8080
+        - protocol: TCP
+          port: 8000

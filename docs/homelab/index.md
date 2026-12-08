@@ -43,7 +43,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec and cache config). Not read by Flux; pulled by `casper-sync` on the server. |
-| `apps/tom/` | Workloads: `blocky` (the LAN's DNS server and ad blocker), `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server, and its client at `showdown.enbraile.vip` through `casper`), both from the `enbraile` repo, `home` (the `enbraile` root site and sign-in API at `enbraile.vip`) and `pkmn` (the `enbraile` pkmn site's API and frontend at `pkmn.enbraile.vip`), both public through `casper`, and `pangolin` (the site connector to `casper` and its blueprint). |
+| `apps/tom/` | Workloads: `blocky` (the LAN's DNS server and ad blocker), `dj` (the friends' Discord music bot) and `showdown` (their private Pokémon Showdown server at `showdown-server.enbraile.vip` and its client at `showdown.enbraile.vip`, both through `casper`), both from the `enbraile` repo, `home` (the `enbraile` root site and sign-in API at `enbraile.vip`) and `pkmn` (the `enbraile` pkmn site's API and frontend at `pkmn.enbraile.vip`), both public through `casper`, and `pangolin` (the site connector to `casper` and its blueprint). |
 
 ## Documents
 
