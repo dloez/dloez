@@ -46,7 +46,7 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 1. Merge the change and let the workflow apply it (it updates the `managed_files` output, nothing else).
 2. Open SSH from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-3. See what differs, then push it; `apply` writes the files, reloads systemd, and restarts the stack:
+3. See what differs, then push it; `apply` writes the files, applies the kernel settings (`sysctl --system`), loads `wireguard`, reloads Docker so `live-restore` is on, then restarts it (the containers keep running; the log limits are read only at start), reloads systemd, and restarts the stack, so the recreated containers get the log limits. On WSL, prefix both with `SSH=ssh.exe` ([create casper → Log in over SSH](create-casper.md#log-in-over-ssh)):
 
    ```sh
    op run --env-file=op.env -- ./sync-host.sh check

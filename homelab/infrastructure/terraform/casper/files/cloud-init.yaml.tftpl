@@ -40,6 +40,8 @@ write_files:
 %{ endfor ~}
 
 runcmd:
+  - [sysctl, --system]
+  - [modprobe, wireguard]
   - [systemctl, daemon-reload]
   - [systemctl, restart, ssh]
   - [systemctl, enable, pangolin.service]

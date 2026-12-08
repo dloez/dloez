@@ -17,6 +17,9 @@ locals {
     "/etc/logrotate.d/pangolin-traefik"            = { mode = "0644", content = file("${path.module}/files/logrotate-pangolin-traefik") }
     "/etc/apt/apt.conf.d/52pangolin-unattended"    = { mode = "0644", content = file("${path.module}/files/apt-unattended-upgrades.conf") }
     "/etc/ssh/sshd_config.d/60-pangolin.conf"      = { mode = "0644", content = file("${path.module}/files/sshd-pangolin.conf") }
+    "/etc/docker/daemon.json"                      = { mode = "0644", content = file("${path.module}/files/docker-daemon.json") }
+    "/etc/modules-load.d/wireguard.conf"           = { mode = "0644", content = file("${path.module}/files/modules-load-wireguard.conf") }
+    "/etc/sysctl.d/60-casper.conf"                 = { mode = "0644", content = file("${path.module}/files/sysctl-casper.conf") }
   }
 
   user_data = templatefile("${path.module}/files/cloud-init.yaml.tftpl", {
