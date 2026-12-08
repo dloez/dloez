@@ -77,6 +77,8 @@ certificatesResolvers:
       caServer: 'https://acme-v02.api.letsencrypt.org/directory'
 
 entryPoints:
+  traefik:
+    address: '127.0.0.1:8080'
   web:
     address: ':80'
   websecure:
