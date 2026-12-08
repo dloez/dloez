@@ -6,8 +6,6 @@ resources:
   - dj.yaml
   - showdown.yaml
   - pangolin.yaml
-  - home-api-staging.yaml
-  - pkmn-staging.yaml
   - home.yaml
   - pkmn.yaml
 configMapGenerator:
