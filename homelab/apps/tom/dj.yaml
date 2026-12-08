@@ -204,7 +204,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: dj-panel-api
-          image: ghcr.io/dloez/enbraile-dj-panel-api:main-20261208233015-54a0fcb # {"$imagepolicy": "flux-system:enbraile-dj-panel-api"}
+          image: ghcr.io/dloez/enbraile-dj-panel-api:main-20261208235313-4ec752a # {"$imagepolicy": "flux-system:enbraile-dj-panel-api"}
           ports:
             - name: http
               containerPort: 8080
