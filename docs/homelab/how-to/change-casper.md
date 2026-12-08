@@ -16,8 +16,8 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 1. Edit `homelab/apps/casper/` on a branch and open a pull request. Nothing in it may be secret; the placeholders `@@TRAEFIK_CONFIG_TOKEN@@` and `@@CASPER_REVISION@@` are filled in on the server.
 2. Check it locally the way the server will: `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` fails only on a broken file (the missing `secrets/` files are fine).
-3. Merge. Within about five minutes `casper-sync` validates the new tree, copies the database, restarts the stack and waits for it to be healthy, or rolls back.
-4. Confirm the server runs the merge commit: `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision`. If it still shows the previous commit after ten minutes, the change was rejected or rolled back; open SSH and read `journalctl -u casper-sync`.
+3. **Squash-merge** it. `casper-sync` deploys only a pull request that GitHub squash- or rebase-merged, merged by an account in `homelab/infrastructure/terraform/casper/files/allowed-mergers` ([casper → Trust](../explanation/casper.md#stack-updates-are-pulled-like-flux)); a merge commit is rejected. Within about five minutes `casper-sync` validates the new tree, copies the database, restarts the stack and waits for it to be healthy, or rolls back.
+4. Confirm the server runs the merge commit: `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision`. If it still shows the previous commit after ten minutes, the change was rejected (not merged through a pull request by an account in `files/allowed-mergers`, or invalid) or rolled back; open SSH and read `journalctl -u casper-sync`. A rejected tree is not retried until `main` changes `apps/casper/` again; to retry the same tree after fixing the cause (for example a new name in `allowed-mergers`), delete `/var/lib/casper-sync/rejected`. `casper-sync verify` prints whether the tip of `main` would pass the pull-request check, without deploying.
 
 ## Upgrade Pangolin, Gerbil, Traefik or CrowdSec
 

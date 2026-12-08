@@ -69,15 +69,19 @@ The server's SSH is closed, CI never opens it, and `user_data` is ignored after 
 
 1. `git fetch --depth 1` of `main` from the public repository over HTTPS, into a bare repository under `/var/lib/casper-sync`. No credentials live on the box.
 2. If the git tree of `apps/casper/` is the one already deployed (or the one last rejected), stop. Commits elsewhere in the repo never touch the server.
-3. Export that tree with `git archive` into a temporary directory and rename it into `releases/<tree>`, so a release directory is always complete.
-4. Render it into a scratch directory and validate it: `docker compose config` and a YAML parse of every file. Failure rejects the commit.
-5. Take a consistent copy of the database (`backup/db-before-<commit>.sqlite`, the last three kept), switch the `current` symlink atomically, and restart `pangolin.service`, which renders `current` into `/srv/pangolin` and runs `docker compose up --wait`, so it succeeds only when every service with a health check is healthy.
-6. If the restart fails, switch `current` back to the previous release and restart again.
+3. Check that the tree came through a pull request (see **Trust** below): ask GitHub's API for the last commit that changed `apps/casper/`, fetch it and confirm it holds the same tree, then confirm GitHub links it to a pull request into `main` whose merge commit it is, merged by an account in `/etc/casper-sync/allowed-mergers`, whose head is not in `main`'s history (a squash or rebase merge made by GitHub), and merged no earlier than the release already deployed (kept in `/var/lib/casper-sync/merged-at`). Otherwise the tree is rejected.
+4. Export that tree with `git archive` into a temporary directory and rename it into `releases/<tree>`, so a release directory is always complete.
+5. Render it into a scratch directory and validate it: `docker compose config` and a YAML parse of every file. Failure rejects the commit.
+6. Take a consistent copy of the database (`backup/db-before-<commit>.sqlite`, the last three kept), switch the `current` symlink atomically, and restart `pangolin.service`, which renders `current` into `/srv/pangolin` and runs `docker compose up --wait`, so it succeeds only when every service with a health check is healthy.
+7. If the restart fails, switch `current` back to the previous release and restart again.
 
 Failure cases:
 
 | Case | What happens |
 |------|--------------|
+| A change not merged through a pull request by an allowed account (a direct push with Flux's deploy key, for example) | Rejected before anything stops, like a bad commit, with the reason in the journal. |
+| GitHub's API unreachable or rate-limited | Nothing is deployed and nothing is marked rejected; the next timer run asks again. Unauthenticated calls are limited to 60 an hour per address, and a new tree costs four. |
+| A pull request merged with a merge commit, or a rebase merge of several commits | Rejected: a merge commit leaves the pull request's head in `main`'s history, which is what a push of the head would also do, and in a multi-commit rebase the last commit to change `apps/casper/` may not be the one GitHub records as the merge. Squash-merge `apps/casper/` changes. |
 | A bad commit (invalid YAML or Compose) | Rejected before anything stops; the running stack is untouched. The tree is remembered and not retried until `main` changes `apps/casper/` again. |
 | A commit that starts but is unhealthy within five minutes | Rolled back to the previous release automatically. |
 | GitHub unreachable | The fetch fails, the unit is marked failed, and the stack keeps running on the last release; the next timer run retries. |
@@ -85,7 +89,17 @@ Failure cases:
 | An upgrade that migrates the database | Pangolin migrates on start and cannot run on a database migrated by a newer version. If the new version is unhealthy after migrating, the automatic rollback restarts the old version on the migrated database, which may not start. The pre-upgrade copy `db-before-<commit>.sqlite` is the way back, restored by hand (see [restore casper](../how-to/restore-casper.md)). Read the migration notes before merging an upgrade. |
 | A change to a host file (`files/`) | Not pulled. It reaches a running server only through `sync-host.sh`, run from the owner's machine with SSH opened (see [change casper](../how-to/change-casper.md)), or with a new server. `sync-host.sh check` reports drift. |
 
-**Trust.** The server runs whatever is in `apps/casper/` on `main`, as `tom` runs whatever is in `apps/tom/`. Anyone who can push to `main` can change it, which today means the owner, and Flux on `tom`, whose deploy key pushes the dj and showdown image bumps straight to `main`. Fetching is HTTPS from github.com with certificate verification and no other check; signed-commit verification would be the next step if that ever is not enough.
+**Trust: only what was merged through a pull request** (owner, 2026-12-08). Pushing to `main` is not enough to change `casper`: Flux's deploy key on `tom` bypasses the `main` ruleset to push image bumps, so without a check, whoever took `tom` could push a Compose file that `casper` runs as root, with the plaintext of every hostname and the tunnel back into `tom`. `casper-sync` therefore deploys a tree only if the last commit that changed `apps/casper/` is the merge commit of a pull request into `main`, and:
+
+- **an account in `/etc/casper-sync/allowed-mergers` merged it** (`files/allowed-mergers`, today only `dloez`);
+- **GitHub made the merge commit**: the pull request's head is not in `main`'s history. GitHub also marks a pull request merged when its head is pushed to `main`, and a key holder can get one opened (the [auto-PR workflow](../../general/reference/ci.md) opens one for any `image-automation-*` branch, and anyone can from a fork); how GitHub attributes `merged_by` for a push with a deploy key was not tested, so this check does not depend on it;
+- **it was merged no earlier than the deployed release**, so the deploy key, which may also force-push, cannot move `main` back to an older reviewed stack.
+
+Commits that change other paths, such as Flux's bumps of `apps/tom/`, are not looked at. The check uses GitHub's public API without a token, over the same TLS trust as the fetch. What remains is the owner's merge click: a pull request opened by the key holder can look like a routine bump, so read what a pull request touching `apps/casper/` changes before merging it.
+
+GitHub's commit signatures were not enough: every merge is signed by GitHub's web-flow key, but GitHub signs with the same key any commit anyone makes in the web UI of their own fork, and a rebase merge there keeps whatever author the commit claims, so such a commit pushed with the deploy key would pass a "signed by GitHub, authored by the owner" check. GitHub's record of which pull request it merged, by whom and how, cannot be made up that way.
+
+To check a commit without deploying it, run `casper-sync verify [<full commit SHA>]` on the server (default: the tip of `main`); it prints the accepted commit or the reason it was refused.
 
 **Seeing what runs without SSH.** Every dashboard response carries `X-Casper-Revision: <commit>`, set from the deployed release, so `curl -sI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the commit the box runs. If it lags the last commit that touched `apps/casper/`, a deploy was rejected or rolled back, and the journal of `casper-sync.service` says why.
 
