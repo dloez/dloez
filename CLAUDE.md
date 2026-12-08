@@ -52,6 +52,10 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 - Resources created at a provider (buckets, API keys, servers, subaccounts, tokens) are named `dloez-<location>-<resource>`, where the location is the one the resource serves (`dloez-tom-backups`, `dloez-sully-iac`). Resources every location shares use `homelab` (`dloez-homelab-tofu-state`). Not for 1Password vaults or items, nor Kubernetes objects. When you find a provider resource that breaks the convention, propose a rename, or a migration when the provider cannot rename. Details: [docs/general/reference/conventions.md](docs/general/reference/conventions.md#resource-names).
 
+## 1Password Names
+
+- Items are `<Service> - <Purpose>`; fields holding Backblaze values are `b2-<what>` (`b2-key-id`, `b2-application-key`, `b2-bucket`, `b2-region`). Renaming one changes every reference (`op.env`, `ExternalSecret` keys, docs) in the same pull request. Details: [docs/general/reference/conventions.md](docs/general/reference/conventions.md#1password-names).
+
 ## Secrets
 
 - NEVER commit OpenTofu state, `*.tfvars`, `backend.hcl` or plan files; each root's `.gitignore` covers them. Values that are personal but not secret (emails, SSH public keys, home IPs) stay out of git too: they live in 1Password and reach OpenTofu as `sensitive` variables.
