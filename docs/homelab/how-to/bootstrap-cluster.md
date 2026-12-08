@@ -68,6 +68,14 @@ Bring `tom` up from bare Talos nodes to a Flux install reconciling this repo. Ru
        --read-write-key
    ```
 
+   Then make the deploy key independent of the PAT, and delete the PAT. A deploy key made through a token can go with that token: on 2026-12-08 deleting the bootstrap PAT removed Flux's key, and Flux lost access to the repo until the key was added again by hand. In the repo's Settings → Deploy keys, delete the key bootstrap made and add it again by hand under the title `flux-tom` with **Allow write access** (image automation pushes with it), pasting the public key from the cluster:
+
+   ```sh
+   kubectl -n flux-system get secret flux-system -o jsonpath='{.data.identity\.pub}' | base64 -d
+   ```
+
+   Then delete the PAT; Flux never uses it after bootstrap.
+
 6. Watch the reconciliation settle:
 
    ```sh
