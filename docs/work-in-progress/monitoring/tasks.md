@@ -2,28 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Keep casper's rate limits from throttling Perses
-
-Opening a Perses dashboard at `monitoring.dloez.dev` gave `429`s in some panels (owner, 2026-12-09): every Pangolin router carries `rate-limit` (average 20, burst 60) and `in-flight-limit` (30) from `traefik.additional_middlewares` ([casper → Rate limits](../../homelab/explanation/casper.md#rate-limits)), and a dashboard fires all its panel queries at once.
-
-Decided by the owner (2026-12-09): raise the limits for the `monitoring` resource only, keeping the global ones for every other resource: its own `rate-limit-monitoring` (average 200, burst 500) and `in-flight-limit-monitoring` (100) in place of the global pair, applied through a router of `casper`'s own as the cache's fills are exempted (same failure mode when the resource's ID or name changes). The numbers are a first guess sized for a dashboard's burst of panel queries; adjust if `429`s remain.
-
-The `monitoring` resource's Traefik service on `casper` is `12-monitoring-service@http` (read on the server by the owner, 2026-12-09).
-
-Build notes from the first pass (2026-12-09): the router needs `badger@http` before the two new middlewares (Perses has no login of its own); `in-flight-limit-monitoring` keeps the global one's `ipStrategy.depth: 0`; priority above Pangolin's 100; `tls` as Pangolin's own router for a `dloez.dev` name, not the `enbraile.vip` routers'; `config.yml` unchanged; check `expose-service-through-casper.md` and `tom-casper-tunnel.md#rate-limits-and-request-size-caps` for staleness.
-
-**Do:**
-- [ ] Add the monitoring-only middlewares and the router that applies them to `monitoring.dloez.dev` in `homelab/apps/casper/config/traefik/dynamic_config.yml` (and `config.yml` if needed), and document them in `casper.md`'s Rate limits section.
-
-**Acceptance:**
-- Claude-run: the gate; a local Traefik with the config answers the other routers with `429` past the global limit and the monitoring router only past its own.
-- Human-run: reloading the Kubernetes and Nodes dashboards several times shows no `429`; another resource still gets `429` past the limit.
-- Reuse: the cache's fill-router exemption.
-- Neighbors: `casper-cache-*` routers in `dynamic_config.yml`.
-- Forbidden: removing the limits from the public apps.
-
-**Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
-
 ## Scrape Longhorn, with a Storage dashboard
 
 **Do:**

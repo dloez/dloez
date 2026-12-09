@@ -35,6 +35,16 @@ http:
         sourceCriterion:
           ipStrategy:
             depth: 0
+    rate-limit-monitoring:
+      rateLimit:
+        average: 200
+        burst: 500
+    in-flight-limit-monitoring:
+      inFlightReq:
+        amount: 100
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
     casper-revision:
       headers:
         customResponseHeaders:
@@ -174,6 +184,19 @@ http:
       priority: 150
       middlewares:
         - badger@http
+      tls:
+        certResolver: letsencrypt
+
+    casper-monitoring:
+      rule: 'Host(`monitoring.dloez.dev`)'
+      service: '12-monitoring-service@http'
+      entryPoints:
+        - websecure
+      priority: 150
+      middlewares:
+        - badger@http
+        - rate-limit-monitoring
+        - in-flight-limit-monitoring
       tls:
         certResolver: letsencrypt
 
