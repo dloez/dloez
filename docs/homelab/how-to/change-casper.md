@@ -5,7 +5,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| The monitoring server's stack: Compose, images, Caddy, vmauth, VictoriaMetrics, Alloy and Perses config, Perses' datasources and dashboards, its Pangolin site's blueprint, the heartbeat, the sully exporter (which also reads Vultr's billing) | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
+| The monitoring server's stack: Compose, images, Caddy, both vmauths (ingest and the UI router), VictoriaMetrics, Alloy and Perses config, Perses' datasources and dashboards, its Pangolin site's blueprint, the heartbeat, the sully exporter (which also reads Vultr's billing) | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
 | Infrastructure: hostnames, server plans, firewalls, the VPC | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync` and its settings, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/`, and `local.sync_settings` in `main.tf` (the monitoring server's: `local.monitoring_managed_files` and `local.monitoring_sync_settings` in `monitoring.tf`) | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
@@ -59,6 +59,22 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
    ```
 
    The project `Homelab` lists the dashboard, and its panels draw data. On the self-health dashboard, the panels counting log lines stay empty until a sender ships logs.
+
+## Explore logs and metrics
+
+Dig into logs and metrics ad hoc, outside the dashboards, with the backends' own UIs on the dashboards' name, behind the same Pangolin login ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Nothing to deploy: this is how to use them.
+
+1. **Logs:** open `https://monitoring.dloez.dev/logs/`, which lands on VictoriaLogs' UI at `/logs/vmui/`. Pick the time range at the top, type a LogsQL query, and run it; the left sidebar lists stream fields and their values, and the bar chart groups hits by a field. `casper`'s access log is `job:traefik-access`, one field per Traefik JSON key (`DownstreamStatus`, `ClientHost`, `RouterName`, `RequestHost`, `country`…). Errors by status, then by client:
+
+   ```logsql
+   job:traefik-access | stats by (DownstreamStatus) count() hits | sort by (hits desc)
+   job:traefik-access DownstreamStatus:>=400 | stats by (ClientHost) count() hits | sort by (hits desc) | limit 20
+   job:traefik-access DownstreamStatus:>=400 ClientHost:"<an address from the last query>" | fields _time, RequestHost, RouterName, DownstreamStatus
+   ```
+
+2. **Metrics:** open `https://monitoring.dloez.dev/metrics/`, which lands on vmui at `/metrics/vmui/`. Query tabs, Explore (metrics by job and instance), Cardinality, and Top and Active queries work; the vmalert pages do not.
+
+Only reads pass through: a write, an import, an insert or an admin call under these paths answers Perses' `404` or `405` and never reaches VictoriaMetrics or VictoriaLogs. A trailing slash matters: `/logs` and `/metrics` without one are Perses'.
 
 ## Upgrade Pangolin, Gerbil, Traefik, CrowdSec or the cache
 
