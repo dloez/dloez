@@ -16,7 +16,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 - OpenTofu 1.10 or newer, `jq`, `dig` and `curl`, and the 1Password CLI signed in to an account that can manage the `Homelab - Casper` vault.
 - For SSH from WSL2 on Windows: 1Password for Windows signed in with its SSH agent turned on (Settings → Developer → Use the SSH agent), Windows' OpenSSH client (`ssh.exe`), and WSL interop enabled. See [Log in over SSH](#log-in-over-ssh).
-- UpCloud, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
+- UpCloud, Vultr, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
 - The change that adds `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper/` and `.github/workflows/casper.yaml` open as a pull request, not yet merged.
 
 ## Steps
@@ -36,6 +36,14 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 7. **Create the SSH key in 1Password.** In 1Password, New Item → SSH Key → Generate a New Key, type Ed25519, titled `Casper - SSH Key`, in `Homelab - Casper` (or `op item create --category ssh --title "Casper - SSH Key" --vault "Homelab - Casper"`). OpenTofu reads its public key through `op.env`; check that the field name matches by running `op read "op://Homelab - Casper/Casper - SSH Key/public key"`, which must print one `ssh-ed25519 …` line. If 1Password labels the field differently, fix that one line in `op.env`.
 
    Also create the item `Home - Public IP` in `Homelab - Casper`, with a text field `ipv4` holding the home network's static public IPv4 (no `/32`). The firewall lets only that address query the secondary DNS resolver; `op run` fails without it. Check with `op read "op://Homelab - Casper/Home - Public IP/ipv4"`.
+
+   Until the switch to Vultr ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)), the same root also creates the Vultr server, so `op run` needs its key too. In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-iac` that allows every action of the **Instances**, **SSH Keys** and **Firewall** categories and nothing else. Then Users → Add User, **User Type** Service User, named `dloez-casper-iac`, with that policy attached; on its API Access, enable *Any IPv4* and *Any IPv6* in the access control list (CI runs from GitHub's runners) and create an API key without expiry. Save the key in the `password` field of an item `Vultr - IaC`. Check it from `homelab/infrastructure/terraform/casper/` once `op.env` refers to it; the key reaches `curl` through standard input, never a command line:
+
+   ```sh
+   op run --env-file=op.env -- sh -c 'for p in instances account; do printf "Authorization: Bearer %s" "$VULTR_API_KEY" | curl -s -o /dev/null -w "$p %{http_code}\n" -H @- "https://api.vultr.com/v2/$p"; done'
+   ```
+
+   `instances 200` and `account 403` mean the key works and its policy holds.
 
 8. **Create the CI service account.** In 1Password, Developer → Service Accounts, create `GitHub - casper` with **read-only** access to `Homelab - Casper` and nothing else. Copy its token; it is shown once.
 

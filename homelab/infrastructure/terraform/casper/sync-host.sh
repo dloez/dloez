@@ -15,7 +15,14 @@ case "$action" in
 esac
 
 cd "$(dirname "$0")"
-host="root@$(tofu output -raw ipv4)"
+case "${CASPER_TARGET:-upcloud}" in
+  upcloud) host="root@$(tofu output -raw ipv4)" ;;
+  vultr) host="root@$(tofu output -raw vultr_ipv4)" ;;
+  *)
+    echo "CASPER_TARGET must be upcloud or vultr" >&2
+    exit 2
+    ;;
+esac
 files=$(tofu output -json managed_files)
 ssh_cmd=${SSH:-ssh}
 acme_dir=/srv/pangolin/secrets/acme
