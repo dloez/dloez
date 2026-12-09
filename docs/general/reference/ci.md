@@ -25,7 +25,7 @@ Enforces the YAML conventions on PRs (see [conventions.md](conventions.md)): a m
 
 ## `casper.yaml` — Casper OpenTofu
 
-Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (see [casper](../../homelab/explanation/casper.md)). Runs on pull requests and pushes to `main` that touch the root or the workflow, and on manual dispatch. `check` runs `tofu fmt -check` and `validate` with no credentials; `plan` initialises the B2 backend and plans; `apply` re-plans and applies, on `main` only. Changes to `homelab/apps/casper/` do not run it: the server pulls those itself.
+Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (see [casper](../../homelab/explanation/casper.md)). Runs on pull requests and pushes to `main` that touch the root or the workflow, and on manual dispatch. `check` runs `tofu fmt -check` and `validate` with no credentials; `plan` initialises the B2 backend and plans; `apply` re-plans and applies, on `main` only. Changes to `homelab/apps/casper/` and `homelab/apps/casper-monitoring/` do not run it: each server pulls its own stack.
 
 ### Gotchas
 

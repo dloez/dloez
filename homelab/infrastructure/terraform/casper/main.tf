@@ -32,6 +32,18 @@ locals {
     hostname      = var.name
     docker_key    = file("${path.module}/files/docker-archive-keyring.asc")
     managed_files = local.managed_files
+    runcmd = [
+      ["sysctl", "--system"],
+      ["modprobe", "wireguard"],
+      ["systemctl", "daemon-reload"],
+      ["systemctl", "restart", "ssh"],
+      ["systemctl", "enable", "pangolin.service"],
+      ["systemctl", "enable", "--now", "casper-db-backup.timer"],
+      ["systemctl", "enable", "--now", "casper-geoip.timer"],
+      ["systemctl", "enable", "casper-sync.timer"],
+      ["systemctl", "start", "casper-sync.service"],
+      ["systemctl", "start", "casper-sync.timer"],
+    ]
   })
 
 }

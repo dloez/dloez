@@ -89,6 +89,7 @@ resource "vultr_instance" "casper" {
   ddos_protection   = false
   firewall_group_id = vultr_firewall_group.casper.id
   ssh_key_ids       = [vultr_ssh_key.casper.id]
+  vpc_ids           = [vultr_vpc.homelab.id]
   user_data         = local.user_data
   tags              = [var.name]
 
