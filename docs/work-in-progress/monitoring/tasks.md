@@ -19,6 +19,24 @@ The owner wants the Public Edge world map to show refused requests in red and ac
 
 **Touches:** `homelab/apps/casper-monitoring/perses-plugins/`, `homelab/apps/casper-monitoring/config/perses/plugins/`, `homelab/apps/casper-monitoring/docker-compose.yml`, `homelab/apps/casper-monitoring/perses/dashboards/public-edge.yaml`, `docs/homelab/`
 
+## Give monitoring.dloez.dev a starting page
+
+The owner wants an easier way into the dashboards and the explorers (2026-12-10): `/logs/` and `/metrics/` are only found by typing them, and the bare `/logs` and `/metrics` land on Perses (a blank page, and Perses' own `/metrics` endpoint).
+
+**Do:**
+- [ ] Add a "Start here" dashboard to the `homelab` project (`perses/dashboards/start-here.yaml`) built from Perses' Markdown panel: a link and one line for every dashboard (Nodes, Kubernetes, Logs, Storage, GitOps, LAN Edge, Public Edge, Home Line, Costs, Self-health) and for the two explorers (`/logs/`, `/metrics/`) with a starter LogsQL and MetricsQL query each. Check in the pinned Perses whether a project can open on a chosen dashboard and set it if so; otherwise make its name sort first.
+- [ ] Make the bare `/logs` and `/metrics` reach the explorers in `config/vmauth-ui/auth.yml` (exact-path routes to the UIs' entry, or whatever the pinned vmauth supports that lands the browser on `/logs/vmui/` and `/metrics/vmui/`), so Perses' own `/metrics` is no longer reachable through the UI name.
+- [ ] Document both in `casper.md` and `change-casper.md`.
+
+**Acceptance:**
+- Claude-run: `percli lint`; the stack gate; locally with the pinned images, `/logs` and `/metrics` without the slash reach the explorers, writes are still refused, Perses still loads at `/`.
+- Human-run: opening `https://monitoring.dloez.dev/` and the Start here dashboard reaches every dashboard and both explorers in one click.
+- Reuse: Perses' Markdown panel; the `vmauth-ui` routes.
+- Neighbors: `homelab/apps/casper-monitoring/config/vmauth-ui/auth.yml`.
+- Forbidden: a new UI service; any write path through the UI name.
+
+**Touches:** `homelab/apps/casper-monitoring/perses/dashboards/`, `homelab/apps/casper-monitoring/config/vmauth-ui/`, `docs/homelab/`
+
 ## Alert on certificates, backups, public 5xx and the home line
 
 The owner wants the alert gaps listed on 2026-12-10 covered (2026-12-10). Four of them need only metrics already collected; the fifth, probing the public apps, is the next entry.
