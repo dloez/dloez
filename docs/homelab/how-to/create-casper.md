@@ -275,6 +275,45 @@ Start the monitoring server's heartbeat, which pings an external checker every f
 - In Perses, the self-health dashboard's Server row shows `up` for `integrations/unix`, `integrations/cadvisor` and `integrations/alloy`, and draws disk use, RAM and swap, CPU, and memory and CPU per container, the stack's containers among them.
 - In Explore with `victoriametrics`, `up{server="pangolin"}` still lists only the Pangolin server's jobs, and the Public Edge dashboard is unchanged.
 
+## Watch sully's buckets
+
+Give the monitoring server's `sully-exporter` its list-only B2 key, so the Storage dashboard's `sully` row shows each bucket's size and the newest backup's age ([sully → Monitoring](../explanation/sully.md#monitoring)). Repeat step 4 after the server is rebuilt. After the key is rotated ([sully → Credentials and vaults](../explanation/sully.md#credentials-and-vaults)), repeat step 2, put the new outputs into the existing item's two fields instead of creating it in step 3, and repeat step 4.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)), and `sully` exists ([create sully](create-sully.md)).
+
+1. **Merge the change** that adds `b2_application_key.casper_monitoring` to `sully` and `sully-exporter` to `apps/casper-monitoring/`, squash-merged. The `Sully OpenTofu` workflow creates the key `dloez-casper-monitoring-b2` on `main`, and the monitoring stack restarts with the exporter idling: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no key in secrets/sully-exporter.env; idling`.
+
+2. **Check the key's rights.** In Backblaze, Application Keys lists `dloez-casper-monitoring-b2` for all buckets with only `listBuckets` and `listFiles`. Any other capability means the change was not the one reviewed; stop.
+
+3. **Keep it in `Homelab - Casper`** as an API Credential item `Backblaze - Monitoring` with a text field `b2-key-id` and a password field `b2-application-key`, from `sully`'s directory with its wrapper from [create sully](create-sully.md), without printing the secret:
+
+    ```sh
+    op item create --category "API Credential" --vault "Homelab - Casper" --title "Backblaze - Monitoring" \
+      "b2-key-id[text]=$(otofu output -raw casper_monitoring_application_key_id)" \
+      "b2-application-key[password]=$(otofu output -raw casper_monitoring_application_key)" >/dev/null
+    op read "op://Homelab - Casper/Backblaze - Monitoring/b2-key-id"
+    ```
+
+    The last line prints the key ID that Application Keys shows for `dloez-casper-monitoring-b2`.
+
+4. **Place it on the server** with SSH open, from `casper`'s directory with its wrapper:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'B2_APPLICATION_KEY_ID='; op read "op://Homelab - Casper/Backblaze - Monitoring/b2-key-id"; printf 'B2_APPLICATION_KEY='; op read "op://Homelab - Casper/Backblaze - Monitoring/b2-application-key"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/sully-exporter.env.tmp && mv /srv/monitoring/secrets/sully-exporter.env.tmp /srv/monitoring/secrets/sully-exporter.env'
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps sully-exporter && sleep 60 && docker logs sully-exporter'
+    ```
+
+    The log is empty once the first scan has pushed; a large bucket can take longer than a minute. `collection failed: HTTPError: HTTP Error 401` means the key ID or key is wrong.
+
+5. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- In Perses, the Storage dashboard's `sully` row shows a last scan under an hour old, a size and file count for every bucket in Backblaze's Buckets page, OpenTofu's state bucket included, and the newest backup's age under 24 hours.
+- Each bucket's size is within a few percent of the Buckets page's figure for it.
+
 ## Log in over SSH
 
 The private key stays in 1Password. Two ways work from WSL2, where the Linux `op` CLI is signed in by hand and the 1Password desktop app is not integrated:

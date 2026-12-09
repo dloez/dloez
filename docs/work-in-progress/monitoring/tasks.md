@@ -2,23 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Watch sully's buckets and backup age
-
-**Do:**
-- [ ] Add a list-only `b2_application_key` (`dloez-casper-monitoring-b2`, or the convention's name) in `sully`'s OpenTofu root with a sensitive output; never create it by hand.
-- [ ] Add a small exporter on the monitoring server (a timer that pushes bucket bytes, file counts and the newest Longhorn backup's time to VictoriaMetrics' import API).
-- [ ] Add a Storage panel for `sully`.
-
-**Acceptance:**
-- Claude-run: `tofu fmt`/`validate` in `sully`; sully shellcheck; stack gate.
-- Human-run: after the `Sully OpenTofu` apply and copying the key into `Homelab - Casper`, bucket sizes show in Perses and match the B2 console within a few percent.
-- Reuse: `sully`'s consumer-key pattern (`b2_application_key`, sensitive outputs, copied once).
-- Neighbors: `tom`'s Longhorn key in `homelab/infrastructure/terraform/sully/main.tf`.
-- Forbidden: a key with write or delete rights; `sully` writing to another vault.
-
-**Touches:** `homelab/infrastructure/terraform/sully/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Stand up the monitoring server with authenticated ingest
-
 ## Make the Public Edge funnel add up to the requests in
 
 On 2026-12-09 the funnel showed 77 in, 1 refused and 61 served, with the rest in no bucket (owner). A breakdown of `casper`'s last hour found where they went: `5xx` answered by a middleware before the app (Badger's `500` while Pangolin restarts; router count without a service count), unknown-host `404`s with no router (scanners, typos; they never reach CrowdSec), HTTP→HTTPS `302`s on `web`, client-cancelled `499`s, and `304` revalidations.
@@ -51,7 +34,6 @@ On 2026-12-09 the funnel showed 77 in, 1 refused and 61 served, with the rest in
 - Forbidden: a full-access Vultr key on the monitoring server.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Watch sully's buckets and backup age
 
 ## Probe the home router and internet line
 

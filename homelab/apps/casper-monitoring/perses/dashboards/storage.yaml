@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Storage
-    description: "tom's Longhorn volumes, from longhorn-manager's metrics: robustness and state per volume, space per volume, node and disk, and the age of each volume's last backup."
+    description: "tom's Longhorn volumes, from longhorn-manager's metrics: robustness and state per volume, space per volume, node and disk, and the age of each volume's last backup; and sully's buckets, from the monitoring server's sully exporter: size and files per bucket and the age of the newest backup that landed there."
   duration: 24h
   refreshInterval: 1m
   panels:
@@ -258,6 +258,133 @@ spec:
                 spec:
                   query: max by (node, disk) (longhorn_disk_usage_bytes{job="longhorn"}) / max by (node, disk) (longhorn_disk_capacity_bytes{job="longhorn"})
                   seriesNameFormat: '{{node}} {{disk}}'
+    sullyNewestBackup:
+      kind: Panel
+      spec:
+        display:
+          name: Newest backup in sully
+          description: Time since the newest Longhorn backup landed in sully, from the upload time of its backup file in the bucket rather than from Longhorn. The nightly job runs at 05:00 UTC, so anything past 24h missed a night.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 24
+                  color: '#ef6c00'
+                - value: 48
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max(last_over_time(sully_longhorn_backup_last_timestamp_seconds{job="sully-exporter"}[3h]))) / 3600
+    sullyBackupAge:
+      kind: Panel
+      spec:
+        display:
+          name: Backup age in sully
+          description: Time since each volume's newest backup landed in sully. Only volumes Longhorn still reports are shown, named by their claim.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 24
+                  color: '#ef6c00'
+                - value: 48
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max by (volume) (last_over_time(sully_longhorn_backup_last_timestamp_seconds{job="sully-exporter"}[3h]))) / 3600 * on (volume) group_left (pvc_namespace, pvc) max by (volume, pvc_namespace, pvc) (longhorn_volume_capacity_bytes{job="longhorn"} * 0 + 1)
+                  seriesNameFormat: '{{pvc_namespace}}/{{pvc}}'
+    sullyExporter:
+      kind: Panel
+      spec:
+        display:
+          name: Last bucket scan
+          description: Time since the sully exporter last listed every bucket and pushed the result. It scans hourly, so past 2h its scans are failing and the panels around it are stale.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 2
+                  color: '#ef6c00'
+                - value: 6
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max(last_over_time(sully_exporter_last_success_timestamp_seconds{job="sully-exporter"}[7d]))) / 3600
+    sullyBucketBytes:
+      kind: Panel
+      spec:
+        display:
+          name: Bucket size
+          description: Bytes stored in each of sully's buckets, every version of every file included, as B2 bills them.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (bucket) (last_over_time(sully_bucket_bytes{job="sully-exporter"}[3h]))
+                  seriesNameFormat: '{{bucket}}'
+    sullyBucketFiles:
+      kind: Panel
+      spec:
+        display:
+          name: Files per bucket
+          description: Stored file versions in each of sully's buckets. Longhorn keeps a backup as many 2 MiB blocks, so its bucket counts blocks rather than backups.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (bucket) (last_over_time(sully_bucket_files{job="sully-exporter"}[3h]))
+                  seriesNameFormat: '{{bucket}}'
   layouts:
     - kind: Grid
       spec:
@@ -315,3 +442,40 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/diskUse'
+    - kind: Grid
+      spec:
+        display:
+          title: sully
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 6
+            height: 8
+            content:
+              $ref: '#/spec/panels/sullyNewestBackup'
+          - x: 6
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/sullyBackupAge'
+          - x: 18
+            y: 0
+            width: 6
+            height: 8
+            content:
+              $ref: '#/spec/panels/sullyExporter'
+          - x: 0
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/sullyBucketBytes'
+          - x: 12
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/sullyBucketFiles'

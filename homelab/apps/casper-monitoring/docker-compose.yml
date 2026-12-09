@@ -185,6 +185,32 @@ services:
       - path: ./secrets/heartbeat.env
         required: false
 
+  sully-exporter:
+    image: docker.io/library/python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
+    container_name: sully-exporter
+    restart: unless-stopped
+    init: true
+    user: '0:0'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    command:
+      - python
+      - -u
+      - /etc/sully-exporter/exporter.py
+    env_file:
+      - path: ./secrets/sully-exporter.env
+        required: false
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+    volumes:
+      - ./config/sully-exporter:/etc/sully-exporter:ro
+
   caddy:
     image: docker.io/library/caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
     container_name: caddy
