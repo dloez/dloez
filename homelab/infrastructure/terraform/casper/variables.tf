@@ -24,7 +24,7 @@ variable "ssh_allowed_cidrs" {
 }
 
 variable "home_ipv4" {
-  description = "The home network's static public IPv4, the only source allowed to query the secondary DNS (UDP/TCP 53, TCP 853). From 1Password through op.env."
+  description = "The home network's static public IPv4, the only source allowed to query the secondary DNS (UDP/TCP 53, TCP 853) and to reach the monitoring server's ingest (TCP 443). From 1Password through op.env."
   type        = string
   sensitive   = true
 }
@@ -48,7 +48,7 @@ variable "dashboard_hostname" {
 }
 
 variable "region" {
-  description = "Vultr region of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
+  description = "Vultr region of both servers and their VPC, set in casper.auto.tfvars. Changing it would replace the servers, which prevent_destroy blocks."
   type        = string
 }
 
@@ -67,4 +67,15 @@ variable "snapshot" {
   description = "ID of a Vultr snapshot to create the server from instead of the operating system, when rebuilding it from a backup. Read only when the server is created; empty otherwise."
   type        = string
   default     = ""
+}
+
+variable "monitoring_plan" {
+  description = "Vultr plan of the monitoring server, set in casper.auto.tfvars. Changing it resizes the server in place."
+  type        = string
+}
+
+variable "ingest_hostname" {
+  description = "Hostname of the monitoring server's authenticated ingest, in dashboard_zone."
+  type        = string
+  default     = "ingest.monitoring.dloez.dev"
 }

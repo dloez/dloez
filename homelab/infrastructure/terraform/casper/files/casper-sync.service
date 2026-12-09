@@ -1,5 +1,5 @@
 [Unit]
-Description=Deploy homelab/apps/casper from the repository's main branch
+Description=Deploy this server's stack from the repository's main branch
 Wants=network-online.target
 After=network-online.target docker.service
 Requires=docker.service

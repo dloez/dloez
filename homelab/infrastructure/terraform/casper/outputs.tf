@@ -33,3 +33,29 @@ output "managed_files" {
   value       = local.managed_files
   sensitive   = true
 }
+
+output "monitoring_ipv4" {
+  description = "Public IPv4 of the monitoring server; it belongs to the server."
+  value       = local.monitoring_ipv4
+}
+
+output "monitoring_ipv6" {
+  description = "Public IPv6 of the monitoring server; it belongs to the server."
+  value       = local.monitoring_ipv6
+}
+
+output "ingest_url" {
+  description = "The monitoring server's authenticated ingest, reachable from home only."
+  value       = "https://${var.ingest_hostname}"
+}
+
+output "monitoring_ssh" {
+  description = "SSH command for the monitoring server, usable only while SSH is opened from the owner's machine."
+  value       = "ssh root@${local.monitoring_ipv4}"
+}
+
+output "monitoring_managed_files" {
+  description = "Every host file cloud-init writes on the monitoring server, for sync-host.sh."
+  value       = local.monitoring_managed_files
+  sensitive   = true
+}

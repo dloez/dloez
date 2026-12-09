@@ -5,8 +5,9 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
-| Host files: `casper-sync`, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
+| The monitoring server's stack: Compose, images, Caddy and vmauth config | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
+| Infrastructure: hostnames, server plans, firewalls, the VPC | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
+| Host files: `casper-sync` and its settings, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/`, and `local.sync_settings` in `main.tf` (the monitoring server's: `local.monitoring_managed_files` and `local.monitoring_sync_settings` in `monitoring.tf`) | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
 
 ## Prerequisites
@@ -19,6 +20,13 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 2. Check it locally the way the server will: `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` fails only on a broken file (the missing `secrets/` files are fine).
 3. **Squash-merge** it. `casper-sync` deploys only a pull request that GitHub squash- or rebase-merged, merged by an account in `homelab/infrastructure/terraform/casper/files/allowed-mergers` ([casper → Trust](../explanation/casper.md#stack-updates-are-pulled-like-flux)); a merge commit is rejected. Within about five minutes `casper-sync` validates the new tree, copies the database, applies it in place (restarting only the services the change needs) and waits for the stack to be healthy, or rolls back. What each kind of change costs, from nothing for `dynamic_config.yml` to a full restart for Gerbil or a path without a rule, is in [casper → Applying in place](../explanation/casper.md#stack-updates-are-pulled-like-flux); a change that restarts Traefik or the whole stack drops every WebSocket, so merge those when nobody is connected.
 4. Confirm the server runs the merge commit: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision`. If it still shows the previous commit after ten minutes, the change was rejected (not merged through a pull request by an account in `files/allowed-mergers`, or invalid) or rolled back; open SSH and read `journalctl -u casper-sync`. A commit GitHub does not yet link to its pull request is not rejected but asked about again for 15 minutes ([casper → Stack updates](../explanation/casper.md#stack-updates-are-pulled-like-flux)). A rejected tree is not retried until `main` changes `apps/casper/` again; to retry the same tree after fixing the cause (for example a new name in `allowed-mergers`), delete `/var/lib/casper-sync/rejected`. `casper-sync verify` prints whether the tip of `main` would pass the pull-request check, without deploying.
+
+## Change the monitoring stack
+
+1. Edit `homelab/apps/casper-monitoring/` on a branch and open a pull request. Nothing in it may be secret; the placeholders `@@INGEST_TOKEN_TOM@@` and `@@INGEST_TOKEN_CASPER@@` in `config/vmauth/auth.yml` are filled in on the server. A new sender needs its name added to `senders` in `files/monitoring-render.sh` (a host file, below) and a user with its placeholder in `auth.yml`, in that order.
+2. Check it: `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`, and `npx prettier@3 --check` on the changed YAML (the format workflow formats only `*.yaml`).
+3. **Squash-merge** it, as for `apps/casper/`. The monitoring server has no `casper-apply`, so every deploy restarts the whole stack: ingest is down for under a minute, and senders retry.
+4. Check from home that ingest still answers `401` without a token ([create casper → Create the monitoring server](create-casper.md#create-the-monitoring-server), Verification). If it does not after ten minutes, open SSH and read `journalctl -u casper-sync` on the monitoring server.
 
 ## Upgrade Pangolin, Gerbil, Traefik, CrowdSec or the cache
 
@@ -54,9 +62,13 @@ Host files are written by cloud-init only when a server is created, and `user_da
    op run --env-file=op.env -- ./sync-host.sh apply
    ```
 
+   For the monitoring server, name it first: `./sync-host.sh monitoring check` and `./sync-host.sh monitoring apply` (the server defaults to `casper`). There `apply` writes its files, applies the kernel settings, restarts Docker, reloads systemd, enables `casper-sync.timer` and `monitoring.service`, and restarts `monitoring.service`; it places no ACME token and needs no `CLOUDFLARE_API_TOKEN`.
+
 4. Close SSH with `otofu apply`.
 
 A stack change in `apps/casper/` that needs a host-file change, such as a Compose file reading a variable `casper-render` writes into `/srv/pangolin/.env`, goes in a second pull request, merged only after `sync-host.sh check` prints `server matches the repo`: `casper-sync` deploys `main` within five minutes of a merge, with whatever host files the server has, and an old `casper-render` writes no `.env`, so Blocky would publish port 53 on `127.0.0.1` only and the LAN's secondary resolver would stop answering.
+
+`casper-sync` stops at once if `/etc/casper-sync/settings` is missing or lacks `subdir`, `stack` or `unit`. `sync-host.sh` writes files in path order, so `/etc/casper-sync/settings` lands before `/usr/local/sbin/casper-sync` and a timer run in between still finds it.
 
 `sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.
 

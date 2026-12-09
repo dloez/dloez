@@ -1,0 +1,12 @@
+{
+	admin off
+}
+
+ingest.monitoring.dloez.dev {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy vmauth:8427
+}

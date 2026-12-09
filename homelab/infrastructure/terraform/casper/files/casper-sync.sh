@@ -5,7 +5,7 @@ repo=dloez/dloez
 repo_url=https://github.com/$repo.git
 api=https://api.github.com/repos/$repo
 branch=main
-subdir=homelab/apps/casper
+settings=/etc/casper-sync/settings
 mergers=/etc/casper-sync/allowed-mergers
 pr_grace=900
 state=/var/lib/casper-sync
@@ -81,6 +81,20 @@ print(p["head"]["sha"], p["merged_at"], (p.get("merged_by") or {}).get("login") 
   echo "$source $merged_at"
 }
 
+setting() {
+  local value
+  value=$(sed -n "s/^$1=//p" "$settings" | tail -n 1)
+  if [ -z "$value" ]; then
+    log "$1 is not set in $settings"
+    exit 1
+  fi
+  echo "$value"
+}
+
+subdir=$(setting subdir)
+stack=$(setting stack)
+unit=$(setting unit)
+
 install -d -m 0755 "$state" "$releases"
 if [ ! -d "$git_dir" ]; then
   git init --quiet --bare "$git_dir"
@@ -130,7 +144,7 @@ fi
 release=$releases/$tree
 if [ ! -d "$release" ]; then
   tmp=$(mktemp -d "$releases/.incoming.XXXXXX")
-  git_ archive "$commit" "$subdir" | tar -x -C "$tmp" --strip-components=3
+  git_ archive "$commit" "$subdir" | tar -x -C "$tmp" --strip-components="$(awk -F/ '{print NF}' <<<"$subdir")"
   echo "$commit" > "$tmp/.revision"
   mv "$tmp" "$release"
 fi
@@ -138,7 +152,7 @@ fi
 check=$(mktemp -d)
 trap 'rm -rf "$check"' EXIT
 /usr/local/sbin/casper-render "$release" "$check"
-ln -s /srv/pangolin/secrets "$check/secrets"
+ln -s "$stack/secrets" "$check/secrets"
 if ! docker compose --project-directory "$check" config --quiet ||
   ! find "$check" -name '*.y*ml' -print0 | xargs -0 python3 -c 'import sys, yaml; [list(yaml.safe_load_all(open(f))) for f in sys.argv[1:]]'; then
   log "rejected $commit: the stack does not validate"
@@ -146,15 +160,15 @@ if ! docker compose --project-directory "$check" config --quiet ||
   exit 1
 fi
 
-if [ -n "$previous" ]; then
+if [ -n "$previous" ] && [ -x /usr/local/sbin/casper-db-backup ]; then
   /usr/local/sbin/casper-db-backup
-  if [ -f /srv/pangolin/backup/db.sqlite ]; then
-    cp /srv/pangolin/backup/db.sqlite "/srv/pangolin/backup/db-before-$commit.sqlite"
+  if [ -f "$stack/backup/db.sqlite" ]; then
+    cp "$stack/backup/db.sqlite" "$stack/backup/db-before-$commit.sqlite"
   fi
 fi
 
 in_place=false
-if [ -n "$previous" ] && systemctl is-active --quiet pangolin.service; then
+if [ -n "$previous" ] && [ -x /usr/local/sbin/casper-apply ] && systemctl is-active --quiet "$unit"; then
   in_place=true
 fi
 
@@ -167,7 +181,7 @@ if [ "$in_place" = true ]; then
 fi
 if [ "$status" -eq 3 ]; then
   log "restarting the whole stack"
-  if systemctl restart pangolin.service; then
+  if systemctl restart "$unit"; then
     status=0
   else
     status=1
@@ -178,7 +192,9 @@ if [ "$status" -eq 0 ]; then
   echo "$merged_at" > "$state/merged-at"
   log "deployed $commit"
   find "$releases" -mindepth 1 -maxdepth 1 -not -name "$tree" -not -name "$previous" -exec rm -rf {} +
-  find /srv/pangolin/backup -name 'db-before-*.sqlite' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | xargs -r rm -f
+  if [ -d "$stack/backup" ]; then
+    find "$stack/backup" -name 'db-before-*.sqlite' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- | xargs -r rm -f
+  fi
   exit 0
 fi
 
@@ -187,9 +203,9 @@ echo "$tree" > "$state/rejected"
 if [ -n "$previous" ]; then
   ln -sfn "$releases/$previous" "$state/current.new"
   mv -T "$state/current.new" "$state/current"
-  if ! /usr/local/sbin/casper-apply "$release" "$releases/$previous"; then
+  if ! [ -x /usr/local/sbin/casper-apply ] || ! /usr/local/sbin/casper-apply "$release" "$releases/$previous"; then
     log "rolling back in place did not work; restarting the whole stack on the previous release"
-    systemctl restart pangolin.service || true
+    systemctl restart "$unit" || true
   fi
   log "rolled back to $(cat "$releases/$previous/.revision")"
 fi

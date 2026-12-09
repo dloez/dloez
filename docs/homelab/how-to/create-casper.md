@@ -23,7 +23,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 1. **Create the vault.** In 1Password, create the vault `Homelab - Casper`. Every item below goes in it.
 
-2. **Create the Vultr API key.** In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-iac` that allows every action of the **Instances**, **SSH Keys** and **Firewall** categories and nothing else. Then Users → Add User, **User Type** Service User, named `dloez-casper-iac`, with that policy attached; on its API Access, enable *Any IPv4* and *Any IPv6* in the access control list (CI runs from GitHub's runners) and create an API key without expiry. Save the key in the `password` field of an item `Vultr - IaC`. Check it; the key reaches `curl` through standard input, never a command line:
+2. **Create the Vultr API key.** In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-iac` that allows every action of the **Instances**, **SSH Keys**, **Firewall** and **VPC** categories and nothing else (VPC for the [monitoring server](#create-the-monitoring-server)). Then Users → Add User, **User Type** Service User, named `dloez-casper-iac`, with that policy attached; on its API Access, enable *Any IPv4* and *Any IPv6* in the access control list (CI runs from GitHub's runners) and create an API key without expiry. Save the key in the `password` field of an item `Vultr - IaC`. Check it; the key reaches `curl` through standard input, never a command line:
 
    ```sh
    VK=$(op read "op://Homelab - Casper/Vultr - IaC/password")
@@ -51,7 +51,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 30 resources to add: the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 40 resources to add: the 10 of the monitoring server listed in [Create the monitoring server](#create-the-monitoring-server), and the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` and `apps/casper-monitoring/` must be on `main` before the servers boot, because each server fetches its stack from there. A server built from nothing joins the VPC at deployment, so the hand step for `casper`'s private interface in [Create the monitoring server](#create-the-monitoring-server) is not needed.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -112,6 +112,66 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
 - **The proxy end to end** is checked through `tom` once the connector runs, with the temporary echo server in [expose a service through casper → A temporary echo server](expose-service-through-casper.md#a-temporary-echo-server). Pangolin's *local* sites, which could serve a container on the server itself without a tunnel, are turned off (`disable_local_sites`, see [casper → Host](../explanation/casper.md#host)).
 
+## Create the monitoring server
+
+Add the monitoring server to a `casper` that already runs ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). The same pull request touches `casper` itself (it joins the VPC), so merge it at a quiet moment.
+
+1. **Let the Vultr key manage VPCs.** In Vultr, Manage Organization → Permission Policies, add every action of the **VPC** category to the policy `dloez-casper-iac`. Without it the plan cannot read or create the VPC.
+
+2. **Merge the change that adds the monitoring server**, with `homelab/apps/casper-monitoring/` in the same or an earlier squash-merged pull request. Its `Casper OpenTofu` plan must show 10 resources to add (the VPC `dloez-casper-vpc`, the server `dloez-casper-monitoring-server` in `mad` on `vc2-1c-2gb` with backups off, the firewall group `dloez-casper-monitoring-firewall` with 5 rules, and A and AAAA records for `ingest.monitoring.dloez.dev`), and `vultr_instance.casper` **updated in place** with only `vpc_ids` changing. A replacement fails on `prevent_destroy`; find out why before going on.
+
+3. **Wait for first boot.** cloud-init installs Docker and the host files, then `casper-sync` fetches `apps/casper-monitoring/`, generates the ingest tokens and starts the stack; Caddy then takes a certificate over HTTP-01. From home:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    curl -s -o /dev/null -w '%{http_code}\n' --resolve ingest.monitoring.dloez.dev:443:$MON https://ingest.monitoring.dloez.dev/api/v1/query
+    ```
+
+    `401` means the stack is up with a valid certificate. `--resolve` is needed until the Blocky step below has landed.
+
+4. **Open SSH and copy the ingest token** for `tom` into a new Password item in `Homelab - Tom`, `Monitoring - Tom Ingest Token`, field `password` ([Open SSH temporarily](#open-ssh-temporarily) opens both servers). Copy it through the clipboard so it is never printed (`clip.exe` on WSL, `wl-copy` or `pbcopy` elsewhere), then paste it into the item in 1Password's app:
+
+    ```sh
+    ssh root@$MON 'cat /srv/monitoring/secrets/ingest_token_tom' | clip.exe
+    ```
+
+    `casper`'s token, `ingest_token_casper`, is copied the same way when `casper` starts sending.
+
+5. **Configure `casper`'s private interface** while SSH is open. Vultr configures a VPC's adapter only when it is attached at deployment, and `casper` joined it later. Find its VPC address in Vultr's console (the instance's Settings → VPC Networks), the new interface with `ssh root@$IP ip -br link` (the one with no address), and write a netplan file for it, replacing `<interface>` and `<address>`:
+
+    ```sh
+    ssh root@$IP 'cat > /etc/netplan/60-vpc.yaml && chmod 600 /etc/netplan/60-vpc.yaml && netplan apply' <<'EOF'
+    network:
+      version: 2
+      ethernets:
+        <interface>:
+          addresses: [<address>/24]
+    EOF
+    ```
+
+    Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before Perses and `casper`'s own collector arrive.
+
+6. **Map the name on the LAN.** Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` (from `otofu output`) to `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, in one squash-merged pull request, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)).
+
+7. **Close SSH** with `otofu apply`.
+
+**Verification**, from home once step 6 has landed (before, add `--resolve ingest.monitoring.dloez.dev:443:$MON` to each `curl`), with the token in `T` (`T=$(op read "op://Homelab - Tom/Monitoring - Tom Ingest Token/password")`):
+
+- A write succeeds and reads back; VictoriaMetrics answers new samples after about 30 seconds:
+
+  ```sh
+  printf 'Authorization: Bearer %s' "$T" | curl -s -o /dev/null -w '%{http_code}\n' -H @- https://ingest.monitoring.dloez.dev/api/v1/import/prometheus -d 'monitoring_smoke 1'
+  sleep 30
+  printf 'Authorization: Bearer %s' "$T" | curl -s -H @- 'https://ingest.monitoring.dloez.dev/api/v1/query?query=monitoring_smoke'
+  ```
+
+  Expect `204`, then a result holding `monitoring_smoke`.
+
+- Without the token the answer is `401`: `curl -s -o /dev/null -w '%{http_code}\n' https://ingest.monitoring.dloez.dev/api/v1/query`.
+- From a phone on mobile data, `https://ingest.monitoring.dloez.dev/` does not connect.
+- `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision`.
+- Backups are off on the monitoring server's Backups tab, and `op run --env-file=op.env -- ./sync-host.sh monitoring check` prints `server matches the repo` while SSH is open.
+
 ## Log in over SSH
 
 The private key stays in 1Password. Two ways work from WSL2, where the Linux `op` CLI is signed in by hand and the 1Password desktop app is not integrated:
@@ -126,7 +186,7 @@ The private key stays in 1Password. Two ways work from WSL2, where the Linux `op
 
 ## Open SSH temporarily
 
-SSH is closed by default and is only ever opened from the owner's machine, never from CI, so the allow-list is never applied by CI and any later CI apply closes it (the home IPv4 that the DNS rules need does go through CI, masked: [casper → Firewall](../explanation/casper.md#firewall)). Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again. Pull `main` first: a local apply writes the checkout's outputs into the state, so one from an older checkout puts back an old `managed_files`, and `sync-host.sh check` then reports nothing to push (2026-12-09); with newer resources on `main` it would also try to undo them.
+SSH is closed by default on both servers and is only ever opened from the owner's machine, never from CI, so the allow-list is never applied by CI and any later CI apply closes it (the home IPv4 that the DNS rules need does go through CI, masked: [casper → Firewall](../explanation/casper.md#firewall)). Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again. Pull `main` first: a local apply writes the checkout's outputs into the state, so one from an older checkout puts back an old `managed_files`, and `sync-host.sh check` then reports nothing to push (2026-12-09); with newer resources on `main` it would also try to undo them.
 
 ```sh
 otofu apply -var "ssh_allowed_cidrs=[\"$(curl -s https://ipv4.icanhazip.com)/32\"]"
