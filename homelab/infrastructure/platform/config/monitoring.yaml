@@ -131,3 +131,32 @@ spec:
         alloy:
           mounts:
             dockercontainers: false
+          extraEnv:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+        extraConfig: |-
+          local.file_match "talos_node_logs" {
+            path_targets = [{
+              __path__ = "/var/log/*.log",
+              job      = "integrations/talos",
+              node     = sys.env("NODE_NAME"),
+            }]
+          }
+
+          discovery.relabel "talos_node_logs" {
+            targets = local.file_match.talos_node_logs.targets
+
+            rule {
+              source_labels = ["__path__"]
+              regex         = "/var/log/(.+)\\.log"
+              target_label  = "service"
+            }
+          }
+
+          loki.source.file "talos_node_logs" {
+            targets       = discovery.relabel.talos_node_logs.output
+            tail_from_end = true
+            forward_to    = [loki.write.victorialogs.receiver]
+          }

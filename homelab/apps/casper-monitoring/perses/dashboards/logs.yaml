@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Logs
-    description: "tom's pod logs by namespace, without Blocky's query lines, and its Kubernetes events, from VictoriaLogs."
+    description: "tom's pod logs by namespace, without Blocky's query lines, its Kubernetes events and its Talos node logs, from VictoriaLogs."
   duration: 1h
   refreshInterval: 1m
   variables:
@@ -102,6 +102,45 @@ spec:
                 kind: VictoriaLogsLogQuery
                 spec:
                   query: '{cluster="tom", source="kubernetes-events"}'
+    talosLineRate:
+      kind: Panel
+      spec:
+        display:
+          name: Talos log lines per node and service
+          description: Talos service and kernel log lines per interval, per node and service.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            visual:
+              display: bar
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{cluster="tom", job="integrations/talos"} | stats by (node, service) count() as lines'
+    talosLogs:
+      kind: Panel
+      spec:
+        display:
+          name: Talos node logs
+          description: Talos service and kernel log lines from both nodes, newest first; expand a line for its node and service.
+        plugin:
+          kind: LogsTable
+          spec:
+            allowWrap: true
+            enableDetails: true
+            showTime: true
+        queries:
+          - kind: LogQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsLogQuery
+                spec:
+                  query: '{cluster="tom", job="integrations/talos"}'
   layouts:
     - kind: Grid
       spec:
@@ -141,3 +180,22 @@ spec:
             height: 12
             content:
               $ref: '#/spec/panels/events'
+    - kind: Grid
+      spec:
+        display:
+          title: Talos node logs
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 24
+            height: 6
+            content:
+              $ref: '#/spec/panels/talosLineRate'
+          - x: 0
+            y: 6
+            width: 24
+            height: 14
+            content:
+              $ref: '#/spec/panels/talosLogs'

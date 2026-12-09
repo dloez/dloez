@@ -15,18 +15,33 @@ spec:
       spec:
         display:
           name: Up
-          description: 1 when the last scrape of the component answered.
+          description: Whether the last scrape of each component answered.
         plugin:
           kind: StatChart
           spec:
             calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
         queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: up
+                  query: up{job=~"victoriametrics|victorialogs"}
                   seriesNameFormat: '{{job}}'
     freeDisk:
       kind: Panel

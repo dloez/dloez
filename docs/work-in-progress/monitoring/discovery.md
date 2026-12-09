@@ -61,12 +61,11 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
   - The control plane comes from `clusterMetrics.controlPlane` (scheduler on 10259, controller-manager on 10257, found by pod label), etcd from the `etcd` integration.
   - Longhorn, Flux, Traefik and Blocky are not integrations; they are scraped through `annotationAutodiscovery` (`k8s.grafana.com/scrape`, `…/metrics.portNumber`, and so on), so no Prometheus Operator CRDs are installed.
   - Pod-log stages go in `podLogsViaLoki.extraLogProcessingStages`.
-  - `nodeLogs` reads only journald, which Talos does not have, so Talos node logs need a receiver of our own.
+  - `nodeLogs` reads only journald, which Talos does not have. Talos node logs need no receiver, though: since Talos 1.12 they are files under the node's `/var/log`, which `alloy-logs` tails (checked 2026-12-09, [architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
   - The chart installs the Alloy CRD through `alloy-operator`.
 - **Checked 2026-12-09:** VictoriaLogs v1.55.0 accepts Alloy v1.22.0's `loki.write` protobuf push ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Checked 2026-12-09 (chart 4.6.3):** a destination reads its credentials from an existing Secret (`secret.create: false`), and every image the chart runs has an arm64 build ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Unverified, checked in the task that needs them:**
-  - how Talos's `machine.logging.destinations` reaches an Alloy receiver
   - whether the scheduler and controller-manager need Talos to bind them beyond localhost
 
 ## On `tom`

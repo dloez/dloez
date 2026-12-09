@@ -2,46 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Keep casper's rate limits from throttling Perses
-
-Opening a Perses dashboard at `monitoring.dloez.dev` gave `429`s in some panels (owner, 2026-12-09): every Pangolin router carries `rate-limit` (average 20, burst 60) and `in-flight-limit` (30) from `traefik.additional_middlewares` ([casper → Rate limits](../../homelab/explanation/casper.md#rate-limits)), and a dashboard fires all its panel queries at once.
-
-Decided by the owner (2026-12-09): raise the limits for the `monitoring` resource only, keeping the global ones for every other resource: its own `rate-limit-monitoring` (average 200, burst 500) and `in-flight-limit-monitoring` (100) in place of the global pair, applied through a router of `casper`'s own as the cache's fills are exempted (same failure mode when the resource's ID or name changes). The numbers are a first guess sized for a dashboard's burst of panel queries; adjust if `429`s remain.
-
-**Needs the author:** the `monitoring` resource's Traefik service name on `casper` (`<id>-monitoring-service@http`), which the new router must name as the cache's fill routers name theirs; it is readable only on the server, with SSH open: `docker exec traefik wget -qO- http://127.0.0.1:8080/api/http/services | grep -oE '"name":"[0-9]+-monitoring-service@http"'`. A guessed ID passes every local check yet disables the router on the server.
-
-Build notes from the first pass (2026-12-09): the router needs `badger@http` before the two new middlewares (Perses has no login of its own); `in-flight-limit-monitoring` keeps the global one's `ipStrategy.depth: 0`; priority above Pangolin's 100; `tls` as Pangolin's own router for a `dloez.dev` name, not the `enbraile.vip` routers'; `config.yml` unchanged; check `expose-service-through-casper.md` and `tom-casper-tunnel.md#rate-limits-and-request-size-caps` for staleness.
-
-**Do:**
-- [ ] Add the monitoring-only middlewares and the router that applies them to `monitoring.dloez.dev` in `homelab/apps/casper/config/traefik/dynamic_config.yml` (and `config.yml` if needed), and document them in `casper.md`'s Rate limits section.
-
-**Acceptance:**
-- Claude-run: the gate; a local Traefik with the config answers the other routers with `429` past the global limit and the monitoring router only past its own.
-- Human-run: reloading the Kubernetes and Nodes dashboards several times shows no `429`; another resource still gets `429` past the limit.
-- Reuse: the cache's fill-router exemption.
-- Neighbors: `casper-cache-*` routers in `dynamic_config.yml`.
-- Forbidden: removing the limits from the public apps.
-
-**Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
-
-## Send Talos node logs
-
-Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, since the chart reads only journald ([discovery → Collection](discovery.md#collection)).
-
-**Do:**
-- [ ] Verify Talos 1.14's `machine.logging.destinations` format and an Alloy component that receives it (or VictoriaLogs' own JSON-lines or syslog ingestion directly).
-- [ ] Add the receiver and a Talos patch in `homelab/infrastructure/talos/tom/` for both nodes.
-- [ ] Add a how-to step for applying the patch (`talosctl apply-config`, worker first) and record it in the docs.
-
-**Acceptance:**
-- Claude-run: YAML gate on the manifests; the patch passes `talosctl validate` against a generated config if available locally.
-- Human-run: after applying the patch to `worker1` then `controlplane1`, Perses shows `machined` and `kubelet` lines from both nodes; the nodes stay Ready.
-- Reuse: the existing `*.patch.yaml` files.
-- Neighbors: the Talos patches for `worker1`'s mounts.
-- Forbidden: committing generated node configs.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/infrastructure/talos/tom/`, `docs/homelab/`
-
 ## Scrape Longhorn, with a Storage dashboard
 
 **Do:**
@@ -223,6 +183,26 @@ vmalert and Alertmanager on the monitoring server, rules in git: node down, disk
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
 **After:** Monitor the monitoring server, with a dead-man's switch
+
+## Replace Flux's Discord notifications with monitoring alerts
+
+Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).
+
+**Do:**
+- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
+- [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, and `conventions.md` if it still names the item.
+- [ ] Document the owner's cleanup in the alerts how-to: delete the Flux webhook and channel in Discord and the `Discord - Flux Alerts` item in `Homelab - Tom`, after the merge.
+
+**Acceptance:**
+- Claude-run: the gate; `kubectl kustomize homelab/infrastructure/platform/config`; `git grep -n 'discord-webhook\|Discord - Flux Alerts'` finds nothing outside history-bearing docs.
+- Human-run: suspending a test Kustomization (or breaking one on a branch) for over 10 minutes sends an alert to the homelab alerts channel and its resolution; `flux get alert-providers -A` lists nothing; nothing posts to the old Flux channel.
+- Reuse: the alert entry's vmalert and Alertmanager; the GitOps dashboard.
+- Neighbors: `homelab/clusters/tom/alerts.yaml`.
+- Forbidden: removing Flux's notifications before the replacement alerts fire in a real test.
+
+**Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `docs/general/reference/conventions.md`
+**After:** Alert on the curated rules
+**After:** Scrape Flux, with a GitOps dashboard
 
 ## Draw requests on a world map in Perses
 
