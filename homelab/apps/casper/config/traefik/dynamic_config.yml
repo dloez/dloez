@@ -116,6 +116,15 @@ http:
       tls:
         certResolver: letsencrypt
 
+    casper-cache-dj:
+      rule: 'Host(`dj.enbraile.vip`) && PathPrefix(`/assets/`) && (Method(`GET`) || Method(`HEAD`)) && !Header(`X-Casper-Cache-Fill`, `1`)'
+      service: casper-cache
+      entryPoints:
+        - websecure
+      priority: 200
+      tls:
+        certResolver: letsencrypt
+
     casper-cache-showdown:
       rule: 'Host(`showdown.enbraile.vip`) && !PathPrefix(`/~~`) && !PathPrefix(`/replays/`) && (Method(`GET`) || Method(`HEAD`)) && !Header(`X-Casper-Cache-Fill`, `1`)'
       service: casper-cache
