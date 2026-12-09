@@ -12,10 +12,6 @@ Pangolin 1.27.2 cannot declare either per resource (see [tom and casper → Rate
 
 Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week plan (seven dailies at 03:00, +20% on the plan's price, kept as on-demand backups if the server is deleted) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: whether Simple Backup is really offered on Starter plans and whether its time is UTC (check in the Control Panel at creation), and whether a copy off UpCloud (for example the database to a `sully` bucket) is wanted so one provider's loss does not take the data with it.
 
-### Whole-zone ACME token, or a delegated challenge zone?
-
-`casper`'s Traefik issues its wildcard certificates over DNS-01 with a token that can edit every `enbraile.vip` record, so whoever takes `casper` can move every hostname (2026-12-09; [casper → Certificates](../homelab/explanation/casper.md#certificates)). Choose between keeping that token (built, IP-filtered to `casper`), delegating each `_acme-challenge` name by CNAME to a separate cheap Cloudflare zone the token is limited to, or acme-dns. Delegating changes only the token's zone and one CNAME per wildcard certificate in `dns.tf`; the costs of each are in the linked section.
-
 ## Tasks
 
 ### Drop the certificates of removed hostnames from casper's Traefik
