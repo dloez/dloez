@@ -1,3 +1,4 @@
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -24,9 +25,7 @@ spec:
       data:
         OAUTH_CLIENT_SECRET: '{{ .oauthClientSecret }}'
         S3_ACCESS_KEY_ID: '{{ .keyId }}'
-        S3_SECRET_ACCESS_KEY: '{{ .applicationKey }}'
-        S3_REGION: '{{ .region }}'
-        S3_ENDPOINT: 'https://s3.{{ .region }}.backblazeb2.com'
+        S3_SECRET_ACCESS_KEY: '{{ .secretKey }}'
         SHOWDOWN_LOGIN_KEY: '{{ .showdownLoginKey }}'
         SHOWDOWN_SECRET: '{{ .showdownSecret }}'
         HOME_INTERNAL_SECRET: '{{ .homeInternalSecret }}'
@@ -36,13 +35,10 @@ spec:
         key: Enbraile - Pkmn API/oauth-client-secret
     - secretKey: keyId
       remoteRef:
-        key: Enbraile - Pkmn API/b2-key-id
-    - secretKey: applicationKey
+        key: Enbraile - Pkmn Files/api-key-id
+    - secretKey: secretKey
       remoteRef:
-        key: Enbraile - Pkmn API/b2-application-key
-    - secretKey: region
-      remoteRef:
-        key: Enbraile - Pkmn API/b2-region
+        key: Enbraile - Pkmn Files/api-secret-key
     - secretKey: showdownLoginKey
       remoteRef:
         key: Enbraile - Pkmn API/showdown-login-key
@@ -111,6 +107,12 @@ spec:
               value: 'http://home-api.home.svc.cluster.local:8081'
             - name: S3_BUCKET
               value: 'pkmn-site-enbraile'
+            - name: S3_ENDPOINT
+              value: 'http://pkmn-files.pkmn.svc.cluster.local:9000'
+            - name: S3_PUBLIC_ENDPOINT
+              value: 'https://files.pkmn.enbraile.vip'
+            - name: S3_REGION
+              value: 'us-east-1'
             - name: SHOWDOWN_CLIENT_URL
               value: 'https://showdown.enbraile.vip'
             - name: SHOWDOWN_SERVER_URL
@@ -135,16 +137,6 @@ spec:
                 secretKeyRef:
                   name: pkmn-api-enbraile
                   key: S3_SECRET_ACCESS_KEY
-            - name: S3_REGION
-              valueFrom:
-                secretKeyRef:
-                  name: pkmn-api-enbraile
-                  key: S3_REGION
-            - name: S3_ENDPOINT
-              valueFrom:
-                secretKeyRef:
-                  name: pkmn-api-enbraile
-                  key: S3_ENDPOINT
             - name: SHOWDOWN_LOGIN_KEY
               valueFrom:
                 secretKeyRef:
