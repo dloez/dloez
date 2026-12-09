@@ -120,6 +120,13 @@ spec:
               full-domain: enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: home-api.home.svc.cluster.local
                   port: 8080
@@ -134,6 +141,13 @@ spec:
               full-domain: pkmn.enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: pkmn-web.pkmn.svc.cluster.local
                   port: 8080
@@ -148,6 +162,13 @@ spec:
               full-domain: showdown.enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: showdown-web.showdown.svc.cluster.local
                   port: 8080
@@ -162,6 +183,13 @@ spec:
               full-domain: server.showdown.enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: showdown.showdown.svc.cluster.local
                   port: 8000
@@ -176,6 +204,13 @@ spec:
               full-domain: dj.enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: dj-panel-web.dj.svc.cluster.local
                   port: 8080
@@ -190,6 +225,13 @@ spec:
               full-domain: bot.dj.enbraile.vip
               auth:
                 sso-enabled: false
+              rules:
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
               targets:
                 - hostname: dj.dj.svc.cluster.local
                   port: 8080

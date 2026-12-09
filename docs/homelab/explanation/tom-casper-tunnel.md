@@ -54,7 +54,23 @@ Every public hostname that leads into `tom` is declared in the blueprint in `app
 - **An empty blueprint is `public-resources: {}`.** The chart refuses a `blueprintFile` with empty `blueprintData`, and Pangolin's schema rejects a section that is `null` (a bare `public-resources:`) but accepts an empty map, which applies nothing. Keeping the mount with an empty map means the first resource is one entry, not a chart change.
 - **Targets default to this site.** A target applied from a site's blueprint needs no `site`; it is the site that sent it. Targets name the Service by its full cluster DNS name (`<service>.<namespace>.svc.cluster.local`), which the connector resolves through the pod's DNS.
 - **What it can declare for a public HTTP resource** (schema in `server/lib/blueprints/types.ts`): `name`, `mode: http`, `full-domain`, `enabled`, `ssl`, `host-header`, `tls-server-name`, `forward-identity-headers`, `request-headers` and `response-headers`, `load-balancing-strategy`, `rules` (`allow`, `deny` or `pass`, matching `ip`, `cidr`, `path`, `country`, `country_is_not`, `asn`, `region` or `method`), `auth` (`sso-enabled`, `sso-roles`, `sso-users`, `whitelist-users`, `password`, `pincode`, `basic-auth`, `auto-login-idp`) and per-target `healthcheck` (path, port, interval, timeout, expected status, headers). Maintenance pages and mTLS are Enterprise Edition. Passwords and PINs in a blueprint would be in this public repo, so resources here never use them.
-- **Pangolin's own authentication is off unless a blueprint turns it on.** `sso-enabled` defaults to `false` in the schema, but each resource sets it explicitly so a reader sees it. The `enbraile` APIs do their own authentication; Pangolin's SSO would put a login page in front of `fetch` calls from browsers and Vercel.
+- **Pangolin's own authentication is off unless a blueprint turns it on.** `sso-enabled` defaults to `false` in the schema, but each resource sets it explicitly so a reader sees it. The `enbraile` APIs do their own authentication; Pangolin's SSO would put a login page in front of `fetch` calls from browsers.
+
+## Spain only
+
+**Every resource answers only clients Pangolin places in Spain** (owner, 2026-12-09). The friends are in Spain and nothing outside it calls the APIs from a server: Vercel no longer does, and the callers on `tom` that use a public hostname (the Showdown server's login calls to `https://pkmn.enbraile.vip/api/showdown/`, the owner's voice worker to `bot.dj.enbraile.vip`) leave through the home connection, a Spanish address, as long as GeoLite2 places it in Spain. Each resource in the blueprint carries the same two rules, which Badger checks in order before anything else (`verifySession.ts`, Pangolin 1.27.2):
+
+1. `pass` for `cidr` `172.16.0.0/12`: requests from inside `casper`'s Compose network, which are the nginx cache's fills ([casper → Cache](casper.md#cache)). Badger takes the client from the connection's address (`getRealIP` in Badger v1.8.0), so a fill shows the cache's private address, which has no country and would otherwise be denied. No client on the internet can come from that range. `pass` stops the rules and goes on to the resource's own authentication, where `allow` would skip it, so the rule stays right if a resource ever turns SSO on.
+2. `deny` for `country_is_not` `ES`: everything else Pangolin does not place in Spain, including an address GeoLite2 cannot place at all. The rule depends on the GeoLite2 databases ([casper → GeoIP](casper.md#geoip)): with none, every address is "not ES" and every resource is denied.
+
+What it does not cover:
+
+- **What the cache routers take.** Every `GET` and `HEAD` to `showdown.enbraile.vip` outside `/~~` and `/replays/`, and to `/assets/` on `pkmn.enbraile.vip` and `dj.enbraile.vip`, is answered for any country: a hit is served before Badger, and a miss reaches Pangolin as a fill from the cache's address, which the first rule passes ([casper → Cache](casper.md#cache)). That is the Showdown client and the built assets of `pkmn` and the dj panel, all public; the game server, `server.showdown.enbraile.vip`, and the APIs stay Spain only.
+- **Requests from Cloudflare's addresses.** Badger trusts Cloudflare's published ranges by default (`DisableDefaultCFIPs` is off) and takes the client from their `CF-Connecting-IP` header, so a request sent from a Cloudflare address, such as a Worker, can name a Spanish address and pass.
+- **Pangolin's dashboard.** It is not a resource, so it has no rules; its login limit and CrowdSec cover it ([casper → Host](casper.md#host)).
+- **Friends abroad or on a VPN** are denied. Roaming on a Spanish mobile line usually leaves through the home network in Spain, so it passes. A denied request is in Pangolin's request log as "Dropped by Rule", with its country.
+
+Adding a resource means copying both rules into it; a resource without them answers every country.
 
 ## Rate limits and request size caps
 
@@ -62,7 +78,7 @@ Every public hostname that leads into `tom` is declared in the blueprint in `app
 
 - **`traefik.additional_middlewares` in `apps/casper/config/config.yml`** adds Traefik middlewares, defined in `config/traefik/dynamic_config.yml`, to every resource router Pangolin generates. It is global, not per resource, and it is not set today.
 - **`traefik.rate_limit`** only rate-limits Pangolin's browser gateway (SSH, RDP and VNC in the browser), not HTTP resources.
-- **Resource `rules`** can block by path, method, IP or country, which is access control, not a rate. Country, region and AS rules match only while Pangolin has its GeoLite2 databases ([casper → GeoIP](casper.md#geoip)).
+- **Resource `rules`** can block by path, method, IP or country, which is access control, not a rate; every resource uses them to answer only Spain ([Spain only](#spain-only)).
 - **CrowdSec** already bans abusive clients on every hostname (see [casper → CrowdSec](casper.md#crowdsec)).
 
 So a per-API limit belongs in the API itself on `tom`, and a limit for every public hostname at once would be one change in `apps/casper/` through `additional_middlewares`. Neither is built yet; the backlog tracks it.
