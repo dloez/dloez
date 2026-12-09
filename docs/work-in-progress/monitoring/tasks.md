@@ -4,22 +4,22 @@ Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
 ## Stand up the monitoring server with authenticated ingest
 
-A second Vultr server, `monitoring`, in `casper`'s root, running VictoriaMetrics, VictoriaLogs and vmauth from a Compose stack its own `casper-sync` pulls. `ingest.monitoring.dloez.dev` accepts writes with a bearer token, from the home IPv4 only ([discovery → Placement](discovery.md#placement-and-the-server), [Interfaces](discovery.md#interfaces)).
+A second Vultr server, `monitoring`, in `casper`'s root, running VictoriaMetrics, VictoriaLogs and vmauth from a Compose stack its own `casper-sync` pulls. `ingest.monitoring.dloez.dev` accepts writes with a bearer token, from the home IPv4 only ([discovery → Placement](discovery.md#placement-and-the-server), [Interfaces](discovery.md#interfaces)). `casper-sync` already reads its stack from `/etc/casper-sync/settings`.
 
 **Do:**
-- [ ] Add the `monitoring` instance (`vc2-1c-2gb`, `mad`, backups off, same `prevent_destroy`/`ignore_changes` guard as `casper`'s), its own firewall group (TCP 443 and the ACME port only from `home_ipv4`, or 80 open if HTTP-01 is chosen; SSH from `ssh_allowed_cidrs`; ICMP), a Vultr VPC both servers join, and the `ingest.monitoring.dloez.dev` A/AAAA records in `dloez.dev`.
-- [ ] Make `casper-sync`'s `subdir` a per-server setting written by cloud-init, keeping `homelab/apps/casper` for `casper`.
-- [ ] Add the stack `homelab/apps/casper-monitoring/`: VictoriaMetrics and VictoriaLogs (7-day retention, data under `/srv/monitoring`), vmauth in front with one token per sender, TLS for the ingest name. The tokens are generated on the server like `casper-render`'s secrets, never in git.
-- [ ] Document the server in `casper.md`, `create-casper.md`/`change-casper.md`, the dictionary and `docs/homelab/index.md`.
+- [ ] Add the `monitoring` instance (`vc2-1c-2gb`, `mad`, backups off, same `prevent_destroy`/`ignore_changes` guard as `casper`'s), its own firewall group (TCP 443 only from `home_ipv4`; port 80 open if HTTP-01 is chosen, since TLS-ALPN-01 cannot pass a home-only 443; SSH from `ssh_allowed_cidrs`; ICMP), a Vultr VPC both servers join, and the `ingest.monitoring.dloez.dev` A/AAAA records in `dloez.dev`. Verify in the vultr 2.34.0 provider that adding `vpc_ids` to the existing `vultr_instance.casper` updates in place (a replacement fails on `prevent_destroy`), and whether a running server needs its private interface configured by hand; document that as a human step if so.
+- [ ] Give the monitoring server its own `managed_files` (its settings: `homelab/apps/casper-monitoring`, its stack dir and unit; its own `casper-render`; no `casper-db-backup` or `casper-apply`), its own cloud-init `runcmd`, and make `sync-host.sh` take the server to act on, keeping `casper`'s ACME token step to `casper`.
+- [ ] Add the stack `homelab/apps/casper-monitoring/`: VictoriaMetrics and VictoriaLogs (7-day retention, data under `/srv/monitoring`, ports unpublished), vmauth in front with one bearer token per sender and `401` without one, and TLS for the ingest name (open-source vmauth does no ACME, so check its docs and put a terminator in front if needed). The tokens are generated on the server by its `casper-render`, never in git; document where the owner reads one to copy it.
+- [ ] Document the server in `casper.md`, `create-casper.md`/`change-casper.md`, the dictionary and `docs/homelab/index.md`; add the stack's compose check to root `CLAUDE.md`'s checks table; extend `homelab/CLAUDE.md`'s `apps/casper/` rule (no secrets, squash-merge only) to `apps/casper-monitoring/`.
 
 **Acceptance:**
-- Claude-run: `tofu fmt -check -recursive homelab/infrastructure/terraform` and `tofu init -backend=false && tofu validate` in `casper`; casper shellcheck; `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`; `grep -n subdir homelab/infrastructure/terraform/casper/files/casper-sync.sh` shows no hard-coded path.
-- Human-run: after the `Casper OpenTofu` apply, from home `curl -s -H "Authorization: Bearer <token>" https://ingest.monitoring.dloez.dev/api/v1/import/prometheus -d 'monitoring_smoke 1'` succeeds and `…/api/v1/query?query=monitoring_smoke` returns it; without the token the answer is `401`; from a phone on mobile data the name does not connect; `casper`'s Pangolin keeps serving throughout.
-- Reuse: `vultr.tf`'s firewall locals and instance guard, `files/cloud-init.yaml.tftpl`, `casper-sync`/`casper-render`/`casper-apply`.
+- Claude-run: `tofu fmt -check -recursive homelab/infrastructure/terraform` and `tofu init -backend=false && tofu validate` in `casper`; casper shellcheck; `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`.
+- Human-run: the `Casper OpenTofu` plan updates `vultr_instance.casper` in place and creates the rest; after the apply, from home `curl -s -H "Authorization: Bearer <token>" https://ingest.monitoring.dloez.dev/api/v1/import/prometheus -d 'monitoring_smoke 1'` succeeds and `…/api/v1/query?query=monitoring_smoke` returns it; without the token the answer is `401`; from a phone on mobile data the name does not connect; `casper`'s Pangolin keeps serving throughout. Also, for the landed per-server settings: `sync-host.sh check` lists `/etc/casper-sync/settings`, and a squash-merged `apps/casper/` change still deploys in place.
+- Reuse: `vultr.tf`'s firewall locals and instance guard, `files/cloud-init.yaml.tftpl`, `casper-sync`/`casper-render`, `/etc/casper-sync/settings`.
 - Neighbors: `casper`'s own instance and stack.
 - Forbidden: a secret or token in git; a UI port open to the internet; Vultr backups on; a second OpenTofu root.
 
-**Touches:** `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `CLAUDE.md`
+**Touches:** `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `CLAUDE.md`, `homelab/CLAUDE.md`
 
 ## Reach Perses through Pangolin at monitoring.dloez.dev
 

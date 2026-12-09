@@ -6,7 +6,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
 | Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
-| Host files: `casper-sync`, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
+| Host files: `casper-sync` and its settings, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/`, and `local.sync_settings` in `main.tf` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
 
 ## Prerequisites
@@ -57,6 +57,8 @@ Host files are written by cloud-init only when a server is created, and `user_da
 4. Close SSH with `otofu apply`.
 
 A stack change in `apps/casper/` that needs a host-file change, such as a Compose file reading a variable `casper-render` writes into `/srv/pangolin/.env`, goes in a second pull request, merged only after `sync-host.sh check` prints `server matches the repo`: `casper-sync` deploys `main` within five minutes of a merge, with whatever host files the server has, and an old `casper-render` writes no `.env`, so Blocky would publish port 53 on `127.0.0.1` only and the LAN's secondary resolver would stop answering.
+
+`casper-sync` stops at once if `/etc/casper-sync/settings` is missing or lacks `subdir`, `stack` or `unit`. `sync-host.sh` writes files in path order, so `/etc/casper-sync/settings` lands before `/usr/local/sbin/casper-sync` and a timer run in between still finds it.
 
 `sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.
 

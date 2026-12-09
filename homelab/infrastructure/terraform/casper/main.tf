@@ -1,4 +1,10 @@
 locals {
+  sync_settings = join("", [for key, value in {
+    subdir = "homelab/apps/casper"
+    stack  = "/srv/pangolin"
+    unit   = "pangolin.service"
+  } : "${key}=${value}\n"])
+
   managed_files = {
     "/usr/local/sbin/casper-render"                = { mode = "0755", content = file("${path.module}/files/casper-render.sh") }
     "/usr/local/sbin/casper-apply"                 = { mode = "0755", content = file("${path.module}/files/casper-apply.sh") }
@@ -6,6 +12,7 @@ locals {
     "/usr/local/sbin/casper-db-backup"             = { mode = "0755", content = file("${path.module}/files/casper-db-backup.sh") }
     "/usr/local/sbin/casper-geoip"                 = { mode = "0755", content = file("${path.module}/files/casper-geoip.sh") }
     "/etc/casper-sync/allowed-mergers"             = { mode = "0644", content = file("${path.module}/files/allowed-mergers") }
+    "/etc/casper-sync/settings"                    = { mode = "0644", content = local.sync_settings }
     "/etc/systemd/system/pangolin.service"         = { mode = "0644", content = file("${path.module}/files/pangolin.service") }
     "/etc/systemd/system/casper-sync.service"      = { mode = "0644", content = file("${path.module}/files/casper-sync.service") }
     "/etc/systemd/system/casper-sync.timer"        = { mode = "0644", content = file("${path.module}/files/casper-sync.timer") }
