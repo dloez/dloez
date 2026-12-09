@@ -9,6 +9,7 @@ ConditionPathExists=/var/lib/casper-sync/current
 Type=oneshot
 RemainAfterExit=yes
 ExecStartPre=/usr/local/sbin/casper-render /var/lib/casper-sync/current /srv/pangolin
+ExecStartPre=-/usr/local/sbin/casper-geoip --if-missing
 WorkingDirectory=/srv/pangolin
 ExecStart=/usr/bin/docker compose up --detach --wait --wait-timeout 300 --remove-orphans
 ExecStop=/usr/bin/docker compose down

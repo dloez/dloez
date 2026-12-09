@@ -6,7 +6,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
 | Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
-| Host files: `casper-sync`, `casper-apply`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
+| Host files: `casper-sync`, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
 
 ## Prerequisites
@@ -47,7 +47,7 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 1. Merge the change and let the workflow apply it (it updates the `managed_files` output, nothing else).
 2. Open SSH from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-3. See what differs, then push it; `apply` writes the files, applies the kernel settings (`sysctl --system`), loads `wireguard`, reloads Docker so `live-restore` is on, then restarts it (the containers keep running; the log limits are read only at start), reloads systemd, and restarts the stack, so the recreated containers get the log limits. On WSL, prefix both with `SSH=ssh.exe` ([create casper → Log in over SSH](create-casper.md#log-in-over-ssh)):
+3. See what differs, then push it; `apply` writes the files, applies the kernel settings (`sysctl --system`), loads `wireguard`, reloads Docker so `live-restore` is on, then restarts it (the containers keep running; the log limits are read only at start), reloads systemd, enables the timers (`casper-db-backup`, `casper-sync`, `casper-geoip`), and restarts the stack, so the recreated containers get the log limits; that restart fetches the GeoLite2 databases if they are not there yet ([casper → GeoIP](../explanation/casper.md#geoip)). It takes the whole stack down for about a minute and drops every WebSocket, so run it when nobody is connected. On WSL, prefix both with `SSH=ssh.exe` ([create casper → Log in over SSH](create-casper.md#log-in-over-ssh)):
 
    ```sh
    op run --env-file=op.env -- ./sync-host.sh check

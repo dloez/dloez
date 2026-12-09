@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the GeoLite2 databases every Wednesday night
+
+[Timer]
+OnCalendar=Wed *-*-* 03:30:00 UTC
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

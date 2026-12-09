@@ -68,4 +68,4 @@ if [ "$drift" -eq 0 ]; then
   exit 0
 fi
 
-"$ssh_cmd" "$host" "sysctl --quiet --system && modprobe wireguard && systemctl reload docker && systemctl restart docker && systemctl daemon-reload && systemctl enable --now casper-db-backup.timer casper-sync.timer && systemctl restart pangolin.service && cd /srv/pangolin && docker compose ps"
+"$ssh_cmd" "$host" "sysctl --quiet --system && modprobe wireguard && systemctl reload docker && systemctl restart docker && systemctl daemon-reload && systemctl enable --now casper-db-backup.timer casper-sync.timer casper-geoip.timer && systemctl restart pangolin.service && cd /srv/pangolin && docker compose ps"
