@@ -158,7 +158,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_response_total{job="blocky"}[5m]))
+                  query: sum(rate(blocky_response_total{job="blocky",cluster="tom"}[5m]))
     blockyBlockedShare:
       kind: Panel
       spec:
@@ -178,7 +178,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: (sum(rate(blocky_response_total{job="blocky",response_type="BLOCKED"}[1h])) or vector(0)) / sum(rate(blocky_response_total{job="blocky"}[1h]))
+                  query: (sum(rate(blocky_response_total{job="blocky",cluster="tom",response_type="BLOCKED"}[1h])) or vector(0)) / sum(rate(blocky_response_total{job="blocky",cluster="tom"}[1h]))
     blockyCacheHitRatio:
       kind: Panel
       spec:
@@ -198,7 +198,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_cache_hits_total{job="blocky"}[1h])) / (sum(rate(blocky_cache_hits_total{job="blocky"}[1h])) + sum(rate(blocky_cache_misses_total{job="blocky"}[1h])))
+                  query: sum(rate(blocky_cache_hits_total{job="blocky",cluster="tom"}[1h])) / (sum(rate(blocky_cache_hits_total{job="blocky",cluster="tom"}[1h])) + sum(rate(blocky_cache_misses_total{job="blocky",cluster="tom"}[1h])))
     blockyErrors:
       kind: Panel
       spec:
@@ -224,7 +224,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(increase(blocky_error_total{job="blocky"}[1h])) or vector(0)
+                  query: sum(increase(blocky_error_total{job="blocky",cluster="tom"}[1h])) or vector(0)
     blockyListAge:
       kind: Panel
       spec:
@@ -252,7 +252,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: (time() - max(blocky_last_list_group_refresh_timestamp_seconds{job="blocky"})) / 3600
+                  query: (time() - max(blocky_last_list_group_refresh_timestamp_seconds{job="blocky",cluster="tom"})) / 3600
     blockyResponsesByType:
       kind: Panel
       spec:
@@ -270,7 +270,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (response_type) (rate(blocky_response_total{job="blocky"}[5m]))
+                  query: sum by (response_type) (rate(blocky_response_total{job="blocky",cluster="tom"}[5m]))
                   seriesNameFormat: '{{response_type}}'
     blockyBlocksByList:
       kind: Panel
@@ -289,7 +289,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (reason) (rate(blocky_response_total{job="blocky",response_type="BLOCKED"}[5m]))
+                  query: sum by (reason) (rate(blocky_response_total{job="blocky",cluster="tom",response_type="BLOCKED"}[5m]))
                   seriesNameFormat: '{{reason}}'
     blockyCache:
       kind: Panel
@@ -308,14 +308,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_cache_hits_total{job="blocky"}[5m])) or vector(0)
+                  query: sum(rate(blocky_cache_hits_total{job="blocky",cluster="tom"}[5m])) or vector(0)
                   seriesNameFormat: hits
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_cache_misses_total{job="blocky"}[5m])) or vector(0)
+                  query: sum(rate(blocky_cache_misses_total{job="blocky",cluster="tom"}[5m])) or vector(0)
                   seriesNameFormat: misses
     blockyResponseCodes:
       kind: Panel
@@ -334,7 +334,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (response_code) (rate(blocky_response_total{job="blocky"}[5m]))
+                  query: sum by (response_code) (rate(blocky_response_total{job="blocky",cluster="tom"}[5m]))
                   seriesNameFormat: '{{response_code}}'
     blockyLatency:
       kind: Panel
@@ -356,7 +356,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: histogram_quantile(0.95, sum by (response_type, le) (rate(blocky_request_duration_seconds_bucket{job="blocky"}[5m])))
+                  query: histogram_quantile(0.95, sum by (response_type, le) (rate(blocky_request_duration_seconds_bucket{job="blocky",cluster="tom"}[5m])))
                   seriesNameFormat: '{{response_type}}'
     blockyDenylist:
       kind: Panel
@@ -377,7 +377,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (group) (blocky_denylist_cache_entries{job="blocky"})
+                  query: sum by (group) (blocky_denylist_cache_entries{job="blocky",cluster="tom"})
                   seriesNameFormat: '{{group}}'
   layouts:
     - kind: Grid
