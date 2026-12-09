@@ -28,7 +28,7 @@ The control-plane entry left kube-proxy out because Talos binds its metrics to l
 
 **Acceptance:**
 - Claude-run: the gate; `helm template` of the chart renders the kube-proxy scrape; the patch validates against a generated v1alpha1 config as the control-plane entry did.
-- Human-run: after the `apply-config` on `controlplane1` (and any worker apply the check found), `up{job=~".*kube-proxy.*"}` is 1 for both nodes and Services keep resolving (`kubectl -n blocky get endpoints`, a request to a LAN app).
+- Human-run: after applying the config per [change a node's Talos config](../../homelab/how-to/change-talos-config.md) on `controlplane1` (and any worker apply the check found), `up{job=~".*kube-proxy.*"}` is 1 for both nodes and Services keep resolving (`kubectl -n blocky get endpoints`, a request to a LAN app).
 - Reuse: the control-plane entry's patch and `clusterMetrics.controlPlane`.
 - Neighbors: the `controlPlane` block in `monitoring.yaml`.
 - Forbidden: binding kube-proxy's metrics on an address reachable outside the LAN.

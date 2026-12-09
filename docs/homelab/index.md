@@ -55,6 +55,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Talos upgrades](explanation/talos-upgrades.md) | Explanation | Why upgrades target proven releases, and why a failed CM5 upgrade cannot fall back by itself (2026-12-07 incident). |
 | [Bootstrap the cluster](how-to/bootstrap-cluster.md) | How-to | Bring `tom` up from bare Talos nodes to a reconciling Flux install. |
 | [Upgrade Talos](how-to/upgrade-talos.md) | How-to | Move both nodes to a newer yama6a build, worker first. |
+| [Change a node's Talos config](how-to/change-talos-config.md) | How-to | Regenerate the node configs from the patches (1.13 contract), dry-run and apply them. |
 | [Recover a failed Talos upgrade](how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous build offline, keeping its config and etcd. |
 | [casper](explanation/casper.md) | Explanation | Why `casper` exists, its layout, credentials, backups, pull-based stack deploys and public CI. |
 | [Create casper](how-to/create-casper.md) | How-to | Build `casper` from nothing and hand it to GitHub Actions; add the monitoring server. |

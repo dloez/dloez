@@ -31,6 +31,7 @@
 - [Talos upgrades](../docs/homelab/explanation/talos-upgrades.md)
 - [Bootstrap the cluster](../docs/homelab/how-to/bootstrap-cluster.md)
 - [Upgrade Talos](../docs/homelab/how-to/upgrade-talos.md)
+- [Change a node's Talos config](../docs/homelab/how-to/change-talos-config.md)
 - [Recover a failed Talos upgrade](../docs/homelab/how-to/recover-failed-talos-upgrade.md)
 - [casper](../docs/homelab/explanation/casper.md)
 - [Create casper](../docs/homelab/how-to/create-casper.md)

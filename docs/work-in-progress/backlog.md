@@ -30,10 +30,6 @@ Bucket names, B2 regions and endpoints are stored twice or inconsistently (2026-
 
 The `setup` container of `pkmn/pkmn-files` (`/setup/setup.sh` in the silo image) was OOM-killed once on 2026-12-09 at 12:14 UTC against its 128Mi limit (request 16Mi). Read its peak the same way (`container="setup"`, `namespace="pkmn"`), then size the limit above it (likely 256Mi) and the request at typical usage in `homelab/apps/tom/pkmn-files.yaml`. Acceptance: a week with no `OOMKilled` for it on the Kubernetes dashboard.
 
-### Make the Talos bootstrap config generate valid configs again
-
-`docs/homelab/how-to/bootstrap-cluster.md` step 3 runs `talosctl gen config tom … --talos-version 1.14` with the repo's patches, but Talos 1.14's contract emits the newer multi-document config (`UnattendedInstallConfig`, `ResolverConfig`, `KubeNetworkConfig`, `KubeFlannelCNIConfig`, `KubeSchedulerConfig`, `KubeControllerManagerConfig`, …), which rejects the patches' v1alpha1 fields: `talosctl validate --mode metal` on the generated `controlplane.yaml` fails with 4 errors at `d1b5fe3`'s patches (`.machine.install`, `.machine.network.nameservers`, `cluster.network` twice) and 6 once `controlplane1.patch.yaml` sets `cluster.scheduler` and `cluster.controllerManager` (checked 2026-12-09 with talosctl v1.14.5). The live nodes run a v1alpha1-only config (Talos 1.13's contract), against which the patches validate. Either generate with `--talos-version 1.13` and say why, or move the patches to the new documents (and reconcile with architecture.md's note that `KubeFlannelCNIConfig` is not used). Acceptance: the how-to's command produces configs that `talosctl validate --mode metal` accepts; the architecture.md Monitoring bullet on the control-plane patch still holds.
-
 ## Ideas
 
 ### Homelab SSO with Zitadel Cloud
