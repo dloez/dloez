@@ -8,8 +8,13 @@ resources:
   - pangolin.yaml
   - home.yaml
   - pkmn.yaml
+  - pkmn-files.yaml
 configMapGenerator:
   - name: blocky-config
     namespace: blocky
     files:
       - config.yml=blocky-config.yaml
+  - name: pkmn-files-setup
+    namespace: pkmn
+    files:
+      - setup.sh=pkmn-files-setup.sh
