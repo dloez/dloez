@@ -2,6 +2,24 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
+## Keep casper's rate limits from throttling Perses
+
+Opening a Perses dashboard at `monitoring.dloez.dev` gave `429`s in some panels (owner, 2026-12-09): every Pangolin router carries `rate-limit` (average 20, burst 60) and `in-flight-limit` (30) from `traefik.additional_middlewares` ([casper → Rate limits](../../homelab/explanation/casper.md#rate-limits)), and a dashboard fires all its panel queries at once.
+
+**Needs the author:** exempt the `monitoring` resource from both limits (recommended: it is behind Pangolin's SSO and used by the owner alone, so the limits protect nothing there; exempted through a router of `casper`'s own as the cache's fills are, with the same failure mode when the resource's ID or name changes), raise the global numbers for every resource, or accept retries?
+
+**Do:**
+- [ ] Apply the decision in `homelab/apps/casper/config/traefik/dynamic_config.yml` (and `config.yml` if needed), and document it in `casper.md`'s Rate limits section.
+
+**Acceptance:**
+- Claude-run: the gate; a local Traefik with the config answers the limited routers with `429` past the limit and the monitoring router without.
+- Human-run: reloading the Kubernetes and Nodes dashboards several times shows no `429`; another resource still gets `429` past the limit.
+- Reuse: the cache's fill-router exemption.
+- Neighbors: `casper-cache-*` routers in `dynamic_config.yml`.
+- Forbidden: removing the limits from the public apps.
+
+**Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
+
 ## Map the ingest name on the LAN
 
 Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
