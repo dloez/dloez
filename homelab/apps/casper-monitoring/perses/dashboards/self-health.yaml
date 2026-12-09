@@ -502,13 +502,13 @@ spec:
         items:
           - x: 0
             y: 0
-            width: 12
+            width: 20
             height: 4
             content:
               $ref: '#/spec/panels/up'
-          - x: 12
+          - x: 20
             y: 0
-            width: 12
+            width: 4
             height: 4
             content:
               $ref: '#/spec/panels/freeDisk'
