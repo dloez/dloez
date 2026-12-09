@@ -2,22 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Keep casper's Traefik out of the LAN Edge dashboard
-
-Since `casper`'s collector sends its Traefik as `job="traefik"`, the same job `tom`'s Traefik is scraped under, every Traefik panel on `lan-edge.yaml` (which selects only `job="traefik"`) adds `casper`'s public traffic to `tom`'s LAN traffic.
-
-**Do:**
-- [ ] Add `cluster="tom"` to each `traefik_*` selector in `perses/dashboards/lan-edge.yaml` (`tom`'s series carry the chart's `cluster` label; `casper`'s carry `location="casper"` instead), and check the other `tom` dashboards for selectors `casper`'s jobs now also match (`integrations/cadvisor`, `integrations/unix`, `integrations/alloy`).
-
-**Acceptance:**
-- Claude-run: `percli lint` as in change casper → Change the monitoring stack; the stack gate.
-- Human-run: LAN Edge's Traefik routers list only `tom`'s HTTPRoutes.
-- Reuse: the `location="casper"` selectors in `public-edge.yaml`.
-- Neighbors: `homelab/apps/casper-monitoring/perses/dashboards/lan-edge.yaml`.
-- Forbidden: relabelling `casper`'s job names.
-
-**Touches:** `homelab/apps/casper-monitoring/perses/dashboards/`, `docs/homelab/explanation/casper.md`
-
 ## Monitor the monitoring server, with a dead-man's switch
 
 **Do:**
