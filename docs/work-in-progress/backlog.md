@@ -14,6 +14,10 @@ Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week p
 
 ## Tasks
 
+### Point Pangolin at the GeoLite2 databases
+
+Second step of [casper → GeoIP](../homelab/explanation/casper.md#geoip). Do it only after the pull request that added `casper-geoip` is merged, applied, and pushed to the server with `sync-host.sh apply`, and `ssh root@$IP 'ls -l /srv/pangolin/config/GeoLite2-*.mmdb'` shows both files: Pangolin does not start when a path it is given is missing. Then add `maxmind_db_path: './config/GeoLite2-Country.mmdb'` and `maxmind_asn_path: './config/GeoLite2-ASN.mmdb'` under `server` in `homelab/apps/casper/config/config.yml` and squash-merge it, when nobody is connected, like any [stack change](../homelab/how-to/change-casper.md#change-the-stack); it restarts `pangolin` alone. Check that new requests show a country in Pangolin's request log, then delete this entry.
+
 ### Drop the certificates of removed hostnames from casper's Traefik
 
 The `enbraile` staging names `api-staging.enbraile.vip`, `api-staging.pkmn.enbraile.vip` and `staging.pkmn.enbraile.vip` went on 2026-12-08 (their resources deleted in Pangolin, so they answer 404), but Traefik still serves their certificates; drop them in the same session. `casper-test.enbraile.vip` is gone, but its Let's Encrypt certificate (valid until 2027-03-07) stays in `/srv/pangolin/config/letsencrypt/acme.json`, and Traefik will try to renew it from about 2027-02-05. With the wildcard `*.enbraile.vip` (2026-12-08) the name resolves to casper again, so a renewal may succeed and keep an unused certificate alive, or fail HTTP-01 daily if Traefik does not answer the challenge for a name with no router; either way it should go. Next time SSH is open, and before 2027-02-05, drop it with the script in [Expose a service through casper → Remove a hostname](../homelab/how-to/expose-service-through-casper.md#remove-a-hostname) (step 5, hostname `casper-test.enbraile.vip`).
