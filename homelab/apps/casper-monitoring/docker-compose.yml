@@ -84,6 +84,47 @@ services:
       - ./data/perses:/perses
     tmpfs:
       - /etc/perses/plugins
+    networks:
+      - default
+      - ui
+
+  pangolin-site:
+    image: docker.io/fosrl/pangolin-cli:0.23.0@sha256:43f786362db1cd4ad60fc46a48c4a62f9bd1f7cc9924902bddd207195f8ba18a
+    container_name: pangolin-site
+    restart: unless-stopped
+    init: true
+    user: '0:0'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$$SITE_ID" ] || [ -z "$$SITE_SECRET" ]; then
+          echo "no site credentials in secrets/pangolin-site.env; idling" >&2
+          exec sleep 2147483647
+        fi
+        exec pangolin-cli up site
+    env_file:
+      - path: ./secrets/pangolin-site.env
+        required: false
+    environment:
+      PANGOLIN_ENDPOINT: https://pangolin.dloez.dev
+      LOG_LEVEL: INFO
+      CONFIG_FILE: /var/lib/pangolin/config.json
+      DISABLE_CLIENTS: 'true'
+      DISABLE_SSH: 'true'
+      BLUEPRINT_FILE: /etc/pangolin/blueprint/blueprint.yaml
+    volumes:
+      - ./config/pangolin:/etc/pangolin/blueprint:ro
+    tmpfs:
+      - /var/lib/pangolin
+      - /tmp
+    networks:
+      - ui
 
   caddy:
     image: docker.io/library/caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
@@ -111,3 +152,6 @@ networks:
     driver: bridge
     name: monitoring
     enable_ipv6: true
+  ui:
+    driver: bridge
+    name: monitoring-ui

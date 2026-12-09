@@ -5,7 +5,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| The monitoring server's stack: Compose, images, Caddy, vmauth, VictoriaMetrics and Perses config, Perses' datasources and dashboards | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
+| The monitoring server's stack: Compose, images, Caddy, vmauth, VictoriaMetrics and Perses config, Perses' datasources and dashboards, its Pangolin site's blueprint | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
 | Infrastructure: hostnames, server plans, firewalls, the VPC | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync` and its settings, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/`, and `local.sync_settings` in `main.tf` (the monitoring server's: `local.monitoring_managed_files` and `local.monitoring_sync_settings` in `monitoring.tf`) | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
@@ -38,11 +38,11 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
    It prints `your resources look good`.
 3. **Squash-merge** it, as for `apps/casper/`. The monitoring server has no `casper-apply`, so every deploy restarts the whole stack: ingest is down for under a minute, and senders retry. A dashboard change deploys the same way: Perses provisions `perses/` again when it restarts.
 4. Check from home that ingest still answers `401` without a token ([create casper → Create the monitoring server](create-casper.md#create-the-monitoring-server), Verification). If it does not after ten minutes, open SSH and read `journalctl -u casper-sync` on the monitoring server.
-5. For a dashboard change, look at it. Perses publishes no port, so with SSH open ([Open SSH temporarily](create-casper.md#open-ssh-temporarily)) tunnel to its container address and open `http://localhost:8080`:
+5. For a dashboard change, look at it at `https://monitoring.dloez.dev`, behind Pangolin's login ([create casper → Reach Perses through Pangolin](create-casper.md#reach-perses-through-pangolin)). When Pangolin or the site is down, with SSH open ([Open SSH temporarily](create-casper.md#open-ssh-temporarily)) tunnel to Perses' address on the `monitoring` network and open `http://localhost:8080`:
 
    ```sh
    MON=$(otofu output -raw monitoring_ipv4)   # in homelab/infrastructure/terraform/casper
-   PERSES=$(ssh root@$MON "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' perses")
+   PERSES=$(ssh root@$MON "docker inspect -f '{{(index .NetworkSettings.Networks \"monitoring\").IPAddress}}' perses")
    ssh -N -L 8080:$PERSES:8080 root@$MON
    ```
 

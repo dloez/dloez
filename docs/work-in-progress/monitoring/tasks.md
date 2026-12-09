@@ -4,7 +4,7 @@ Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
 ## Map the ingest name on the LAN
 
-Both Blockies answer every `dloez.dev` name without its own mapping with `192.168.1.19`, so `tom` cannot reach `ingest.monitoring.dloez.dev` until it is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
+Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
 
 **Needs the author:** the monitoring server's public IPv4 and IPv6 (`otofu output monitoring_ipv4` / `monitoring_ipv6`), which exist only after the `Casper OpenTofu` apply of the monitoring server.
 
@@ -19,26 +19,6 @@ Both Blockies answer every `dloez.dev` name without its own mapping with `192.16
 - Forbidden: a public `*.dloez.dev` record.
 
 **Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
-
-## Reach Perses through Pangolin at monitoring.dloez.dev
-
-The owner reaches Perses, and vmui, through a Pangolin resource with SSO on ([discovery → Interfaces](discovery.md#interfaces)).
-
-Decided by the owner (2026-12-09): Pangolin reaches the monitoring server through a `pangolin-cli` connector on it, a second site named `monitoring` with its blueprint in `homelab/apps/casper-monitoring/`, keeping `disable_local_sites: true`; its site ID and secret are issued by Pangolin and copied to the server once by the owner (never in git), and its tunnel dials `pangolin.dloez.dev` publicly. The name is `monitoring.dloez.dev`, made valid by adding `domain2: { base_domain: 'dloez.dev' }` to `homelab/apps/casper/config/config.yml` (accepted cost: the admin login can claim any `dloez.dev` name on `casper`; public resolution still needs a record in `dns.tf`). Both Blocky configs map the name so the LAN does not reach `tom`'s Traefik.
-
-**Do:**
-- [ ] Add the `pangolin-cli` connector to the monitoring stack (site credentials from a file the owner places once, documented in `create-casper.md`), its blueprint with the `monitoring.dloez.dev` resource (SSO on) targeting Perses, and vmui behind it if it fits.
-- [ ] Add `domain2: dloez.dev` to `casper`'s `config.yml`, the `monitoring.dloez.dev` record in `dns.tf`, and the name in both Blocky configs' `customDNS.mapping`.
-- [ ] Document the second site in `tom-casper-tunnel.md`/`casper.md` and the human steps (create the site in Pangolin, copy its ID and secret).
-
-**Acceptance:**
-- Claude-run: the gate.
-- Human-run: opening `https://monitoring.dloez.dev` from mobile data asks for the Pangolin login, then shows Perses with the self-health dashboard drawing data; from the LAN the same name works; the monitoring server's firewall still has no public UI port.
-- Reuse: the blueprint/resource pattern in [expose a service through casper](../../homelab/how-to/expose-service-through-casper.md).
-- Neighbors: the `pangolin.dloez.dev` dashboard name handling in `casper.md`.
-- Forbidden: Perses' native login as the only gate; a UI port on the public interface.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `homelab/apps/casper/`, `homelab/apps/tom/blocky-config.yaml`, `homelab/infrastructure/terraform/casper/dns.tf`, `docs/homelab/`
 
 ## Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
