@@ -26,10 +26,6 @@ Bucket names, B2 regions and endpoints are stored twice or inconsistently (2026-
 
 `dj-data` (the dj bot's SQLite, 1 Gi) is the last volume on the unencrypted `longhorn-single-replica`, so its backups in `sully` are readable with the bucket's key ([architecture → Storage](../homelab/explanation/architecture.md#storage)). Longhorn cannot encrypt a volume in place: create a new PVC on `longhorn-encrypted`, scale the bot to 0, copy `/data` (including `dj.db-wal`) with a one-off pod mounting both volumes, point `homelab/apps/tom/dj.yaml` at the new claim, scale back up, check the bot, and only then delete the old PVC; its last backup in `sully` stays as a fallback until it ages out. Expect a few minutes of bot downtime. Afterwards `longhorn-single-replica` holds nothing and can be removed, and the architecture and dictionary entries for it updated.
 
-### Bring `pkmn-site-enbraile` under `sully`, or replace it
-
-Once the pkmn API points at its own store on `tom` (#94), the site's files live in `pkmn-files`, so the likely answer is neither: keep the bucket untouched as the move's last copy for a while, then empty and retire it with its key. The `enbraile` pkmn site's production bucket, `pkmn-site-enbraile`, was made by hand before `sully` existed and breaks the [naming convention](../general/reference/conventions.md#resource-names). `sully` only reads it to restrict `dloez-tom-pkmn-site` to it ([sully → Buckets](../homelab/explanation/sully.md#buckets)). After the `enbraile` cutover of home and pkmn to `tom`, decide: import it into `sully` as it is (with `prevent_destroy`, its CORS rule for `https://pkmn.enbraile.vip` and a lifecycle rule that deletes hidden versions, since the site's deletes only hide files), or copy it to a new `dloez-tom-pkmn-site` bucket and switch the key and `S3_BUCKET` in `homelab/apps/tom/pkmn.yaml`. The `enbraile` repo's later entry that moves pkmn's files to a bucket store on `tom` may make the question moot; decide with it in view. The owner's call (2026-12-08).
-
 ## Ideas
 
 ### Homelab SSO with Zitadel Cloud

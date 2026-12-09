@@ -4,7 +4,7 @@ Why the homelab has a second location, `casper`, beside the `tom` cluster, and w
 
 ## Why a VPS front door
 
-The `enbraile` apps are moving their APIs, Postgres and buckets off Vercel, Neon and B2 onto `tom`, and the friends' browsers must reach those APIs on `*.enbraile.vip` hostnames; Vercel no longer calls them (2026-12-09). Every other way of getting there is ruled out:
+The `enbraile` apps moved their APIs, databases and pkmn's files off Vercel, Neon and B2 onto `tom` (2026-12-08 and 09), and the friends' browsers must reach those APIs on `*.enbraile.vip` hostnames; Vercel no longer calls them (2026-12-09). Every other way of getting there is ruled out:
 
 - **The home network is never exposed.** No router port forward, and the home IP stays private.
 - **No Cloudflare proxy or Tunnel.** Spanish ISPs block Cloudflare's IPs, and other shared CDNs, during LaLiga matches. This is the same reason every `enbraile.vip` record is DNS-only (see [architecture → DNS records](architecture.md#dns-records)).
