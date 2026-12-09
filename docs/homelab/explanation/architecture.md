@@ -28,14 +28,14 @@ No plaintext secret lives in git. Secrets are pulled from 1Password at runtime b
 
 1. One bootstrap secret is seeded by hand: `1password-service-token-tom` (a 1Password service-account token) in the `external-secrets` namespace. This is the single trust root.
 2. `ClusterSecretStore/1password` (`config/1password-cluster-secret-store.yaml`) uses that token via the 1Password SDK to read the `Homelab - Tom` vault.
-3. `ExternalSecret`s reference the store and materialize native Kubernetes `Secret`s (`creationPolicy: Owner`) — e.g. the Cloudflare API token for cert-manager, and the Discord webhook for Flux alerts. Each sets `refreshInterval: 24h`.
+3. `ExternalSecret`s reference the store and materialize native Kubernetes `Secret`s (`creationPolicy: Owner`) — e.g. the Cloudflare API token for cert-manager. Each sets `refreshInterval: 24h`.
 
 Decisions:
 
 - **One human-provided secret.** Everything else derives from the vault, so rotating a credential happens in 1Password and propagates on the next sync — nothing to re-commit.
 - **Every `ExternalSecret` refreshes once a day (`refreshInterval: 24h`), and a changed item is pulled at once by a forced sync:** `kubectl -n <namespace> annotate externalsecret <name> force-sync=$(date +%s) --overwrite`. **Why:** 1Password caps service accounts at 1,000 requests per 24 hours for the whole account on a personal plan, shared by the cluster's token and the `casper` and `sully` CI tokens. The 1Password SDK provider makes at least one request per `remoteRef`, so the cluster's 38 fields refreshed hourly used at least 912 a day and, on 2026-12-08, exhausted the cap: every `ExternalSecret` showed `SecretSyncedError` and both workflows failed to plan. Daily, it uses about 38 plus retries. A `Secret` keeps its last synced value while its `ExternalSecret` is in error, so an outage of 1Password or of the cap delays only rotation. Once the cap resets, ESO may keep failing with "rate limit exceeded" without sending a request (`op service-account ratelimit` shows nothing used): its cached 1Password client keeps the error. Restart it with `kubectl -n external-secrets rollout restart deploy/external-secrets`, which reconciles every `ExternalSecret` at once (seen 2026-12-08). A new or changed `remoteRef` syncs when Flux applies it, since a spec change triggers a refresh.
 - **ESO must be up before any `ExternalSecret`**, which is why external-secrets is a controller (stage 2) and the store is a config (stage 3).
-- **No `ExternalSecret` may live in `clusters/tom/`.** The flux-system Kustomization dry-runs everything it applies, so on a fresh cluster an `ExternalSecret` there fails validation before ESO's CRDs exist and deadlocks the entire chain at bootstrap. The Discord-webhook `ExternalSecret` therefore lives in the config stage (`config/flux-discord-webhook.yaml`); `alerts.yaml` keeps only the `Provider`/`Alert`, whose CRDs ship with Flux itself.
+- **No `ExternalSecret` may live in `clusters/tom/`.** The flux-system Kustomization dry-runs everything it applies, so on a fresh cluster an `ExternalSecret` there fails validation before ESO's CRDs exist and deadlocks the entire chain at bootstrap. An `ExternalSecret` therefore lives in the config stage or later; `clusters/tom/` holds only objects whose CRDs ship with Flux itself.
 
 ## Ingress and TLS
 
