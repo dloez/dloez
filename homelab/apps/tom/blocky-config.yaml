@@ -12,6 +12,8 @@ customDNS:
     controlplane1.tom: 192.168.1.10
     worker1.tom: 192.168.1.11
     blocky.dloez.dev: 192.168.1.18
+    dloez.dev: 192.168.1.19
+    pangolin.dloez.dev: 5.22.219.54,2a04:3542:8000:1000:1086:dbff:fe19:3653
 blocking:
   denylists:
     ads:

@@ -55,7 +55,7 @@ Use this when the server is gone or cannot be repaired. When a server is deleted
    cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the disk carried; `casper-render` finds the secrets already there and keeps them, Traefik's ACME token included.
 
    Without a backup there is no token on the disk: place it with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
-4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`) in a pull request and merge it.
+4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`), and in the same pull request replace `pangolin.dloez.dev`'s addresses in Blocky's mapping in `homelab/apps/tom/blocky-config.yaml` with the new IPv4 and IPv6 (`otofu output -raw ipv6`), so the LAN finds the dashboard too; merge it.
 5. After the DNS TTL (300 seconds), `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` answers, and the site connector reconnects by itself once the name resolves to the new address and Flux has applied the policy, since its credentials are in Pangolin's database.
 6. Delete the cloned disk's source backups you no longer need in the Control Panel; on-demand backups are billed until deleted.
 
