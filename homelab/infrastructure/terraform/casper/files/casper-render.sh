@@ -18,7 +18,20 @@ for name in server_secret traefik_config_token crowdsec_bouncer_key; do
   fi
 done
 
+public_ipv4=$(ip -4 -o route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' || true)
+if [ -z "$public_ipv4" ]; then
+  echo "casper-render: no source address for the default IPv4 route" >&2
+  exit 1
+fi
+
 install -d -m 0755 "$dest"
+env_tmp="$dest/.casper-render.env.tmp"
+printf 'CASPER_PUBLIC_IPV4=%s\n' "$public_ipv4" > "$env_tmp"
+if cmp -s "$env_tmp" "$dest/.env"; then
+  rm -f "$env_tmp"
+else
+  mv -f "$env_tmp" "$dest/.env"
+fi
 for dir in config config/db config/letsencrypt config/traefik config/traefik/logs config/crowdsec config/crowdsec/acquis.d config/crowdsec/db; do
   install -d -m 0755 "$dest/$dir"
 done
