@@ -35,13 +35,15 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 7. **Create the SSH key in 1Password.** In 1Password, New Item → SSH Key → Generate a New Key, type Ed25519, titled `Casper - SSH Key`, in `Homelab - Casper` (or `op item create --category ssh --title "Casper - SSH Key" --vault "Homelab - Casper"`). OpenTofu reads its public key through `op.env`; check that the field name matches by running `op read "op://Homelab - Casper/Casper - SSH Key/public key"`, which must print one `ssh-ed25519 …` line. If 1Password labels the field differently, fix that one line in `op.env`.
 
+   Also create the item `Home - Public IP` in `Homelab - Casper`, with a text field `ipv4` holding the home network's static public IPv4 (no `/32`). The firewall lets only that address query the secondary DNS resolver; `op run` fails without it. Check with `op read "op://Homelab - Casper/Home - Public IP/ipv4"`.
+
 8. **Create the CI service account.** In 1Password, Developer → Service Accounts, create `GitHub - casper` with **read-only** access to `Homelab - Casper` and nothing else. Copy its token; it is shown once.
 
 9. **Give GitHub the token and the gate.** In the repository's Settings:
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 17 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and an A record for `server.showdown.enbraile.vip`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 18 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -116,7 +118,7 @@ The private key stays in 1Password. Two ways work from WSL2, where the Linux `op
 
 ## Open SSH temporarily
 
-SSH is closed by default and is only ever opened from the owner's machine, never from CI, because the allow-list would put the home IP in a public log. Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again. Pull `main` first: a local apply writes the checkout's outputs into the state, so one from an older checkout puts back an old `managed_files`, and `sync-host.sh check` then reports nothing to push (2026-12-09); with newer resources on `main` it would also try to undo them.
+SSH is closed by default and is only ever opened from the owner's machine, never from CI, so the allow-list is never applied by CI and any later CI apply closes it (the home IPv4 that the DNS rules need does go through CI, masked: [casper → Firewall](../explanation/casper.md#firewall)). Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again. Pull `main` first: a local apply writes the checkout's outputs into the state, so one from an older checkout puts back an old `managed_files`, and `sync-host.sh check` then reports nothing to push (2026-12-09); with newer resources on `main` it would also try to undo them.
 
 ```sh
 otofu apply -var "ssh_allowed_cidrs=[\"$(curl -s https://ipv4.icanhazip.com)/32\"]"

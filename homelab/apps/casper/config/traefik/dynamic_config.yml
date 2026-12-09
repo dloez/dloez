@@ -177,3 +177,27 @@ tcp:
     pp-transport-v2:
       proxyProtocol:
         version: 2
+
+  routers:
+    blocky-dot:
+      entryPoints:
+        - dot
+      rule: 'HostSNI(`*`)'
+      service: blocky-dns
+      tls:
+        certResolver: 'letsencrypt'
+        options: 'dot'
+        domains:
+          - main: 'dns.dloez.dev'
+
+  services:
+    blocky-dns:
+      loadBalancer:
+        servers:
+          - address: 'blocky:5353'
+
+tls:
+  options:
+    dot:
+      alpnProtocols:
+        - 'dot'

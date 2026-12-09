@@ -104,6 +104,8 @@ entryPoints:
       encodedCharacters:
         allowEncodedSlash: true
         allowEncodedQuestionMark: true
+  dot:
+    address: ':853'
 
 serversTransport:
   insecureSkipVerify: true

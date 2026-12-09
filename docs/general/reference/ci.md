@@ -40,6 +40,10 @@ Plans and applies the OpenTofu root `homelab/infrastructure/terraform/casper/` (
 
 Plans and applies the OpenTofu root `homelab/infrastructure/terraform/sully/` (see [sully](../../homelab/explanation/sully.md)). A copy of `casper.yaml` with every name changed: environment `sully`, repository secret `SULLY_OP_SERVICE_ACCOUNT_TOKEN` for a service account that can only read `Homelab - Sully`, concurrency group `sully-tofu`, and plan comments marked `<!-- sully-plan -->`. Every `casper.yaml` gotcha above applies unchanged; a fix to one workflow belongs in both.
 
+## `blocky-config.yaml` — Blocky config
+
+On pull requests touching either Blocky config, its script or itself, runs `scripts/check-blocky-config.py`, which fails when `tom`'s and `casper`'s Blocky configs differ in `upstreams`, `bootstrapDns`, `customDNS`, `blocking` or `caching` ([architecture → Secondary resolver on casper](../../homelab/explanation/architecture.md#secondary-resolver-on-casper)). No secrets. Flux's image bump PRs do not trigger it, and change only the image, which it does not compare.
+
 ## `test-install.yaml` — Test terminal install
 
 Validates the terminal bootstrap: `shellcheck` lint, an `ubuntu:24.04` container test (`sh terminal/test.sh`), and a macOS run of `install.sh` + `verify.sh`. See [layout and testing](../../terminal/reference/layout-and-testing.md) for the per-job breakdown.

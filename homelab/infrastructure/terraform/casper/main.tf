@@ -96,6 +96,12 @@ locals {
     { protocol = "udp", port = "51820", comment = "WireGuard, site tunnels" },
   ]
 
+  resolver_ports = [
+    { protocol = "udp", port = "53", comment = "DNS from home, secondary resolver" },
+    { protocol = "tcp", port = "53", comment = "DNS over TCP from home, secondary resolver" },
+    { protocol = "tcp", port = "853", comment = "DNS over TLS from home, secondary resolver" },
+  ]
+
   reply_ports = [
     { family = "IPv4", port = "53", comment = "DNS replies" },
     { family = "IPv6", port = "53", comment = "DNS replies" },
@@ -130,6 +136,34 @@ resource "upcloud_firewall_rules" "casper" {
       family    = firewall_rule.value
       protocol  = "icmp"
       comment   = "ICMP, including ICMPv6 neighbour discovery and router advertisements"
+    }
+  }
+
+  dynamic "firewall_rule" {
+    for_each = local.resolver_ports
+    content {
+      action                 = "accept"
+      direction              = "in"
+      family                 = "IPv4"
+      protocol               = firewall_rule.value.protocol
+      source_address_start   = var.home_ipv4
+      source_address_end     = var.home_ipv4
+      destination_port_start = firewall_rule.value.port
+      destination_port_end   = firewall_rule.value.port
+      comment                = firewall_rule.value.comment
+    }
+  }
+
+  dynamic "firewall_rule" {
+    for_each = ["IPv4", "IPv6"]
+    content {
+      action                 = "drop"
+      direction              = "in"
+      family                 = firewall_rule.value
+      protocol               = "udp"
+      destination_port_start = "53"
+      destination_port_end   = "53"
+      comment                = "Drop DNS queries from anywhere else, before the DNS reply rule could let one in"
     }
   }
 

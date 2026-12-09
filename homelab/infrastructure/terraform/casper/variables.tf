@@ -45,6 +45,11 @@ variable "ssh_allowed_cidrs" {
   default     = []
 }
 
+variable "home_ipv4" {
+  description = "The home network's static public IPv4, the only source allowed to query the secondary DNS (UDP/TCP 53, TCP 853). From 1Password through op.env."
+  type        = string
+  sensitive   = true
+}
 
 variable "base_domain" {
   description = "Cloudflare zone and Pangolin base domain."
