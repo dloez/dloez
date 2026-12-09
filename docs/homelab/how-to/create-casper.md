@@ -116,7 +116,7 @@ The private key stays in 1Password. Two ways work from WSL2, where the Linux `op
 
 ## Open SSH temporarily
 
-SSH is closed by default and is only ever opened from the owner's machine, never from CI, because the allow-list would put the home IP in a public log. Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again.
+SSH is closed by default and is only ever opened from the owner's machine, never from CI, because the allow-list would put the home IP in a public log. Open it from the current public IP, do the work, then apply without the variable. Only the firewall changes. A CI apply in the meantime closes it again. Pull `main` first: a local apply writes the checkout's outputs into the state, so one from an older checkout puts back an old `managed_files`, and `sync-host.sh check` then reports nothing to push (2026-12-09); with newer resources on `main` it would also try to undo them.
 
 ```sh
 otofu apply -var "ssh_allowed_cidrs=[\"$(curl -s https://ipv4.icanhazip.com)/32\"]"
