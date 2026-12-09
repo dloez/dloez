@@ -61,6 +61,17 @@ groups:
         annotations:
           summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free.'
 
+  - name: flux
+    interval: 1m
+    rules:
+      - alert: FluxNotReady
+        expr: max by (cluster, customresource_kind, namespace, name) (gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",ready!="True"})
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Flux {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }} on {{ $labels.cluster }} has not been Ready for 10 minutes.'
+
   - name: targets
     interval: 1m
     rules:

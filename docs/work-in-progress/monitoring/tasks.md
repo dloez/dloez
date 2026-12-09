@@ -2,23 +2,24 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Replace Flux's Discord notifications with monitoring alerts
+## Remove Flux's own Discord notifications
 
-Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).
+The monitoring alerts' Flux rules, `FluxNotReady` and `FluxReconcileFailed`, replace Flux's own Discord notifications, so the Flux webhook and channel go (owner, 2026-12-09), once those rules have fired in a real test ([create casper → Send alerts to Discord](../../homelab/how-to/create-casper.md#send-alerts-to-discord), step 8).
+
+**Needs the author:** have `FluxNotReady` and `FluxReconcileFailed` both fired, and resolved, in the homelab alerts channel in the real test (create-casper.md → Send alerts to Discord, step 8)? Run it after the Flux rules deploy, then confirm so this entry can run.
 
 **Do:**
-- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_resource_info{ready!="True"}` from kube-state-metrics, since Flux 2.9 no longer sets `gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
-- [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, and `conventions.md` if it still names the item.
+- [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, `conventions.md` if it still names the item, and the "kept apart from Flux's" and "replace Flux's own Discord notifications" lines in `casper.md` and `create-casper.md`.
 - [ ] Document the owner's cleanup in the alerts how-to: delete the Flux webhook and channel in Discord and the `Discord - Flux Alerts` item in `Homelab - Tom`, after the merge.
 
 **Acceptance:**
 - Claude-run: the gate; `kubectl kustomize homelab/infrastructure/platform/config`; `git grep -n 'discord-webhook\|Discord - Flux Alerts'` finds nothing outside history-bearing docs.
-- Human-run: suspending a test Kustomization (or breaking one on a branch) for over 10 minutes sends an alert to the homelab alerts channel and its resolution; `flux get alert-providers -A` lists nothing; nothing posts to the old Flux channel.
-- Reuse: the alert entry's vmalert and Alertmanager; the GitOps dashboard.
+- Human-run: `flux get alert-providers -A` lists nothing; nothing posts to the old Flux channel; a Flux failure still reaches the homelab alerts channel.
+- Reuse: none.
 - Neighbors: `homelab/clusters/tom/alerts.yaml`.
-- Forbidden: removing Flux's notifications before the replacement alerts fire in a real test.
+- Forbidden: running this before the owner confirms the Flux rules fired in a real test.
 
-**Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `docs/general/reference/conventions.md`
+**Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `docs/homelab/`, `docs/general/reference/conventions.md`
 
 ## Draw requests on a world map in Perses
 

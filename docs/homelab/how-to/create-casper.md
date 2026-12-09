@@ -394,10 +394,18 @@ Give the monitoring server's Alertmanager the webhook of a Discord channel of it
 
     Within about 20 minutes (the pod has to be in `CrashLoopBackOff`, then the rule holds for 10 minutes) the channel shows `[FIRING:1] CrashLooping`. Then `kubectl delete namespace alert-test`; `[RESOLVED] CrashLooping` follows within about 15 minutes, once the 5-minute look-back clears and Alertmanager's group interval passes.
 
+8. **Test the Flux rules** on `tom`, with a Kustomization outside git that points at a path the repo does not have, so Flux's own objects stay untouched:
+
+    ```sh
+    flux create kustomization alert-test --source=GitRepository/flux-system --path=./does-not-exist --prune=true --interval=1m
+    ```
+
+    The command waits for it to become Ready and reports the failure; that is expected. A missing path fails with one reason only, so each rule fires once. Within about 10 minutes the channel shows `[FIRING:1] FluxReconcileFailed` (vmalert-logs evaluates every 5 minutes), and within about 15 `[FIRING:1] FluxNotReady`. Then `flux delete kustomization alert-test --silent`; `[RESOLVED] FluxNotReady` follows within about 10 minutes, and `[RESOLVED] FluxReconcileFailed` within about 20, once the last Warning event leaves the rule's 10-minute window. Until Flux's own Discord notifications are removed, the failure also posts to Flux's channel.
+
 **Verification:**
 
 - In Perses, the self-health dashboard's Up panel shows `vmalert`, `vmalert-logs` and `alertmanager` up, and its Alerts row's Notifications failed panel falls to 0 within an hour of step 4, as the failed sends from before it leave its one-hour window.
-- The channel holds the test alert and the crash-loop alert, each followed by its resolution.
+- The channel holds the test alert, the crash-loop alert and both Flux alerts, each followed by its resolution.
 
 ## Log in over SSH
 

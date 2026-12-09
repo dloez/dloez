@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: GitOps
-    description: "tom's Flux: objects not Ready and suspended, and each image automation's last run, from kube-state-metrics' custom-resource state; reconcile durations and errors, image automation reconciles and image scans, from Flux's controllers."
+    description: "tom's Flux: objects not Ready and suspended, and each image automation's last run, from kube-state-metrics' custom-resource state; reconcile durations and errors, image automation reconciles and image scans, from Flux's controllers; and Flux's Kubernetes events, from VictoriaLogs."
   duration: 24h
   refreshInterval: 1m
   panels:
@@ -246,6 +246,25 @@ spec:
                 spec:
                   query: sum by (name) (increase(gotk_reconcile_duration_seconds_count{job="flux",kind="ImageRepository"}[1h]))
                   seriesNameFormat: '{{name}}'
+    fluxEvents:
+      kind: Panel
+      spec:
+        display:
+          name: Flux events
+          description: Kubernetes events from Flux's controllers, newest first; expand one for its level, reason and object. Warning events here are what FluxReconcileFailed alerts on.
+        plugin:
+          kind: LogsTable
+          spec:
+            allowWrap: true
+            enableDetails: true
+            showTime: true
+        queries:
+          - kind: LogQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsLogQuery
+                spec:
+                  query: '{cluster="tom", source="kubernetes-events"} | unpack_logfmt fields (sourcecomponent) | filter sourcecomponent:in("kustomize-controller", "helm-controller", "source-controller", "image-reflector-controller", "image-automation-controller", "notification-controller")'
   layouts:
     - kind: Grid
       spec:
@@ -334,3 +353,16 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/imageScans'
+    - kind: Grid
+      spec:
+        display:
+          title: Events
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 24
+            height: 10
+            content:
+              $ref: '#/spec/panels/fluxEvents'
