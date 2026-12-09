@@ -24,22 +24,6 @@ Build notes from the first pass (2026-12-09): the router needs `badger@http` bef
 
 **Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
 
-## Make the self-health Up panel fit its data
-
-The owner found the self-health dashboard's Up panel does not fit its data (2026-12-09): it is a `StatChart` on a bare `up` in a 12×4 tile, so it shows every scrape target with a sparkline each, two today and every target of every sender once `tom` writes. It should show only the monitoring server's own components (`job=~"victoriametrics|victorialogs"`, and later the server's own collector) in a form that reads at a glance.
-
-**Do:**
-- [ ] Scope the query to the monitoring server's own jobs and pick a panel the pinned Perses v0.55.1 offers that fits a few up/down values (for example a `StatusHistoryChart` per job, or a `StatChart` without sparklines and with value mappings `1 → up`, `0 → down`), resizing its grid item if needed. Check the plugin's schema in the pinned image rather than guessing.
-
-**Acceptance:**
-- Claude-run: the gate; `percli lint` on `perses/` with the pinned image's plugins (as `change-casper.md` shows); the dashboard provisions in a local Perses v0.55.1 and the panel renders both jobs.
-- Human-run: after deploy, the Up panel shows VictoriaMetrics and VictoriaLogs legibly, and stays the same once `tom`'s targets exist.
-- Reuse: the existing self-health dashboard.
-- Neighbors: `homelab/apps/casper-monitoring/perses/dashboards/nodes.yaml`'s up panel.
-- Forbidden: a bare `up` query on this dashboard.
-
-**Touches:** `homelab/apps/casper-monitoring/perses/dashboards/self-health.yaml`
-
 ## Scrape Longhorn, with a Storage dashboard
 
 **Do:**
