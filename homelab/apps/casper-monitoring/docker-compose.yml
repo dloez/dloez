@@ -205,6 +205,8 @@ services:
       - -remoteWrite.url=http://victoriametrics:8428
       - -remoteRead.url=http://victoriametrics:8428
       - -notifier.url=http://alertmanager:9093
+      - -external.url=https://monitoring.dloez.dev
+      - -external.alert.source=projects/homelab/dashboards/self-health
       - -httpListenAddr=:8880
     volumes:
       - ./config/vmalert:/etc/vmalert:ro
@@ -239,6 +241,8 @@ services:
       - -remoteWrite.url=http://victoriametrics:8428
       - -remoteRead.url=http://victoriametrics:8428
       - -notifier.url=http://alertmanager:9093
+      - -external.url=https://monitoring.dloez.dev
+      - -external.alert.source=projects/homelab/dashboards/self-health
       - -httpListenAddr=:8880
     volumes:
       - ./config/vmalert:/etc/vmalert:ro
