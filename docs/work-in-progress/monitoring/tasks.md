@@ -2,21 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Scrape Flux, with a GitOps dashboard
-
-**Do:**
-- [ ] Make Flux's controller metrics (port 8080) discoverable, through a Kustomize patch on `flux-system` or the chart's extra discovery, without editing `gotk-components.yaml`.
-- [ ] Add a GitOps dashboard: objects not Ready, reconcile durations, image automation runs.
-
-**Acceptance:**
-- Claude-run: the YAML gate; `git diff --stat` shows no change to `gotk-components.yaml`.
-- Human-run: `gotk_reconcile_condition` is queryable; suspending a Kustomization shows it on the dashboard.
-- Reuse: `annotationAutodiscovery`.
-- Neighbors: `homelab/clusters/tom/flux-system/kustomization.yaml`.
-- Forbidden: editing Flux's generated manifests.
-
-**Touches:** `homelab/clusters/tom/flux-system/kustomization.yaml`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Scrape tom's control plane and etcd
 
 **Do:**
@@ -174,7 +159,7 @@ vmalert and Alertmanager on the monitoring server, rules in git: node down, disk
 Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).
 
 **Do:**
-- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
+- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_resource_info{ready!="True"}` from kube-state-metrics, since Flux 2.9 no longer sets `gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
 - [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, and `conventions.md` if it still names the item.
 - [ ] Document the owner's cleanup in the alerts how-to: delete the Flux webhook and channel in Discord and the `Discord - Flux Alerts` item in `Homelab - Tom`, after the merge.
 
@@ -187,7 +172,6 @@ Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile
 
 **Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `docs/general/reference/conventions.md`
 **After:** Alert on the curated rules
-**After:** Scrape Flux, with a GitOps dashboard
 
 ## Draw requests on a world map in Perses
 

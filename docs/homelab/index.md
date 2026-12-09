@@ -36,7 +36,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 
 | Path | Holds |
 |------|-------|
-| `clusters/tom/` | Flux entrypoint: the `Kustomization` chain (`platform.yaml`, `apps.yaml`), image automation, alerts, and the `flux-system/` bootstrap output. |
+| `clusters/tom/` | Flux entrypoint: the `Kustomization` chain (`platform.yaml`, `apps.yaml`), image automation, alerts, and the `flux-system/` bootstrap output (its `kustomization.yaml` patches the controllers to be scraped). |
 | `infrastructure/platform/crds/` | Cluster CRDs applied first: Gateway API + Traefik gateway RBAC. |
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
 | `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, MetalLB pools, Traefik service, the `*.dloez.dev` catch-all gateway, Longhorn storage + gateway; and the `k8s-monitoring` chart, which sends `tom`'s metrics and logs to the monitoring server. |
