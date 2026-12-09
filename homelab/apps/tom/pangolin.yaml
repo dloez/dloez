@@ -280,7 +280,7 @@ spec:
   egress:
     - to:
         - ipBlock:
-            cidr: 5.22.219.54/32
+            cidr: 64.177.33.201/32
       ports:
         - protocol: UDP
           port: 51820

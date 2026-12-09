@@ -14,9 +14,9 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 
 ## The casper VPS
 
-- **What:** one UpCloud server, running Pangolin (with Gerbil, Traefik, CrowdSec and an nginx cache for static files) as the public front door for the `enbraile.vip` API hostnames, with its dashboard at `pangolin.dloez.dev`; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git. See [tom and casper](explanation/tom-casper-tunnel.md).
-- **Location:** UpCloud `es-mad1` (Madrid), plan `STARTER-1xCPU-2GB`; its public IPv4 and IPv6 belong to the server.
-- **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with UpCloud Simple Backup (Week plan) on.
+- **What:** one Vultr server, running Pangolin (with Gerbil, Traefik, CrowdSec and an nginx cache for static files) as the public front door for the `enbraile.vip` API hostnames, with its dashboard at `pangolin.dloez.dev`; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git. See [tom and casper](explanation/tom-casper-tunnel.md).
+- **Location:** Vultr region `mad` (Madrid), plan `vc2-1c-2gb`, since 2026-12-09; its public IPv4 and IPv6 belong to the server. The UpCloud server it replaced (`es-mad1`) stays, its stack stopped, until it is deleted.
+- **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with Vultr's daily automatic backups on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
 
 ## The sully location
@@ -39,7 +39,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/platform/crds/` | Cluster CRDs applied first: Gateway API + Traefik gateway RBAC. |
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
 | `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, MetalLB pools, Traefik service, the `*.dloez.dev` catch-all gateway, Longhorn storage + gateway. |
-| `infrastructure/terraform/casper/` | OpenTofu root for `casper` (UpCloud): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
+| `infrastructure/terraform/casper/` | OpenTofu root for `casper` (Vultr, and the UpCloud server it replaced until that is deleted): server, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec and cache config). Not read by Flux; pulled by `casper-sync` on the server. |

@@ -8,7 +8,7 @@ Move both nodes to a newer yama6a Talos build, one node at a time. Upgrades Talo
 - The target's Talos minor is at most one ahead of the nodes (no skipping minors), and its Talos release supports the cluster's current Kubernetes version.
 - The image of the build the nodes run **now** is still downloadable from the fork's releases — it is the recovery path. Note its tag.
 - `talosctl` installed at the target Talos version, from the [siderolabs/talos releases](https://github.com/siderolabs/talos/releases) (`talosctl-linux-amd64`, into `/usr/local/bin`).
-- The LAN's second DNS server, `casper`'s Blocky, answering (`dig @5.22.219.54 example.com` from home): `tom`'s Blocky is down while `worker1` reboots, and for the whole outage if the control plane fails ([architecture → Secondary resolver on casper](../explanation/architecture.md#secondary-resolver-on-casper)).
+- The LAN's second DNS server, `casper`'s Blocky, answering (`dig @64.177.33.201 example.com` from home): `tom`'s Blocky is down while `worker1` reboots, and for the whole outage if the control plane fails ([architecture → Secondary resolver on casper](../explanation/architecture.md#secondary-resolver-on-casper)).
 - Physical access to the blades during the window.
 
 ## Steps
