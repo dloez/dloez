@@ -36,6 +36,16 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
    ```
 
    It prints `your resources look good`.
+
+   An alert rule is a vmalert rule in `config/vmalert/metrics.yaml` (MetricsQL, against VictoriaMetrics) or `config/vmalert/logs.yaml` (LogsQL, against VictoriaLogs); routing to Discord is `config/alertmanager/alertmanager.yaml`. For a change to either, check it from the repo root with the pinned images (the versions are the ones in the Compose file); each vmalert run ends without a `fatal` line, and `amtool` prints `SUCCESS`:
+
+   ```sh
+   C=$PWD/homelab/apps/casper-monitoring/config
+   docker run --rm -v "$C/vmalert:/r:ro" docker.io/victoriametrics/vmalert:v1.158.0 -dryRun -rule=/r/metrics.yaml
+   docker run --rm -v "$C/vmalert:/r:ro" docker.io/victoriametrics/vmalert:v1.158.0 -dryRun -rule=/r/logs.yaml -rule.defaultRuleType=vlogs
+   docker run --rm -v "$C/alertmanager:/a:ro" --entrypoint /bin/amtool docker.io/prom/alertmanager:v0.35.1 check-config /a/alertmanager.yaml
+   ```
+
 3. **Squash-merge** it, as for `apps/casper/`. The monitoring server has no `casper-apply`, so every deploy restarts the whole stack: ingest is down for under a minute, and senders retry. A dashboard change deploys the same way: Perses provisions `perses/` again when it restarts.
 4. Check from home that ingest still answers `401` without a token ([create casper → Create the monitoring server](create-casper.md#create-the-monitoring-server), Verification). If it does not after ten minutes, open SSH and read `journalctl -u casper-sync` on the monitoring server.
 5. For a dashboard change, look at it at `https://monitoring.dloez.dev`, behind Pangolin's login ([create casper → Reach Perses through Pangolin](create-casper.md#reach-perses-through-pangolin)). When Pangolin or the site is down, with SSH open ([Open SSH temporarily](create-casper.md#open-ssh-temporarily)) tunnel to Perses' address on the `monitoring` network and open `http://localhost:8080`:

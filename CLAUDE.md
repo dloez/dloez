@@ -75,6 +75,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | sully shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/sully/*.sh` |
 | casper stack | `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` |
 | monitoring stack | `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet` |
+| monitoring alert rules and routing (when `config/vmalert/` or `config/alertmanager/` change) | the pinned `vmalert -dryRun` and `amtool check-config` runs in [change casper → Change the monitoring stack](docs/homelab/how-to/change-casper.md#change-the-monitoring-stack) |
 | Blocky configs agree (tom and casper) | `python3 scripts/check-blocky-config.py` |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 

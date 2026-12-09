@@ -21,23 +21,6 @@ The owner wants per-port traffic and the router's CPU and memory from the home r
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
 
-## Alert on the curated rules
-
-vmalert and Alertmanager on the monitoring server, rules in git: node down, disk over 85%, memory pressure, crash-looping, Longhorn degraded or faulted, PVC almost full, no data from a target ([discovery → Alerts](discovery.md#alerts)).
-
-**Do:**
-- [ ] Add vmalert (metrics and LogsQL rules) and Alertmanager with a Discord receiver on a new channel kept apart from Flux's (owner, 2026-12-09); its webhook lives in `casper`'s vault as `Discord - Homelab Alerts` and reaches the server like the stack's other owner-copied secrets, never git.
-- [ ] Add an alert-state panel to the self-health dashboard.
-
-**Acceptance:**
-- Claude-run: `vmalert -dryRun` (or `promtool check rules`) on the rules; stack gate.
-- Human-run: scaling a test Deployment into a crash loop sends a Discord alert and its resolution.
-- Reuse: the stack's owner-copied secret pattern.
-- Neighbors: Flux's `Provider/discord` in `homelab/clusters/tom/alerts.yaml`.
-- Forbidden: the kubernetes-mixin's full rule set.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-
 ## Replace Flux's Discord notifications with monitoring alerts
 
 Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).
@@ -55,7 +38,6 @@ Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile
 - Forbidden: removing Flux's notifications before the replacement alerts fire in a real test.
 
 **Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `docs/general/reference/conventions.md`
-**After:** Alert on the curated rules
 
 ## Draw requests on a world map in Perses
 

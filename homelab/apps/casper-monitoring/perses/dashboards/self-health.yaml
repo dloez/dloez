@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Monitoring self-health
-    description: VictoriaMetrics' and VictoriaLogs' own health, from their /metrics scraped by VictoriaMetrics, and the monitoring server's host and containers, from its Alloy.
+    description: VictoriaMetrics', VictoriaLogs' and the alerting's own health, from their /metrics scraped by VictoriaMetrics, the alerts' state, from vmalert, and the monitoring server's host and containers, from its Alloy.
   duration: 6h
   refreshInterval: 1m
   panels:
@@ -41,7 +41,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: up{job=~"victoriametrics|victorialogs"}
+                  query: up{job=~"victoriametrics|victorialogs|vmalert|vmalert-logs|alertmanager"}
                   seriesNameFormat: '{{job}}'
     freeDisk:
       kind: Panel
@@ -401,6 +401,97 @@ spec:
                 spec:
                   query: sum by (name) (rate(container_cpu_usage_seconds_total{server="monitoring",job="integrations/cadvisor",name!=""}[5m]))
                   seriesNameFormat: '{{name}}'
+    alertsFiring:
+      kind: Panel
+      spec:
+        display:
+          name: Firing
+          description: Alerts firing now, from the ALERTS series both vmalerts write.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 1
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count(ALERTS{alertstate="firing"}) or vector(0)
+                  seriesNameFormat: firing
+    alertStates:
+      kind: Panel
+      spec:
+        display:
+          name: Alert state
+          description: Alerts pending or firing over time, per alert and state. A pending alert fires once its condition has held for the rule's for duration.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count by (alertname, alertstate) (ALERTS)
+                  seriesNameFormat: '{{alertname}} {{alertstate}}'
+    notificationsFailed:
+      kind: Panel
+      spec:
+        display:
+          name: Notifications failed
+          description: Notifications Alertmanager failed to send in the last hour, per integration. Discord's fail while secrets/discord-alerts.env is missing.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (integration) (increase(alertmanager_notifications_failed_total{job="alertmanager"}[1h]))
+                  seriesNameFormat: '{{integration}}'
+    ruleErrors:
+      kind: Panel
+      spec:
+        display:
+          name: Rule errors
+          description: Alerting-rule evaluations that failed in the last hour, per vmalert and group.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (job, group) (increase(vmalert_alerting_rules_errors_total{job=~"vmalert|vmalert-logs"}[1h]))
+                  seriesNameFormat: '{{job}} {{group}}'
   layouts:
     - kind: Grid
       spec:
@@ -526,3 +617,34 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/containerCpu'
+    - kind: Grid
+      spec:
+        display:
+          title: Alerts
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 4
+            height: 8
+            content:
+              $ref: '#/spec/panels/alertsFiring'
+          - x: 4
+            y: 0
+            width: 20
+            height: 8
+            content:
+              $ref: '#/spec/panels/alertStates'
+          - x: 0
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/notificationsFailed'
+          - x: 12
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/ruleErrors'

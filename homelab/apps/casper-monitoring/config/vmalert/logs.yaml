@@ -1,0 +1,13 @@
+---
+groups:
+  - name: logs
+    type: vlogs
+    interval: 5m
+    rules:
+      - alert: NoLogsFromTom
+        expr: '_time:30m {cluster="tom"} container:* | stats count() as lines | filter lines:=0'
+        labels:
+          severity: warning
+          cluster: tom
+        annotations:
+          summary: 'No pod log lines from tom for 30 minutes.'
