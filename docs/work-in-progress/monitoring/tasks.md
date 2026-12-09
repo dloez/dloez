@@ -38,24 +38,6 @@ The monitoring server's addresses (owner, 2026-12-09, from `otofu output`): `65.
 
 **Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
 
-## Send tom's pod logs and Kubernetes events, without Blocky's queries
-
-Pod logs and events go to VictoriaLogs; Blocky's per-query lines are dropped in Alloy ([discovery → Signals](discovery.md#signals-and-targets)).
-
-**Do:**
-- [ ] Verify first that VictoriaLogs accepts Alloy's `loki.write` payload; if not, use the endpoint or format its docs name.
-- [ ] Enable `podLogsViaLoki` and `clusterEvents` with a Loki destination to VictoriaLogs, and a drop stage in `extraLogProcessingStages` for Blocky's query lines only.
-- [ ] Add a Logs dashboard (log explorer by namespace, events table).
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: in Perses, logs from `dj` and `flux-system` appear; Blocky's startup and list-reload lines appear but `kubectl -n blocky logs deploy/blocky | tail` query lines from the same minute do not; `kubectl delete pod` on a test pod shows its events.
-- Reuse: the chart's `podLogsViaLoki` and `clusterEvents`.
-- Neighbors: the previous entry's `HelmRelease`.
-- Forbidden: dropping the whole `blocky` namespace.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Send Talos node logs
 
 Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, since the chart reads only journald ([discovery → Collection](discovery.md#collection)).
@@ -73,7 +55,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: committing generated node configs.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/infrastructure/talos/tom/`, `docs/homelab/`
-**After:** Send tom's pod logs and Kubernetes events, without Blocky's queries
 
 ## Scrape Longhorn, with a Storage dashboard
 

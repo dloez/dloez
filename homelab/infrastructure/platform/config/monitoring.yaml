@@ -66,8 +66,18 @@ spec:
           create: false
           name: monitoring-ingest
           namespace: monitoring
+      victorialogs:
+        type: loki
+        url: https://ingest.monitoring.dloez.dev/insert/loki/api/v1/push
+        auth:
+          type: bearerToken
+        secret:
+          create: false
+          name: monitoring-ingest
+          namespace: monitoring
     clusterMetrics:
       enabled: true
+      collector: alloy-metrics
       kubelet:
         metricsTuning:
           useDefaultAllowList: false
@@ -82,10 +92,24 @@ spec:
           useDefaultAllowList: false
     hostMetrics:
       enabled: true
+      collector: alloy-metrics
       linuxHosts:
         enabled: true
         metricsTuning:
           useDefaultAllowList: false
+    clusterEvents:
+      enabled: true
+      collector: alloy-metrics
+      clustering: true
+    podLogsViaLoki:
+      enabled: true
+      collector: alloy-logs
+      extraLogProcessingStages: |-
+        stage.match {
+          selector            = "{namespace=\"blocky\"} |~ \"queryLog: \""
+          action              = "drop"
+          drop_counter_reason = "blocky_query_log"
+        }
     telemetryServices:
       kube-state-metrics:
         deploy: true
@@ -100,3 +124,10 @@ spec:
         presets:
           - clustered
           - statefulset
+      alloy-logs:
+        presets:
+          - filesystem-log-reader
+          - daemonset
+        alloy:
+          mounts:
+            dockercontainers: false

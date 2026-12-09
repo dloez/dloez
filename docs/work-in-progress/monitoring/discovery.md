@@ -63,9 +63,9 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
   - Pod-log stages go in `podLogsViaLoki.extraLogProcessingStages`.
   - `nodeLogs` reads only journald, which Talos does not have, so Talos node logs need a receiver of our own.
   - The chart installs the Alloy CRD through `alloy-operator`.
+- **Checked 2026-12-09:** VictoriaLogs v1.55.0 accepts Alloy v1.22.0's `loki.write` protobuf push ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Checked 2026-12-09 (chart 4.6.3):** a destination reads its credentials from an existing Secret (`secret.create: false`), and every image the chart runs has an arm64 build ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Unverified, checked in the task that needs them:**
-  - whether Alloy's `loki.write` (protobuf) is accepted by VictoriaLogs
   - how Talos's `machine.logging.destinations` reaches an Alloy receiver
   - whether the scheduler and controller-manager need Talos to bind them beyond localhost
 
