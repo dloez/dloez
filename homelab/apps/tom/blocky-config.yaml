@@ -8,6 +8,7 @@ bootstrapDns:
   - tcp+udp:1.1.1.1
   - tcp+udp:8.8.8.8
 customDNS:
+  customTTL: 5m
   mapping:
     controlplane1.tom: 192.168.1.10
     worker1.tom: 192.168.1.11
