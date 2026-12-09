@@ -135,7 +135,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
     ssh root@$MON 'cat /srv/monitoring/secrets/ingest_token_tom' | clip.exe
     ```
 
-    `casper`'s token, `ingest_token_casper`, is copied the same way when `casper` starts sending.
+    `casper`'s token, `ingest_token_casper`, goes straight to the Pangolin server instead ([Send casper's metrics and logs](#send-caspers-metrics-and-logs)).
 
 5. **Configure the Pangolin server's private interface** while SSH is open. Vultr configures a VPC's adapter only when it is attached at deployment, and the Pangolin server joined it later. Find its VPC address in Vultr's console (the instance's Settings → VPC Networks), the new interface with `ssh root@$IP ip -br link` (the one with no address), and write a netplan file for it, replacing `<interface>` and `<address>`:
 
@@ -149,7 +149,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
     EOF
     ```
 
-    Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before `casper`'s own collector arrives; Pangolin's route to Perses dials `pangolin.dloez.dev` over the internet ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
+    Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. `casper`'s collector needs it ([Send casper's metrics and logs](#send-caspers-metrics-and-logs)); Pangolin's route to Perses dials `pangolin.dloez.dev` over the internet and does not ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
 
 6. **Map the name on the LAN.** `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml` maps `ingest.monitoring.dloez.dev` to the current server's addresses, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)). On a new server, compare them with `otofu output -raw monitoring_ipv4` and `otofu output -raw monitoring_ipv6`; if they differ, replace them in both files in one squash-merged pull request. Then `dig +short ingest.monitoring.dloez.dev @192.168.1.18` returns them.
 
@@ -171,6 +171,35 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 - From a phone on mobile data, `https://ingest.monitoring.dloez.dev/` does not connect.
 - `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision`.
 - Backups are off on the monitoring server's Backups tab, and `op run --env-file=op.env -- ./sync-host.sh monitoring check` prints `server matches the repo` while SSH is open.
+
+## Send casper's metrics and logs
+
+Start the Pangolin server's Alloy, which sends its metrics and Traefik's access log to the monitoring server over the VPC ([casper → Collector](../explanation/casper.md#collector)). Until these steps are done the `alloy` container idles.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), with the Pangolin server's private interface configured (its step 5).
+
+1. **Merge the change that adds `alloy` at a quiet moment** (squash-merged, as every `apps/casper/` change). The server's `casper-apply` has no rule for `config/alloy/` until step 3 pushes it, so this first release restarts the whole stack, about a minute with every WebSocket dropped ([casper → Applying in place](../explanation/casper.md#stack-updates-are-pulled-like-flux)). Alloy then idles: with SSH open, `ssh root@$IP 'docker logs alloy'` prints `no monitoring settings in secrets/monitoring.env; idling`.
+
+2. **Place the settings file** with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), replacing `<address>` with the monitoring server's VPC address (Vultr's console, its Settings → VPC Networks). The token is copied from one server to the other without being printed:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { echo 'MONITORING_VPC_IPV4=<address>'; printf 'MONITORING_INGEST_TOKEN='; ssh root@$MON 'cat /srv/monitoring/secrets/ingest_token_casper'; } |
+      ssh root@$IP 'umask 077; cat > /srv/pangolin/secrets/monitoring.env'
+    ```
+
+3. **Push the host files** in the same quiet window: `op run --env-file=op.env -- ./sync-host.sh check` lists `/usr/local/sbin/casper-apply`, and `apply` writes it ([change casper → Change a host file](change-casper.md#change-a-host-file)). Its stack restart, another minute, also recreates `alloy` with the settings file. Without the rule, every later change to `config/alloy/` restarts the whole stack instead of Alloy alone. To start Alloy without pushing the host files, run `ssh root@$IP 'cd /srv/pangolin && docker compose up -d --force-recreate --no-deps alloy'` instead, which touches nothing else.
+
+4. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- With SSH open, `ssh root@$IP 'docker logs --since 2m alloy 2>&1 | grep level=error'` prints nothing a few minutes after the recreate.
+- In Perses' Explore with the `victoriametrics` datasource, `up{location="casper"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
+- `sum by (router) (rate(traefik_router_requests_total{location="casper"}[5m]))` lists Pangolin's routers, and `cs_active_decisions` answers.
+- In Explore with `victorialogs`, `job:traefik-access | stats by (country) count()` over the last hour shows `ES` among the countries.
+- `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` shows the merge commit.
+- If the VPC path is blocked (Vultr's firewall group is not expected to filter VPC traffic, but that is not checked), Alloy's log shows `connection refused` or timeouts to `ingest.monitoring.dloez.dev`.
 
 ## Reach Perses through Pangolin
 

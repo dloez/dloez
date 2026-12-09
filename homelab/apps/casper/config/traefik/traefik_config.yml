@@ -45,12 +45,15 @@ accessLog:
     names:
       ClientAddr: keep
       ClientHost: keep
+      RequestHost: keep
       RequestMethod: keep
       RequestPath: keep
       RequestProtocol: keep
       DownstreamStatus: keep
+      OriginStatus: keep
       DownstreamContentSize: keep
       Duration: keep
+      RouterName: keep
       ServiceName: keep
       StartUTC: keep
       TLSVersion: keep
@@ -66,6 +69,11 @@ accessLog:
         Content-Type: keep
         Authorization: redact
         Cookie: redact
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addRoutersLabels: true
 
 certificatesResolvers:
   letsencrypt:
@@ -106,6 +114,8 @@ entryPoints:
         allowEncodedQuestionMark: true
   dot:
     address: ':853'
+  metrics:
+    address: ':8082'
 
 serversTransport:
   insecureSkipVerify: true

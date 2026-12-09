@@ -29,7 +29,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(traefik_router_requests_total{job="traefik"}[5m]))
+                  query: sum(rate(traefik_router_requests_total{job="traefik",cluster="tom"}[5m]))
     traefik5xxShare:
       kind: Panel
       spec:
@@ -57,7 +57,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: (sum(rate(traefik_router_requests_total{job="traefik",code=~"5.."}[1h])) or vector(0)) / sum(rate(traefik_router_requests_total{job="traefik"}[1h]))
+                  query: (sum(rate(traefik_router_requests_total{job="traefik",cluster="tom",code=~"5.."}[1h])) or vector(0)) / sum(rate(traefik_router_requests_total{job="traefik",cluster="tom"}[1h]))
     traefikRouters:
       kind: Panel
       spec:
@@ -76,7 +76,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: count(sum by (router) (increase(traefik_router_requests_total{job="traefik"}[1h])) > 0) or vector(0)
+                  query: count(sum by (router) (increase(traefik_router_requests_total{job="traefik",cluster="tom"}[1h])) > 0) or vector(0)
     traefikRequestsByRoute:
       kind: Panel
       spec:
@@ -95,7 +95,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (route) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*"))
+                  query: sum by (route) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik",cluster="tom"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*"))
                   seriesNameFormat: '{{route}}'
     traefik5xxByRoute:
       kind: Panel
@@ -115,7 +115,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (route, code) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik",code=~"5.."}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")) > 0
+                  query: sum by (route, code) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik",cluster="tom",code=~"5.."}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")) > 0
                   seriesNameFormat: '{{route}} {{code}}'
     traefikLatency:
       kind: Panel
@@ -137,7 +137,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: histogram_quantile(0.95, sum by (route, le) (label_replace(label_replace(rate(traefik_router_request_duration_seconds_bucket{job="traefik"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")))
+                  query: histogram_quantile(0.95, sum by (route, le) (label_replace(label_replace(rate(traefik_router_request_duration_seconds_bucket{job="traefik",cluster="tom"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")))
                   seriesNameFormat: '{{route}}'
     blockyQueries:
       kind: Panel

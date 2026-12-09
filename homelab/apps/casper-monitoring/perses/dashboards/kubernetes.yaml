@@ -37,7 +37,7 @@ spec:
       spec:
         display:
           name: Pods not ready
-          description: Pods whose Ready condition is false, per namespace.
+          description: Pending or Running pods whose Ready condition is false, per namespace; finished Job pods (Succeeded, Failed) are left out.
         plugin:
           kind: TimeSeriesChart
           spec:
@@ -52,7 +52,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (namespace) (kube_pod_status_ready{job="integrations/kubernetes/kube-state-metrics",condition="false"}) > 0
+                  query: sum by (namespace) (kube_pod_status_ready{job="integrations/kubernetes/kube-state-metrics",condition="false"} * on (namespace, pod) group_left () (kube_pod_status_phase{job="integrations/kubernetes/kube-state-metrics",phase=~"Pending|Running"} == 1)) > 0
                   seriesNameFormat: '{{namespace}}'
     waiting:
       kind: Panel

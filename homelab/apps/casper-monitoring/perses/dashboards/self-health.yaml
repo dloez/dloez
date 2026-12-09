@@ -112,7 +112,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: process_resident_memory_bytes
+                  query: process_resident_memory_bytes{job=~"victoriametrics|victorialogs"}
                   seriesNameFormat: '{{job}}'
     cpu:
       kind: Panel
@@ -134,7 +134,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: rate(process_cpu_seconds_total[5m])
+                  query: rate(process_cpu_seconds_total{job=~"victoriametrics|victorialogs"}[5m])
                   seriesNameFormat: '{{job}}'
     samples:
       kind: Panel

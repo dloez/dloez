@@ -1,0 +1,513 @@
+---
+kind: Dashboard
+metadata:
+  name: public-edge
+  project: homelab
+spec:
+  display:
+    name: Public Edge
+    description: "casper's public path layer by layer: requests in on Traefik's HTTPS entry point, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, and served per app, plus requests and refusals per country from the access log."
+  duration: 1h
+  refreshInterval: 1m
+  panels:
+    funnelIn:
+      kind: Panel
+      spec:
+        display:
+          name: Requests in
+          description: Requests on the HTTPS entry point (websecure) in the last hour, whatever answered them. Cache fills re-enter from the cache and count again.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint="websecure"}[1h])) or vector(0)
+    funnelCrowdsec:
+      kind: Panel
+      spec:
+        display:
+          name: Blocked by CrowdSec
+          description: 403s a middleware answered in the last hour (the routers' 403s less the services' 403s). On the HTTPS entry point only the CrowdSec middleware answers 403, so this is the bouncer's bans and AppSec's blocks together.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)), 0)
+    funnelAppsec:
+      kind: Panel
+      spec:
+        display:
+          name: of which AppSec
+          description: Requests CrowdSec's AppSec engine blocked in the last hour (cs_appsec_block_total). The rest of the CrowdSec blocks are the bouncer's bans, which no metric counts.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(increase(cs_appsec_block_total{job="crowdsec",location="casper"}[1h])) or vector(0)
+    funnelPangolin:
+      kind: Panel
+      spec:
+        display:
+          name: Refused by Pangolin
+          description: 401s a middleware answered in the last hour. Badger answers 401 when a Pangolin rule drops the request (the Spain-only rule) and when a client that is not a browser has no session.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)), 0)
+    funnelLogin:
+      kind: Panel
+      spec:
+        display:
+          name: Sent to Pangolin's login
+          description: 3xx a middleware answered in the last hour, leaving out the HTTP-to-HTTPS redirect routers. Badger redirects a browser without a session to Pangolin's login, and back after it; a quick 3xx never reaches the access log, so this is counted from the metrics only. A redirect configured in Pangolin would be counted here too.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"3..",router!~".*-redirect@.*"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"3.."}[1h])) or vector(0)), 0)
+    funnelRateLimited:
+      kind: Panel
+      spec:
+        display:
+          name: Rate limited
+          description: 429s a middleware answered in the last hour, from the rate and in-flight limits.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)), 0)
+    funnelServed:
+      kind: Panel
+      spec:
+        display:
+          name: Served
+          description: Requests that reached a service (an app through the tunnel, the cache or Pangolin's dashboard) in the last hour, whatever the app answered. A cache miss counts at the cache and again at the app.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(increase(traefik_service_requests_total{job="traefik",location="casper"}[1h])) or vector(0)
+    entryByCode:
+      kind: Panel
+      spec:
+        display:
+          name: Requests in by code
+          description: Requests per second on the HTTPS entry point per status code sent to the client, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (code) (rate(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint="websecure"}[5m]))
+                  seriesNameFormat: '{{code}}'
+    middlewareByCode:
+      kind: Panel
+      spec:
+        display:
+          name: Answered before an app, by code
+          description: "Requests per second a middleware answered, per status code, over 5m: 403 CrowdSec, 401 Pangolin, 3xx Pangolin's login and the HTTP-to-HTTPS redirects, 429 the rate limits, 404 an unknown enbraile.vip name, 5xx Badger failing to reach Pangolin. Empty when none."
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (sum by (code) (rate(traefik_router_requests_total{job="traefik",location="casper"}[5m])) - (sum by (code) (rate(traefik_service_requests_total{job="traefik",location="casper"}[5m])) or 0 * sum by (code) (rate(traefik_router_requests_total{job="traefik",location="casper"}[5m])))) > 0
+                  seriesNameFormat: '{{code}}'
+    appsecRules:
+      kind: Panel
+      spec:
+        display:
+          name: AppSec rule hits
+          description: AppSec rule matches per second per rule, over 5m. Empty when none.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (rule_name) (rate(cs_appsec_rule_hits{job="crowdsec",location="casper"}[5m])) > 0
+                  seriesNameFormat: '{{rule_name}}'
+    crowdsecDecisions:
+      kind: Panel
+      spec:
+        display:
+          name: Standing CrowdSec decisions
+          description: Decisions in force per origin (crowdsec for this server's own, CAPI and lists for the community's) and action. A count of banned addresses, not of blocked requests.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (origin, action) (cs_active_decisions{job="crowdsec",location="casper"})
+                  seriesNameFormat: '{{origin}} {{action}}'
+    pangolinRefusalsByRouter:
+      kind: Panel
+      spec:
+        display:
+          name: Pangolin refusals per router
+          description: Requests Badger refused with a 401 (DownstreamStatus 401, OriginStatus 0) per Traefik router, from the access log in VictoriaLogs. A router is a Pangolin resource.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} OriginStatus:0 DownstreamStatus:401 | stats by (RouterName) count() as refusals'
+    servedByService:
+      kind: Panel
+      spec:
+        display:
+          name: Served per app
+          description: Requests per second that reached each service, over 5m. A Pangolin resource's service is named after it; casper-cache is the cache on casper, next-service and api-service Pangolin's dashboard.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (app) (label_replace(label_replace(rate(traefik_service_requests_total{job="traefik",location="casper"}[5m]), "app", "$1", "service", "(.*)@.*"), "app", "$1", "service", "[0-9]+-(.*)-service@.*"))
+                  seriesNameFormat: '{{app}}'
+    servedByCode:
+      kind: Panel
+      spec:
+        display:
+          name: App answers by code
+          description: Requests per second that reached a service, per status code the app answered, over 5m. An app's own 401 or 403 shows here and not in the layers above.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (code) (rate(traefik_service_requests_total{job="traefik",location="casper"}[5m]))
+                  seriesNameFormat: '{{code}}'
+    countryRequests:
+      kind: Panel
+      spec:
+        display:
+          name: Requests per country
+          description: Access-log requests per country over the dashboard's time range. Addresses GeoLite2 cannot place, the cache's private one among them, are left out, and so is a quick 3xx, which is never logged.
+        plugin:
+          kind: BarChart
+          spec:
+            calculation: sum
+            sort: desc
+            orientation: horizontal
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* | stats by (country_name) count() as requests'
+    countryRefused:
+      kind: Panel
+      spec:
+        display:
+          name: Refused per country
+          description: Access-log requests a middleware refused (CrowdSec's 403, Pangolin's 401, a rate limit's 429, all with OriginStatus 0) per country over the dashboard's time range. A browser sent to Pangolin's login is not counted, since its 302 is not logged.
+        plugin:
+          kind: BarChart
+          spec:
+            calculation: sum
+            sort: desc
+            orientation: horizontal
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:in(401, 403, 429) | stats by (country_name) count() as refused'
+    countryTable:
+      kind: Panel
+      spec:
+        display:
+          name: Countries
+          description: Access-log requests and refusals per country over the dashboard's time range, as in the two bar charts. Each query sums its buckets with running_stats, since the table shows only the last one.
+        plugin:
+          kind: Table
+          spec:
+            density: compact
+            enableSorting: true
+            columnSettings:
+              - name: country
+                header: Code
+              - name: country_name
+                header: Country
+              - name: 'value #1'
+                header: Requests
+                sort: desc
+              - name: 'value #2'
+                header: Refused
+              - name: timestamp
+                hide: true
+            transforms:
+              - kind: MergeIndexedColumns
+                spec:
+                  column: country
+              - kind: MergeIndexedColumns
+                spec:
+                  column: country_name
+              - kind: JoinByColumnValue
+                spec:
+                  columns:
+                    - country
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* | stats by (country, country_name) count() as requests | running_stats by (country, country_name) sum(requests) as requests'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:in(401, 403, 429) | stats by (country, country_name) count() as refused | running_stats by (country, country_name) sum(refused) as refused'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Funnel, last hour
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelIn'
+          - x: 4
+            y: 0
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelCrowdsec'
+          - x: 8
+            y: 0
+            width: 3
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelAppsec'
+          - x: 11
+            y: 0
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelPangolin'
+          - x: 15
+            y: 0
+            width: 3
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelLogin'
+          - x: 18
+            y: 0
+            width: 3
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelRateLimited'
+          - x: 21
+            y: 0
+            width: 3
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelServed'
+          - x: 0
+            y: 5
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/entryByCode'
+          - x: 12
+            y: 5
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/middlewareByCode'
+    - kind: Grid
+      spec:
+        display:
+          title: CrowdSec and Pangolin
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/appsecRules'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/crowdsecDecisions'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/pangolinRefusalsByRouter'
+    - kind: Grid
+      spec:
+        display:
+          title: Apps
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/servedByService'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/servedByCode'
+    - kind: Grid
+      spec:
+        display:
+          title: Countries
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 10
+            content:
+              $ref: '#/spec/panels/countryRequests'
+          - x: 8
+            y: 0
+            width: 8
+            height: 10
+            content:
+              $ref: '#/spec/panels/countryRefused'
+          - x: 16
+            y: 0
+            width: 8
+            height: 10
+            content:
+              $ref: '#/spec/panels/countryTable'

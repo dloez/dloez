@@ -137,6 +137,45 @@ services:
     volumes:
       - ./config/blocky/config.yml:/app/config.yml:ro
 
+  alloy:
+    image: docker.io/grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    container_name: alloy
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$$MONITORING_VPC_IPV4" ] || [ -z "$$MONITORING_INGEST_TOKEN" ]; then
+          echo "no monitoring settings in secrets/monitoring.env; idling" >&2
+          exec sleep 2147483647
+        fi
+        grep -q ' ingest.monitoring.dloez.dev$$' /etc/hosts ||
+          echo "$$MONITORING_VPC_IPV4 ingest.monitoring.dloez.dev" >> /etc/hosts
+        exec /bin/alloy run --storage.path=/var/lib/alloy/data --disable-reporting /etc/alloy/config.alloy
+    env_file:
+      - path: ./secrets/monitoring.env
+        required: false
+    volumes:
+      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - type: bind
+        source: ./config/GeoLite2-Country.mmdb
+        target: /etc/alloy/GeoLite2-Country.mmdb
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./config/traefik/logs:/var/log/traefik:ro
+      - ./data/alloy:/var/lib/alloy/data
+      - /proc:/host/proc:ro
+      - /:/host/root:ro,rslave
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
 secrets:
   server_secret:
     file: ./secrets/server_secret

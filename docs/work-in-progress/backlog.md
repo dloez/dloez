@@ -26,6 +26,10 @@ Bucket names, B2 regions and endpoints are stored twice or inconsistently (2026-
 
 The `setup` container of `pkmn/pkmn-files` (`/setup/setup.sh` in the silo image) was OOM-killed once on 2026-12-09 at 12:14 UTC against its 128Mi limit (request 16Mi). Read its peak the same way (`container="setup"`, `namespace="pkmn"`), then size the limit above it (likely 256Mi) and the request at typical usage in `homelab/apps/tom/pkmn-files.yaml`. Acceptance: a week with no `OOMKilled` for it on the Kubernetes dashboard.
 
+### Move off the deprecated v1 Endpoints API
+
+`kubectl -n blocky get endpoints` warns `v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice` on Kubernetes 1.37 (owner, 2026-12-09). Find what in the cluster still reads or writes v1 Endpoints, now that the API server is scraped: `sum by (group, version, resource, removed_release) (apiserver_requested_deprecated_apis)` in Perses, and `kubectl get --raw /metrics | grep apiserver_requested_deprecated_apis` for the requesting clients' view. Likely candidates are service-discovery clients such as Alloy's `discovery.kubernetes` with `role = "endpoints"` in the k8s-monitoring chart's rendered config, which can use `endpointslice` instead. Switch each one the repo controls, use `kubectl get endpointslices -l kubernetes.io/service-name=<service>` in any doc or check that lists a Service's endpoints, and note in the docs what remains outside the repo's control (upstream charts). Acceptance: `apiserver_requested_deprecated_apis{resource="endpoints"}` stops increasing for clients the repo configures.
+
 ## Ideas
 
 ### Homelab SSO with Zitadel Cloud
