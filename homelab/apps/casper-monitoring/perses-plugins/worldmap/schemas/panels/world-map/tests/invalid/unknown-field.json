@@ -1,0 +1,1 @@
+{ "kind": "WorldMap", "spec": { "calculation": "sum", "legend": { "position": "bottom" } } }

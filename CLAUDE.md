@@ -76,6 +76,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | casper stack | `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` |
 | monitoring stack | `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet` |
 | monitoring alert rules and routing (when `config/vmalert/` or `config/alertmanager/` change) | the pinned `vmalert -dryRun` and `amtool check-config` runs in [change casper → Change the monitoring stack](docs/homelab/how-to/change-casper.md#change-the-monitoring-stack) |
+| World-map Perses plugin (in `homelab/apps/casper-monitoring/perses-plugins/worldmap/`; tools in its README) | `npm ci && npm run lint && npm run format:check && npm run type-check && npm test`, then `percli plugin test-schemas && percli plugin build` |
 | Blocky configs agree (tom and casper) | `python3 scripts/check-blocky-config.py` |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 

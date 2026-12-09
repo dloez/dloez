@@ -354,13 +354,13 @@ Give the monitoring server's `sully-exporter` a Vultr key that can read billing 
 
 ## Send alerts to Discord
 
-Give the monitoring server's Alertmanager the webhook of a Discord channel of its own, kept apart from Flux's, so the curated alerts and their resolutions reach the owner ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server), Alerts). Repeat step 4 after the server is rebuilt; the item from step 3 outlives it.
+Give the monitoring server's Alertmanager the webhook of a Discord channel of its own, so the curated alerts and their resolutions reach the owner ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server), Alerts). Repeat step 4 after the server is rebuilt; the item from step 3 outlives it.
 
 **Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)), and `tom` sends to it.
 
 1. **Merge the change** that adds `vmalert`, `vmalert-logs` and `alertmanager` to `apps/casper-monitoring/`, squash-merged. The whole stack restarts, the rules start evaluating, and Alertmanager cannot send yet: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs alertmanager'` starts with `no webhook in secrets/discord-alerts.env; alerts are not sent to Discord`.
 
-2. **Create the channel and its webhook.** In the owner's Discord server, add a text channel for the homelab's alerts, not Flux's. In its settings, Integrations → Webhooks → New Webhook, name it `dloez-casper-monitoring-alerts`, and Copy Webhook URL (`https://discord.com/api/webhooks/<id>/<token>`).
+2. **Create the channel and its webhook.** In the owner's Discord server, add a text channel for the homelab's alerts. In its settings, Integrations → Webhooks → New Webhook, name it `dloez-casper-monitoring-alerts`, and Copy Webhook URL (`https://discord.com/api/webhooks/<id>/<token>`).
 
 3. **Keep the URL in `Homelab - Casper`**, as a Password item `Discord - Homelab Alerts` with the URL in its `password` field. Anyone holding it can post to the channel, so it goes nowhere else.
 
@@ -378,7 +378,7 @@ Give the monitoring server's Alertmanager the webhook of a Discord channel of it
 5. **Send a test alert** while SSH is still open:
 
     ```sh
-    ssh root@$MON 'docker exec alertmanager amtool alert add AlertmanagerTest severity=warning --annotation=summary="Test from the how-to" --alertmanager.url=http://127.0.0.1:9093'
+    ssh root@$MON "docker exec alertmanager amtool alert add AlertmanagerTest severity=warning '--annotation=summary=\"Test from the how-to\"' --alertmanager.url=http://127.0.0.1:9093"
     ```
 
     The channel shows `[FIRING:1] AlertmanagerTest` within a minute, and `[RESOLVED] AlertmanagerTest` about 5 minutes later, when the alert, which nothing re-sends, times out. `Notify for alerts failed` in `docker logs alertmanager` with `401` or `404` means the URL is wrong.
@@ -400,7 +400,9 @@ Give the monitoring server's Alertmanager the webhook of a Discord channel of it
     flux create kustomization alert-test --source=GitRepository/flux-system --path=./does-not-exist --prune=true --interval=1m
     ```
 
-    The command waits for it to become Ready and reports the failure; that is expected. A missing path fails with one reason only, so each rule fires once. Within about 10 minutes the channel shows `[FIRING:1] FluxReconcileFailed` (vmalert-logs evaluates every 5 minutes), and within about 15 `[FIRING:1] FluxNotReady`. Then `flux delete kustomization alert-test --silent`; `[RESOLVED] FluxNotReady` follows within about 10 minutes, and `[RESOLVED] FluxReconcileFailed` within about 20, once the last Warning event leaves the rule's 10-minute window. Until Flux's own Discord notifications are removed, the failure also posts to Flux's channel.
+    The command waits for it to become Ready and reports the failure; that is expected. A missing path fails with one reason only, so each rule fires once. Within about 10 minutes the channel shows `[FIRING:1] FluxReconcileFailed` (vmalert-logs evaluates every 5 minutes), and within about 15 `[FIRING:1] FluxNotReady`. Then `flux delete kustomization alert-test --silent`; `[RESOLVED] FluxNotReady` follows within about 10 minutes, and `[RESOLVED] FluxReconcileFailed` within about 20, once the last Warning event leaves the rule's 10-minute window.
+
+9. **Retire Flux's old channel**, once, after the change removing Flux's own Discord notifications (its `Provider` and `Alert` in `homelab/clusters/tom/alerts.yaml` and the `discord-webhook` `ExternalSecret`) is merged and `flux get alert-providers -A` lists nothing: delete the old Flux channel and its webhook in Discord, and the `Discord - Flux Alerts` item in `Homelab - Tom`. A Flux failure reaches the homelab alerts channel through `FluxNotReady` and `FluxReconcileFailed` (step 8).
 
 **Verification:**
 
