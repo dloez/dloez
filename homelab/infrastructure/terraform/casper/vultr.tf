@@ -1,7 +1,7 @@
 data "vultr_os" "ubuntu" {
   filter {
     name   = "name"
-    values = [var.vultr_os]
+    values = [var.os]
   }
 }
 
@@ -78,9 +78,10 @@ resource "vultr_firewall_rule" "ssh" {
 }
 
 resource "vultr_instance" "casper" {
-  region            = var.vultr_region
-  plan              = var.vultr_plan
-  os_id             = data.vultr_os.ubuntu.id
+  region            = var.region
+  plan              = var.plan
+  os_id             = var.snapshot == "" ? data.vultr_os.ubuntu.id : null
+  snapshot_id       = var.snapshot == "" ? null : var.snapshot
   label             = "dloez-${var.name}-server"
   hostname          = var.name
   enable_ipv6       = true
@@ -101,11 +102,11 @@ resource "vultr_instance" "casper" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [user_data, os_id, ssh_key_ids]
+    ignore_changes  = [user_data, os_id, snapshot_id, ssh_key_ids]
   }
 }
 
 locals {
   ipv4 = vultr_instance.casper.main_ip
-  ipv6 = vultr_instance.casper.v6_main_ip
+  ipv6 = cidrhost("${vultr_instance.casper.v6_main_ip}/128", 0)
 }

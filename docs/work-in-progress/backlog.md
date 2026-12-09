@@ -6,7 +6,7 @@ Work and decisions that belong to no idea yet. Layout and rules: the `scope` ski
 
 ### Are casper's backups enough?
 
-Pangolin's data sits on `casper`'s disk with UpCloud Simple Backup on the Week plan (seven dailies at 03:00, +20% on the plan's price, kept as on-demand backups if the server is deleted) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: whether Simple Backup is really offered on Starter plans and whether its time is UTC (check in the Control Panel at creation), and whether a copy off UpCloud (for example the database to a `sully` bucket) is wanted so one provider's loss does not take the data with it.
+Pangolin's data sits on `casper`'s disk with Vultr's daily automatic backups (03:00 UTC, +20% on the plan's price) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: how many backups Vultr keeps and what happens to them when the server is deleted (not in Vultr's docs; check in its console), and whether a copy off Vultr (for example the database to a `sully` bucket) is wanted so one provider's loss does not take the data with it.
 
 ## Tasks
 

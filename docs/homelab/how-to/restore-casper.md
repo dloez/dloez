@@ -1,28 +1,26 @@
 # Restore casper
 
-Bring `casper` back after data loss or a broken server: roll the server's disk back to an UpCloud backup, restore only Pangolin's database, or rebuild the server from nothing.
-
-**Since the switch to Vultr (2026-12-09) the UpCloud sections below describe the server that serves nothing.** Pangolin's data is on the Vultr server, covered by Vultr's daily automatic backups, which its console restores; this how-to is rewritten for Vultr when the UpCloud server is deleted ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)). [Restore the database from a pre-upgrade copy](#restore-the-database-from-a-pre-upgrade-copy) works on either server unchanged. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
+Bring `casper` back after data loss or a broken server: roll the server back to a Vultr backup, restore only Pangolin's database, or rebuild the server from a backup or from nothing. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
 
 ## Prerequisites
 
 - The `otofu` and `otofu_init` wrappers from [create casper](create-casper.md), and SSH open from this machine where a step needs it ([open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-- Access to the server in the UpCloud Control Panel.
+- Access to the server in Vultr's console (Products → Compute → `dloez-casper-server`).
 
-## Restore the server from an UpCloud backup
+## Restore the server from a Vultr backup
 
-Use this when the server boots but its data is bad (a broken upgrade, a mistaken change in the dashboard). It overwrites the whole disk, so everything since the backup is lost, including any secrets or certificates issued since.
+Use this when the server boots but its data is bad (a broken upgrade, a mistaken change in the dashboard). It overwrites the whole server, so everything since the backup is lost, including any secrets or certificates issued since.
 
-1. In the UpCloud Control Panel, open the `casper` server → Backups, and pick the backup from before the problem. The Week plan keeps the last seven daily backups.
-2. Restore it onto the server's disk. UpCloud shuts the server down for the restore, then it can be started again. The server keeps its ID, disk and addresses, so OpenTofu sees nothing new.
+1. In Vultr's console, open the server → **Backups**, and pick the backup from before the problem.
+2. Click **Restore**. Vultr overwrites the server with the backup ("any data on your Cloud Compute instance is overwritten", Vultr's backups FAQ). The server keeps its ID and addresses, so OpenTofu sees nothing new.
 3. The backup was taken from a running server, so prefer the database copy it contains, which is consistent: open SSH, then
 
    ```sh
-   ssh root@$IP 'systemctl stop pangolin && cp /srv/pangolin/backup/db.sqlite /srv/pangolin/config/db/db.sqlite && systemctl start pangolin'
+   ssh root@$(otofu output -raw ipv4) 'systemctl stop pangolin && cp /srv/pangolin/backup/db.sqlite /srv/pangolin/config/db/db.sqlite && systemctl start pangolin'
    ```
 
 4. `casper-sync` redeploys `main` within five minutes if the backup held an older release.
-5. If Traefik's ACME token was rotated after the backup, the disk holds the old one: place the current one with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
+5. If Traefik's ACME token was rotated after the backup, the server holds the old one: place the current one with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
 
 ## Restore the database from a pre-upgrade copy
 
@@ -41,34 +39,34 @@ Use this when an upgrade migrated the database and the stack no longer starts, e
    ssh root@$IP 'systemctl stop pangolin && cp /srv/pangolin/backup/db-before-<commit>.sqlite /srv/pangolin/config/db/db.sqlite && systemctl start pangolin'
    ```
 
-## Rebuild from nothing
+## Rebuild from a backup or from nothing
 
-Use this when the server is gone or cannot be repaired. When a server is deleted, UpCloud keeps its Simple Backups as on-demand backups until they are deleted by hand, so the data outlives the server. The new server gets new addresses, and the same apply moves the DNS records to them.
+Use this when the server is gone or cannot be repaired. A backup can only be restored onto the server it belongs to, so the data goes to a new server through a snapshot. The new server gets new addresses, and the same apply moves the DNS records to them.
 
-1. In the UpCloud Control Panel, find the newest good backup of casper's disk (under the server while it exists, under Storage → Backups after), and **clone** it into a new disk in `es-mad1`. Note the new disk's UUID. If there is no backup, there is no copy of Pangolin's data: skip to step 3 and run it without `-var template`, then set Pangolin up again from [create casper](create-casper.md) step 11, and re-create the site and its connector credentials.
-2. If the old server still exists, delete it in the Control Panel (it is protected only by `prevent_destroy` in OpenTofu, not in UpCloud) and wait until it is gone.
-3. Create the replacement from the cloned disk. The server is missing from UpCloud, so the plan creates it and its firewall rules and updates the A and AAAA records; `template` is read only at creation:
+1. While the old server still exists, open it in Vultr's console → **Backups**, and **Convert** the newest good backup to a snapshot; note the snapshot's ID under Orchestration → Snapshots. Vultr's docs do not say what happens to a server's backups when it is deleted, so convert first. If there is no backup and no snapshot, there is no copy of Pangolin's data: skip to step 3 and run it without `-var snapshot`, then set Pangolin up again from [create casper](create-casper.md) step 11, and re-create the site and its connector credentials.
+2. Delete the old server in Vultr's console (it is protected only by `prevent_destroy` in OpenTofu, not in Vultr) and wait until it is gone.
+3. Create the replacement from the snapshot. The server is missing from Vultr, so the plan creates it and updates the A and AAAA records; `snapshot` is read only at creation:
 
    ```sh
    otofu_init
-   otofu apply -var template=<cloned-disk-uuid>
+   otofu apply -var snapshot=<snapshot-id>
    ```
 
-   cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the disk carried; `casper-render` finds the secrets already there and keeps them, Traefik's ACME token included.
+   The firewall group and SSH key stay as they were and are attached to the new server. Not verified: that cloud-init runs again on a server created from a snapshot (it is a new instance, so it should), rewriting the host files and starting the stack on the data the snapshot carried; `casper-render` finds the secrets already there and keeps them, Traefik's ACME token included, and writes the new IPv4 into `.env`. Vultr's docs warn that a server created from a snapshot "may take an additional 10-15 minutes" (Vultr's snapshot restore guide).
 
-   Without a backup there is no token on the disk: place it with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
-4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`), and in the same pull request replace `pangolin.dloez.dev`'s addresses in Blocky's mapping in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml` with the new IPv4 and IPv6 (`otofu output -raw ipv6`), so the LAN finds the dashboard too, and `dns.dloez.dev`'s with the new IPv4 in both; merge it. Blocky's port 53 needs no change: `casper-render` writes the new server's own IPv4 into `/srv/pangolin/.env` on every start ([architecture → Secondary resolver on casper](../explanation/architecture.md#secondary-resolver-on-casper)).
+   Without a backup there is no token on the server: place it with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
+4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`), and in the same pull request replace `pangolin.dloez.dev`'s addresses in Blocky's mapping in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml` with the new IPv4 and IPv6 (`otofu output -raw ipv6`), so the LAN finds the dashboard too, `dns.dloez.dev`'s with the new IPv4 in both, and the address in [upgrade Talos](upgrade-talos.md)'s check; merge it. Blocky's port 53 needs no change: `casper-render` writes the new server's own IPv4 into `/srv/pangolin/.env` on every start ([architecture → Secondary resolver on casper](../explanation/architecture.md#secondary-resolver-on-casper)). Set the router's DHCP second DNS server to the new IPv4 too.
 5. After the DNS TTL (300 seconds, in public DNS and in Blocky), `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` answers, and the site connector reconnects by itself once the name resolves to the new address and Flux has applied the policy, since its credentials are in Pangolin's database.
-6. Delete the cloned disk's source backups you no longer need in the Control Panel; on-demand backups are billed until deleted.
+6. Delete the snapshot in Vultr's console once the server is back: "Vultr charges $0.05/GB per month for the compressed size of your Snapshots" (Vultr's snapshots FAQ).
 
-The next CI apply runs without `-var template`, and `template` is in `ignore_changes`, so it does not try to rebuild the server from Ubuntu. Not verified without UpCloud's API: that `template.storage` accepts a cloned normal disk's UUID, not only a template's (the provider's description says "a valid storage UUID or template name"). If it refuses, turn the cloned disk into a private template in the Control Panel first and use that template's UUID.
+The next CI apply runs without `-var snapshot`, and `snapshot_id` and `os_id` are in `ignore_changes`, so it does not try to rebuild the server from Ubuntu.
 
 ## Verification
 
 - `curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.dloez.dev/` prints `200`, and the certificate is still valid (`openssl s_client` as in [create casper](create-casper.md#verification)).
 - The admin login from the owner's private vault works, and the organization's sites and resources are listed.
 - The workflow's plan on `main` reports no changes.
-- The server's Backups tab shows Simple Backup on the Week plan.
+- The server's Backups tab in Vultr's console shows automatic backups on, daily.
 
 ---
 
