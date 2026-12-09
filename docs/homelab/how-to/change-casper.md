@@ -74,16 +74,17 @@ Traefik's `letsencrypt-dns` resolver issues the wildcard certificates with a Clo
    op run --env-file=op.env -- ./sync-host.sh apply
    ```
 
-5. **Check the wildcards** within a few minutes ([Verification](#verification)). If they did not issue, read `docker compose logs traefik | grep -i letsencrypt-dns` on the box: `some credentials information are missing` means the file is empty or missing, and a Cloudflare `9109` or `Cannot use the access token from location` error means the IP filter does not match the address `casper` calls from.
+5. **Check the wildcards** within a few minutes ([Verification](#verification)). If they did not issue, read `docker compose logs traefik | grep -i letsencrypt-dns` on the box: `some credentials information are missing` means the file is empty or missing, and an authentication error from Cloudflare naming the caller's location or address likely means the IP filter does not match the address `casper` calls from (the exact message was not checked).
 6. **Close SSH** with `otofu apply`. When rotating, delete the old token in Cloudflare once the new one has issued or renewed a certificate.
 
 ## Add a wildcard certificate for an app with role names
 
 A wildcard certificate covers one label, so each app with `<role>.<app>` names needs its own `*.<app>.enbraile.vip` in the wildcard list, for unknown names under it to get a 404 with a valid certificate and for its new role names to ride the wildcard instead of HTTP-01.
 
-1. In `homelab/apps/casper/config/traefik/dynamic_config.yml`, add `- main: '*.<app>.enbraile.vip'` to the `tls.domains` of the router `unknown-name`. That list is the one place the wildcards are named; keep it in step with the apps in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`.
-2. Open the pull request and squash-merge it like any [stack change](#change-the-stack). `dynamic_config.yml` reloads without a restart, and Traefik orders the new certificate at once.
-3. Check it: `echo | openssl s_client -connect casper-check.<app>.enbraile.vip:443 -servername casper-check.<app>.enbraile.vip 2>/dev/null | openssl x509 -noout -ext subjectAltName` shows `DNS:*.<app>.enbraile.vip`.
+1. **First give the app its own records**: it must be in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`, applied ([expose a service through casper → Add a `<role>.<app>` name](expose-service-through-casper.md#add-a-roleapp-name)). Each order writes a TXT record at `_acme-challenge.<app>.enbraile.vip`, which without those records would take `<app>.enbraile.vip` and every name below it out of the DNS wildcard while the challenge runs ([casper → Certificates](../explanation/casper.md#certificates)).
+2. In `homelab/apps/casper/config/traefik/dynamic_config.yml`, add `- main: '*.<app>.enbraile.vip'` to the `tls.domains` of the router `unknown-name`. That list is the one place the wildcards are named; keep it in step with the apps in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`.
+3. Open the pull request and squash-merge it like any [stack change](#change-the-stack). `dynamic_config.yml` reloads without a restart, and Traefik orders the new certificate at once.
+4. Check it: `echo | openssl s_client -connect casper-check.<app>.enbraile.vip:443 -servername casper-check.<app>.enbraile.vip 2>/dev/null | openssl x509 -noout -ext subjectAltName` shows `DNS:*.<app>.enbraile.vip`.
 
 ## Rotate the state key
 
@@ -108,7 +109,7 @@ Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it lea
 - `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.
 - The latest `Casper OpenTofu` run on `main` succeeded, and a manual re-run plans no changes.
 - After a host-file change or placing the ACME token, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
-- An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.showdown.enbraile.vip` and `casper-check.dj.enbraile.vip`.
+- An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.<app>.enbraile.vip` for each app in the wildcard list (today `showdown`).
 
 ---
 

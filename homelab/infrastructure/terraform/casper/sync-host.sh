@@ -22,6 +22,11 @@ acme_token_ref="op://Homelab - Casper/Cloudflare - Casper ACME Token/password"
 acme_dir=/srv/pangolin/secrets/acme
 acme_token=$acme_dir/cloudflare_dns_token
 
+if ! token_want="$(op read --no-newline "$acme_token_ref" | sha256sum | cut -d' ' -f1) 600"; then
+  echo "cannot read $acme_token_ref" >&2
+  exit 1
+fi
+
 drift=0
 while IFS= read -r -u 3 path; do
   mode=$(jq -r --arg p "$path" '.[$p].mode' <<<"$files")
@@ -39,12 +44,8 @@ while IFS= read -r -u 3 path; do
 done 3< <(jq -r 'keys[]' <<<"$files")
 
 token_drift=0
-if ! want="$(op read --no-newline "$acme_token_ref" | sha256sum | cut -d' ' -f1) 600"; then
-  echo "cannot read $acme_token_ref" >&2
-  exit 1
-fi
 have=$("$ssh_cmd" -n "$host" "if [ -f '$acme_token' ]; then echo \"\$(sha256sum < '$acme_token' | cut -d' ' -f1) \$(stat -c %a '$acme_token')\"; fi")
-if [ "$want" != "$have" ]; then
+if [ "$token_want" != "$have" ]; then
   token_drift=1
   echo "differs: $acme_token"
   if [ "$action" = apply ]; then
