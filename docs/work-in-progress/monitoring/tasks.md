@@ -18,6 +18,23 @@ Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
 **Touches:** `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky*.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
 
+## Scrape kube-proxy on both nodes
+
+The control-plane entry left kube-proxy out because Talos binds its metrics to localhost; the owner wants it scraped and accepts the restart (2026-12-09). Talos renders kube-proxy's DaemonSet from the control plane's `cluster.proxy` config, so the change is expected to need only `controlplane1.patch.yaml` and the `apply-config` on `controlplane1` that the control-plane entry already asks for.
+
+**Do:**
+- [ ] Verify first, from Talos 1.13/1.14 source or docs, that `cluster.proxy.extraArgs` on the control plane is what sets kube-proxy's flags on every node (no worker patch). If a worker apply is needed too, add it and say so.
+- [ ] Add `metrics-bind-address: 0.0.0.0:10249` to `cluster.proxy.extraArgs` in `homelab/infrastructure/talos/tom/controlplane1.patch.yaml`, turn on `clusterMetrics.controlPlane.kubeProxy` in `monitoring.yaml`, add kube-proxy panels (up per node, sync rules duration) to the Kubernetes dashboard's Control plane group, and update architecture.md's Monitoring section, which says kube-proxy is left out.
+
+**Acceptance:**
+- Claude-run: the gate; `helm template` of the chart renders the kube-proxy scrape; the patch validates against a generated v1alpha1 config as the control-plane entry did.
+- Human-run: after the `apply-config` on `controlplane1` (and any worker apply the check found), `up{job=~".*kube-proxy.*"}` is 1 for both nodes and Services keep resolving (`kubectl -n blocky get endpoints`, a request to a LAN app).
+- Reuse: the control-plane entry's patch and `clusterMetrics.controlPlane`.
+- Neighbors: the `controlPlane` block in `monitoring.yaml`.
+- Forbidden: binding kube-proxy's metrics on an address reachable outside the LAN.
+
+**Touches:** `homelab/infrastructure/talos/tom/`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/dashboards/kubernetes.yaml`, `docs/homelab/`
+
 ## Monitor casper's public path layer by layer, with per-country counts
 
 Alloy on `casper`'s server sends host and container metrics, Traefik's and CrowdSec's metrics, and Traefik's access logs with the client's country, over the VPC; a Public Edge dashboard shows the funnel ([discovery → The request funnel](discovery.md#the-request-funnel-and-the-geo-view)).
