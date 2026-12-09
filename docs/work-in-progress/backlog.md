@@ -4,10 +4,6 @@ Work and decisions that belong to no idea yet. Layout and rules: the `scope` ski
 
 ## Questions
 
-### Are casper's backups enough?
-
-Pangolin's data sits on `casper`'s disk with Vultr's daily automatic backups (03:00 UTC, +20% on the plan's price) and a consistent SQLite copy every 15 minutes inside them; see [casper → Backups](../homelab/explanation/casper.md#backups). Still open: how many backups Vultr keeps and what happens to them when the server is deleted (not in Vultr's docs; check in its console), and whether a copy off Vultr (for example the database to a `sully` bucket) is wanted so one provider's loss does not take the data with it.
-
 ## Tasks
 
 ### Drop the certificates of removed hostnames from casper's Traefik

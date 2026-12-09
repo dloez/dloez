@@ -29,22 +29,32 @@ http:
       rateLimit:
         average: 20
         burst: 60
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
+            ipv6Subnet: 64
     in-flight-limit:
       inFlightReq:
         amount: 30
         sourceCriterion:
           ipStrategy:
             depth: 0
+            ipv6Subnet: 64
     rate-limit-monitoring:
       rateLimit:
         average: 200
         burst: 500
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
+            ipv6Subnet: 64
     in-flight-limit-monitoring:
       inFlightReq:
         amount: 100
         sourceCriterion:
           ipStrategy:
             depth: 0
+            ipv6Subnet: 64
     casper-revision:
       headers:
         customResponseHeaders:
