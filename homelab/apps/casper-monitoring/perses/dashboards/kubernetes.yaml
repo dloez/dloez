@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Kubernetes
-    description: "tom's workloads, from kube-state-metrics and cAdvisor: pods by state, restarts, OOM kills and usage per namespace."
+    description: "tom's workloads, from kube-state-metrics and cAdvisor: pods by state, restarts, OOM kills and usage per namespace; and its control plane: etcd, the API server, the scheduler, the controller-manager and CoreDNS."
   duration: 6h
   refreshInterval: 1m
   panels:
@@ -164,6 +164,240 @@ spec:
                 spec:
                   query: sum by (namespace) (container_memory_working_set_bytes{job="integrations/kubernetes/cadvisor"})
                   seriesNameFormat: '{{namespace}}'
+    controlPlaneUp:
+      kind: Panel
+      spec:
+        display:
+          name: Control plane targets up
+          description: 1 when the scrape of each control-plane component answers, per job.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (job) (up{job=~"integrations/etcd|integrations/kubernetes/kube-apiserver|kube-scheduler|kube-controller-manager|integrations/kubernetes/kube-dns"})
+                  seriesNameFormat: '{{job}}'
+    etcdHasLeader:
+      kind: Panel
+      spec:
+        display:
+          name: etcd has a leader
+          description: 1 while etcd has a leader; 0 means the cluster cannot write.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(etcd_server_has_leader{job="integrations/etcd"})
+                  seriesNameFormat: 'leader'
+    etcdDbSize:
+      kind: Panel
+      spec:
+        display:
+          name: etcd database size
+          description: Size of etcd's database file, and the part of it in use.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(etcd_mvcc_db_total_size_in_bytes{job="integrations/etcd"})
+                  seriesNameFormat: 'total'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(etcd_mvcc_db_total_size_in_use_in_bytes{job="integrations/etcd"})
+                  seriesNameFormat: 'in use'
+    etcdFsync:
+      kind: Panel
+      spec:
+        display:
+          name: etcd disk latency p99
+          description: 99th percentile of etcd's WAL fsync and backend commit times.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.99, sum by (le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="integrations/etcd"}[5m])))
+                  seriesNameFormat: 'WAL fsync'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.99, sum by (le) (rate(etcd_disk_backend_commit_duration_seconds_bucket{job="integrations/etcd"}[5m])))
+                  seriesNameFormat: 'backend commit'
+    apiRequests:
+      kind: Panel
+      spec:
+        display:
+          name: API server requests
+          description: Requests per second to the API server, per response code.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (code) (rate(apiserver_request_total{job="integrations/kubernetes/kube-apiserver"}[5m]))
+                  seriesNameFormat: '{{code}}'
+    apiLatency:
+      kind: Panel
+      spec:
+        display:
+          name: API server latency p99
+          description: 99th percentile of API server request time per verb, long-running WATCH and CONNECT left out.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.99, sum by (verb, le) (rate(apiserver_request_duration_seconds_bucket{job="integrations/kubernetes/kube-apiserver",verb!~"WATCH|CONNECT"}[5m])))
+                  seriesNameFormat: '{{verb}}'
+    schedulerPending:
+      kind: Panel
+      spec:
+        display:
+          name: Pods pending scheduling
+          description: Pods in the scheduler's queues, per queue.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (queue) (scheduler_pending_pods{job="kube-scheduler"})
+                  seriesNameFormat: '{{queue}}'
+    schedulerAttempts:
+      kind: Panel
+      spec:
+        display:
+          name: Scheduling attempts
+          description: Scheduling attempts per second, per result.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (result) (rate(scheduler_schedule_attempts_total{job="kube-scheduler"}[5m]))
+                  seriesNameFormat: '{{result}}'
+    controllerQueues:
+      kind: Panel
+      spec:
+        display:
+          name: Controller work queues
+          description: Items waiting in the controller-manager's work queues, per queue, when non-zero.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (name) (workqueue_depth{job="kube-controller-manager"}) > 0
+                  seriesNameFormat: '{{name}}'
+    dnsResponses:
+      kind: Panel
+      spec:
+        display:
+          name: CoreDNS responses
+          description: Responses per second from CoreDNS, per response code.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (rcode) (rate(coredns_dns_responses_total{job="integrations/kubernetes/kube-dns"}[5m]))
+                  seriesNameFormat: '{{rcode}}'
   layouts:
     - kind: Grid
       spec:
@@ -221,3 +455,70 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/memory'
+    - kind: Grid
+      spec:
+        display:
+          title: Control plane
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/controlPlaneUp'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/etcdHasLeader'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/etcdDbSize'
+          - x: 0
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/etcdFsync'
+          - x: 12
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/apiRequests'
+          - x: 0
+            y: 16
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/apiLatency'
+          - x: 12
+            y: 16
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/schedulerPending'
+          - x: 0
+            y: 24
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/schedulerAttempts'
+          - x: 12
+            y: 24
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/controllerQueues'
+          - x: 0
+            y: 32
+            width: 24
+            height: 8
+            content:
+              $ref: '#/spec/panels/dnsResponses'

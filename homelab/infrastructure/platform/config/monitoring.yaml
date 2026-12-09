@@ -90,6 +90,36 @@ spec:
       kube-state-metrics:
         metricsTuning:
           useDefaultAllowList: false
+      controlPlane:
+        enabled: true
+      kubeProxy:
+        enabled: false
+    integrations:
+      collector: alloy-metrics
+      etcd:
+        instances:
+          - name: etcd
+            namespaces:
+              - kube-system
+            labelSelectors:
+              component: kube-apiserver
+            extraDiscoveryRules: |-
+              rule {
+                replacement  = "etcd"
+                target_label = "container"
+              }
+              rule {
+                replacement  = "etcd"
+                target_label = "app"
+              }
+              rule {
+                replacement  = "etcd"
+                target_label = "component"
+              }
+              rule {
+                action = "labeldrop"
+                regex  = "pod|workload"
+              }
     hostMetrics:
       enabled: true
       collector: alloy-metrics

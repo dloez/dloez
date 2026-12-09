@@ -2,22 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Scrape tom's control plane and etcd
-
-**Do:**
-- [ ] Verify which Talos keys bind etcd's metrics (`listen-metrics-urls`) and the scheduler and controller-manager (`bind-address`) beyond localhost, and add them to the control-plane patch.
-- [ ] Enable `clusterMetrics.controlPlane` and the `etcd` integration.
-- [ ] Add control-plane panels to the Kubernetes dashboard.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: after `talosctl apply-config` on `controlplane1` (it restarts control-plane components on the only control plane, so pick a quiet moment), `etcd_server_has_leader` and `scheduler_pending_pods` are queryable; `kubectl get --raw /readyz` is ok.
-- Reuse: the chart's `controlPlane` and `etcd` integration.
-- Neighbors: `homelab/infrastructure/talos/tom/` control-plane patch.
-- Forbidden: binding these ports on an address reachable outside the LAN.
-
-**Touches:** `homelab/infrastructure/talos/tom/`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Scrape tom's Traefik and Blocky, with a LAN Edge dashboard
 
 **Do:**
