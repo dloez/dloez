@@ -2,39 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Probe the home router and internet line
-
-Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casper` and a public target, with latency and loss panels.
-
-**Do:**
-- [ ] Add the probes to the chart's values and a Home Line dashboard.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: unplugging the WAN for a minute shows loss on the dashboard.
-- Reuse: Alloy's `prometheus.exporter.blackbox`.
-- Neighbors: `homelab/infrastructure/platform/config/monitoring.yaml`.
-- Forbidden: none.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
-## Count requests for unknown enbraile.vip names
-
-Requests for names under `enbraile.vip` that no resource serves (scanners, typos) go to the catch-all `unknown-name` router, whose service is `noop@internal`; with `addInternals` off, Traefik v3.7 counts them nowhere, not at the entry point, the router or in the access log, so they and CrowdSec's `403`s on them are missing from the Public Edge funnel ([casper → Collector](../../homelab/explanation/casper.md#collector), found 2026-12-09). The owner wants them counted (2026-12-09).
-
-**Do:**
-- [ ] Make `unknown-name`'s requests visible to Traefik's metrics and access log: give the router a service of `casper`'s own that answers `404` (preferred: no change to what Traefik counts for its own internals), or turn on `addInternals` for metrics and the access log if that is simpler; check locally with the stack's pinned Traefik which one makes them appear at the entry point, the router and the access log, and that the answer is still a plain `404` under the valid certificate.
-- [ ] Add a "Unknown names" bucket to the Public Edge funnel and make "Not accounted" subtract it; update `casper.md` (Certificates' catch-all paragraph, Collector's funnel bullet).
-
-**Acceptance:**
-- Claude-run: the stack gate; `percli lint`; a local Traefik v3.7.20 with the repo's config counts a request for `nothing.enbraile.vip` in `traefik_entrypoint_requests_total` and `traefik_router_requests_total{router="unknown-name@file"}` and logs it.
-- Human-run: after deploy, `curl -sI https://nothing.enbraile.vip` returns `404`, and the funnel's "Unknown names" counts it.
-- Reuse: the funnel's existing buckets in `public-edge.yaml`.
-- Neighbors: the `unknown-name` router in `homelab/apps/casper/config/traefik/dynamic_config.yml`.
-- Forbidden: changing what an unknown name answers (it stays a `404` under a valid certificate).
-
-**Touches:** `homelab/apps/casper/config/traefik/`, `homelab/apps/casper-monitoring/perses/dashboards/public-edge.yaml`, `docs/homelab/explanation/casper.md`
-
 ## Read the home router over SNMP
 
 The owner wants per-port traffic and the router's CPU and memory from the home router, a ZTE F8648P (owner, 2026-12-09), on top of the probes.
@@ -51,7 +18,6 @@ The owner wants per-port traffic and the router's CPU and memory from the home r
 - Forbidden: SNMP reachable from the WAN; a community string in git.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Probe the home router and internet line
 
 ## Alert on the curated rules
 

@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, and served per app, plus requests and refusals per country from the access log."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -15,7 +15,7 @@ spec:
       spec:
         display:
           name: Requests in
-          description: Requests on the public entry points, HTTP (web) and HTTPS (websecure), in the last hour, whatever answered them. The buckets to its right add up to it; Not accounted shows what they miss. Cache fills re-enter from the cache and count again. Traefik's own answers (ping, ACME challenges) and the unknown-name router's 404s for unknown enbraile.vip names are not counted, since their service is internal.
+          description: Requests on the public entry points, HTTP (web) and HTTPS (websecure), in the last hour, whatever answered them. The buckets to its right add up to it; Not accounted shows what they miss. Cache fills re-enter from the cache and count again. Traefik's own answers (ping, ACME challenges) are not counted, since their service is internal.
         plugin:
           kind: StatChart
           spec:
@@ -35,7 +35,7 @@ spec:
       spec:
         display:
           name: No route
-          description: "Requests in the last hour whose host matched no router (an address instead of a name, another domain, a name on web without a redirect router), answered 404 by Traefik before CrowdSec: the entry points' count less the routers'. An unknown enbraile.vip name goes to the unknown-name router instead, which no metric counts."
+          description: "Requests in the last hour whose host matched no router (an address instead of a name, another domain, a name on web without a redirect router), answered 404 by Traefik before CrowdSec: the entry points' count less the routers'. An unknown enbraile.vip name goes to the unknown-name router instead, counted under Unknown names."
         plugin:
           kind: StatChart
           spec:
@@ -190,6 +190,26 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: 'clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)), 0)'
+    funnelUnknownNames:
+      kind: Panel
+      spec:
+        display:
+          name: Unknown names
+          description: Requests in the last hour for an enbraile.vip name no resource serves (scanners, typos), which the catch-all unknown-name router answered with an empty 404 before any service. CrowdSec's 403s on those names are in Blocked by CrowdSec, not here.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(increase(traefik_router_requests_total{job="traefik",location="casper",router="unknown-name@file",code="404"}[1h])) or vector(0)
     funnelServed:
       kind: Panel
       spec:
@@ -215,7 +235,7 @@ spec:
       spec:
         display:
           name: Not accounted
-          description: Requests in less every bucket to its left (AppSec's, already in CrowdSec's, aside), in the last hour. It reads 0, or within rounding of it, when every answer has a bucket; a middleware answering with a code no bucket takes (a 404 or 400 from a router's middleware) shows here.
+          description: Requests in less every bucket to its left (AppSec's, already in CrowdSec's, aside), in the last hour. It reads 0, or within rounding of it, when every answer has a bucket; a middleware answering with a code no bucket takes (a 400, or a 404 from a middleware on another router than unknown-name) shows here.
         plugin:
           kind: StatChart
           spec:
@@ -229,7 +249,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: '(sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (clamp_min((sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (sum(increase(traefik_router_requests_total{job="traefik",location="casper"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_router_requests_total{job="traefik",location="casper",router=~".*-redirect@.*"}[1h])) or vector(0))) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"3..",router!~".*-redirect@.*"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"3.."}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_service_requests_total{job="traefik",location="casper"}[1h])) or vector(0)))'
+                  query: '(sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (clamp_min((sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (sum(increase(traefik_router_requests_total{job="traefik",location="casper"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_router_requests_total{job="traefik",location="casper",router=~".*-redirect@.*"}[1h])) or vector(0))) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"3..",router!~".*-redirect@.*"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"3.."}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_router_requests_total{job="traefik",location="casper",router="unknown-name@file",code="404"}[1h])) or vector(0))) - ((sum(increase(traefik_service_requests_total{job="traefik",location="casper"}[1h])) or vector(0)))'
     entryByCode:
       kind: Panel
       spec:
@@ -506,25 +526,31 @@ spec:
               $ref: '#/spec/panels/funnelPangolin'
           - x: 0
             y: 5
-            width: 5
+            width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelLogin'
-          - x: 5
+          - x: 4
             y: 5
-            width: 5
+            width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelRateLimited'
-          - x: 10
+          - x: 8
             y: 5
-            width: 5
+            width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelFailed'
-          - x: 15
+          - x: 12
             y: 5
-            width: 5
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelUnknownNames'
+          - x: 16
+            y: 5
+            width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelServed'

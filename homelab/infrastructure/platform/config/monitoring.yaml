@@ -401,6 +401,142 @@ spec:
         presets:
           - clustered
           - statefulset
+        extraConfig: |-
+          prometheus.exporter.blackbox "home_line" {
+            config = `
+          modules:
+            icmp:
+              prober: icmp
+              timeout: 5s
+              icmp:
+                preferred_ip_protocol: ip4
+                ip_protocol_fallback: false
+            http:
+              prober: http
+              timeout: 5s
+              http:
+                preferred_ip_protocol: ip4
+                ip_protocol_fallback: false
+            http_lan:
+              prober: http
+              timeout: 5s
+              http:
+                preferred_ip_protocol: ip4
+                ip_protocol_fallback: false
+                tls_config:
+                  insecure_skip_verify: true
+          `
+
+            target {
+              name    = "router-icmp"
+              address = "192.168.1.1"
+              module  = "icmp"
+              labels  = {
+                target = "router",
+                probe  = "icmp",
+              }
+            }
+
+            target {
+              name    = "router-http"
+              address = "http://192.168.1.1/"
+              module  = "http_lan"
+              labels  = {
+                target = "router",
+                probe  = "http",
+              }
+            }
+
+            target {
+              name    = "casper-icmp"
+              address = "pangolin.dloez.dev"
+              module  = "icmp"
+              labels  = {
+                target = "casper",
+                probe  = "icmp",
+              }
+            }
+
+            target {
+              name    = "casper-http"
+              address = "https://pangolin.dloez.dev/"
+              module  = "http"
+              labels  = {
+                target = "casper",
+                probe  = "http",
+              }
+            }
+
+            target {
+              name    = "public-icmp"
+              address = "1.1.1.1"
+              module  = "icmp"
+              labels  = {
+                target = "public",
+                probe  = "icmp",
+              }
+            }
+
+            target {
+              name    = "public-http"
+              address = "https://www.google.com/generate_204"
+              module  = "http"
+              labels  = {
+                target = "public",
+                probe  = "http",
+              }
+            }
+          }
+
+          discovery.relabel "home_line_icmp" {
+            targets = prometheus.exporter.blackbox.home_line.targets
+
+            rule {
+              source_labels = ["probe"]
+              regex         = "icmp"
+              action        = "keep"
+            }
+
+            rule {
+              target_label = "job"
+              replacement  = "home-line"
+            }
+          }
+
+          discovery.relabel "home_line_http" {
+            targets = prometheus.exporter.blackbox.home_line.targets
+
+            rule {
+              source_labels = ["probe"]
+              regex         = "http"
+              action        = "keep"
+            }
+
+            rule {
+              target_label = "job"
+              replacement  = "home-line"
+            }
+          }
+
+          prometheus.scrape "home_line_icmp" {
+            targets         = discovery.relabel.home_line_icmp.output
+            scrape_interval = "15s"
+            scrape_timeout  = "10s"
+            clustering {
+              enabled = true
+            }
+            forward_to = [prometheus.remote_write.victoriametrics.receiver]
+          }
+
+          prometheus.scrape "home_line_http" {
+            targets         = discovery.relabel.home_line_http.output
+            scrape_interval = "60s"
+            scrape_timeout  = "10s"
+            clustering {
+              enabled = true
+            }
+            forward_to = [prometheus.remote_write.victoriametrics.receiver]
+          }
       alloy-logs:
         presets:
           - filesystem-log-reader
