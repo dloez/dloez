@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the GeoLite2 databases Pangolin reads, and restart Pangolin when they change
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/casper-geoip
+TimeoutStartSec=20min

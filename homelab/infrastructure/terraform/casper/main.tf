@@ -8,12 +8,15 @@ locals {
     "/usr/local/sbin/casper-apply"                 = { mode = "0755", content = file("${path.module}/files/casper-apply.sh") }
     "/usr/local/sbin/casper-sync"                  = { mode = "0755", content = file("${path.module}/files/casper-sync.sh") }
     "/usr/local/sbin/casper-db-backup"             = { mode = "0755", content = file("${path.module}/files/casper-db-backup.sh") }
+    "/usr/local/sbin/casper-geoip"                 = { mode = "0755", content = file("${path.module}/files/casper-geoip.sh") }
     "/etc/casper-sync/allowed-mergers"             = { mode = "0644", content = file("${path.module}/files/allowed-mergers") }
     "/etc/systemd/system/pangolin.service"         = { mode = "0644", content = file("${path.module}/files/pangolin.service") }
     "/etc/systemd/system/casper-sync.service"      = { mode = "0644", content = file("${path.module}/files/casper-sync.service") }
     "/etc/systemd/system/casper-sync.timer"        = { mode = "0644", content = file("${path.module}/files/casper-sync.timer") }
     "/etc/systemd/system/casper-db-backup.service" = { mode = "0644", content = file("${path.module}/files/casper-db-backup.service") }
     "/etc/systemd/system/casper-db-backup.timer"   = { mode = "0644", content = file("${path.module}/files/casper-db-backup.timer") }
+    "/etc/systemd/system/casper-geoip.service"     = { mode = "0644", content = file("${path.module}/files/casper-geoip.service") }
+    "/etc/systemd/system/casper-geoip.timer"       = { mode = "0644", content = file("${path.module}/files/casper-geoip.timer") }
     "/etc/logrotate.d/pangolin-traefik"            = { mode = "0644", content = file("${path.module}/files/logrotate-pangolin-traefik") }
     "/etc/apt/apt.conf.d/52pangolin-unattended"    = { mode = "0644", content = file("${path.module}/files/apt-unattended-upgrades.conf") }
     "/etc/ssh/sshd_config.d/60-pangolin.conf"      = { mode = "0644", content = file("${path.module}/files/sshd-pangolin.conf") }

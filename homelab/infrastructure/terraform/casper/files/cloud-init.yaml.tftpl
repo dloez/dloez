@@ -46,6 +46,7 @@ runcmd:
   - [systemctl, restart, ssh]
   - [systemctl, enable, pangolin.service]
   - [systemctl, enable, --now, casper-db-backup.timer]
+  - [systemctl, enable, --now, casper-geoip.timer]
   - [systemctl, enable, casper-sync.timer]
   - [systemctl, start, casper-sync.service]
   - [systemctl, start, casper-sync.timer]

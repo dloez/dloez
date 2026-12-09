@@ -62,7 +62,7 @@ Every public hostname that leads into `tom` is declared in the blueprint in `app
 
 - **`traefik.additional_middlewares` in `apps/casper/config/config.yml`** adds Traefik middlewares, defined in `config/traefik/dynamic_config.yml`, to every resource router Pangolin generates. It is global, not per resource, and it is not set today.
 - **`traefik.rate_limit`** only rate-limits Pangolin's browser gateway (SSH, RDP and VNC in the browser), not HTTP resources.
-- **Resource `rules`** can block by path, method, IP or country, which is access control, not a rate.
+- **Resource `rules`** can block by path, method, IP or country, which is access control, not a rate. Country, region and AS rules match only while Pangolin has its GeoLite2 databases ([casper → GeoIP](casper.md#geoip)).
 - **CrowdSec** already bans abusive clients on every hostname (see [casper → CrowdSec](casper.md#crowdsec)).
 
 So a per-API limit belongs in the API itself on `tom`, and a limit for every public hostname at once would be one change in `apps/casper/` through `additional_middlewares`. Neither is built yet; the backlog tracks it.
