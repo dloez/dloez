@@ -9,7 +9,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **Flux** | Flux CD — the GitOps controller set. Watches this repo and reconciles the cluster to match `homelab/`. |
 | **Kustomization (Flux)** | A `kustomize.toolkit.fluxcd.io` resource telling Flux to apply a repo path, with `dependsOn`, `wait`, `interval`, and `prune`. The four in `clusters/tom` drive the reconcile chain. |
 | **`kustomization.yaml`** | The upstream Kustomize file (`kustomize.config.k8s.io`) listing the `resources:` in a directory. Plain manifest bundling — not a Flux resource. |
-| **HelmRelease** | A `helm.toolkit.fluxcd.io` resource; Flux's declarative `helm install/upgrade`. Every controller (external-secrets, cert-manager, MetalLB, Traefik, Longhorn, external-dns) is one. |
+| **HelmRelease** | A `helm.toolkit.fluxcd.io` resource; Flux's declarative `helm install/upgrade`. Every controller (external-secrets, cert-manager, MetalLB, Traefik, Longhorn) is one. |
 | **ClusterSecretStore** | ESO resource defining where secrets come from — here the `Homelab - Tom` 1Password vault, authenticated by the `1password-service-token-tom` secret. |
 | **ExternalSecret** | ESO resource that reads keys from a store and creates a native Kubernetes `Secret`. Keeps plaintext out of git. |
 | **ClusterIssuer** | cert-manager resource that issues certificates cluster-wide. `cloudflare-issuer` uses Let's Encrypt ACME with a Cloudflare DNS-01 solver. |

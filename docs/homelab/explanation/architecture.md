@@ -14,12 +14,12 @@ Each stage produces the API types or running controllers the next one needs, so 
 |-------|------|----------|-----------------------------|
 | crds | `infrastructure/platform/crds` | Gateway API CRDs + Traefik gateway RBAC | controllers install resources of these kinds. |
 | controllers | `infrastructure/platform/controllers` | external-secrets, cert-manager, MetalLB, Traefik, Longhorn (Helm) | configs are custom resources those controllers own. |
-| configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, external-dns (Helm), MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
+| configs | `infrastructure/platform/config` | `ClusterSecretStore`, `ClusterIssuer`, MetalLB pools, Traefik service, Longhorn `StorageClass` + gateway | apps consume all of these. |
 | apps | `apps/tom` | blocky, dj, showdown, pangolin, home, pkmn | — |
 
 - The crds and controllers stages set `wait: true`, so Flux blocks until each is *Ready* — CRDs established, HelmReleases healthy — before starting the next. The configs stage does not, so apps starts as soon as configs is applied, not when its HelmReleases are healthy. This trades a slower first bootstrap for a deterministic one: a config CR applied before its controller exists would only error and retry-loop.
 - Ordering is enforced by `dependsOn`, not filesystem layout — the split into `crds` / `controllers` / `config` directories mirrors the three phases so the boundary is obvious.
-- cert-manager's own CRDs ship with its Helm chart (`crds.enabled: true`), so only Gateway API CRDs need the dedicated first stage. external-dns's `DNSEndpoint` CRD ships with its chart too (`crds: CreateReplace`).
+- cert-manager's own CRDs ship with its Helm chart (`crds.enabled: true`), so only Gateway API CRDs need the dedicated first stage.
 - **The Gateway API bundle version is coupled to Traefik's minor version.** Traefik pins the spec version it supports (v3.7 → Gateway API v1.5, standard channel — check the shipped Traefik image version, not the chart docs, which can lag) and its provider silently stops programming Gateways when a CRD it watches is missing — the symptom is every `Gateway` stuck at `Waiting for controller` and Traefik serving its default self-signed certificate. Bump the `standard-install.yaml` URL in `crds/gateway-api/` in the same change as any Traefik chart major.
 
 ## Secret flow
@@ -137,17 +137,18 @@ The `enbraile` pkmn site in production at `pkmn.enbraile.vip`: its API (one Node
 - **A SQLite file on a 2 Gi `longhorn-encrypted` volume (`pkmn-api-data`, backed up nightly with every other volume), opened by one process,** so `Recreate` and one replica. The app migrates the file at start, sweeps the bucket in-process every day at 04:00 UTC, and closes the file on `SIGTERM`. The API landed with `replicas: 0`, because an API started over an empty file would sweep the production bucket at 04:00 UTC and delete every file older than a day that no row names, which with an empty file is every file. Only a converted file may ever be under it.
 - **Memory limits and no CPU limits,** sized from a local run of the image: the API peaked at about 215 MiB ingesting a save zip and 115 MiB under a burst of page reads, against a 512 Mi limit; nginx stays near 25 MiB. Both run with a read-only root filesystem: the API writes only to `/data`, nginx only to an `emptyDir` at `/tmp`.
 
-## External DNS
+## DNS records
 
-external-dns publishes the `enbraile.vip` records that live workloads declare, so they are reviewed in git instead of clicked in Cloudflare. It runs from the config stage (`config/external-dns.yaml`).
+Nothing on `tom` writes DNS records. Every record is declared in git, in one of two places:
 
-- **`crd` source only.** It reads `DNSEndpoint` objects and ignores Services, Gateways and Ingresses, so nothing publishes a record unless it says so explicitly.
-- **`upsert-only`.** It never deletes. Deleting a `DNSEndpoint` leaves its record and its `_externaldns.` TXT records behind, to remove by hand. No `DNSEndpoint` is left since 2026-12-08.
-- **Records for `casper` are not external-dns's.** `casper`'s `enbraile.vip` records, and its dashboard's `pangolin.dloez.dev`, are owned by the Cloudflare provider in `infrastructure/terraform/casper/`, so `casper` does not depend on the cluster; never declare them in a `DNSEndpoint` too. See [casper](casper.md#dns).
-- **Never proxied.** Every record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches. Never pass `--cloudflare-proxied` or set the proxied annotation.
-- **TXT registry with owner `tom` and prefix `_externaldns.`** The ownership TXT record cannot share a name with a CNAME, so the prefix moves it aside.
-- **It shares cert-manager's Cloudflare token** (1Password item `Cloudflare - Cert Manager Token`), which must hold Zone:Read and DNS:Edit on every zone external-dns or cert-manager touches. Each namespace gets its own `ExternalSecret` copy of it.
-- **Config stage, not controllers.** Its pod needs the token secret, which only exists once the config stage's `ClusterSecretStore` syncs it. In the controllers stage, `wait: true` would hold the HelmRelease unready on a secret that a later stage creates, and deadlock the bootstrap. Because configs does not wait, apps can run before the chart has installed the `DNSEndpoint` CRD. On a fresh cluster the apps stage then fails until its next attempt (10m) or a `flux reconcile kustomization apps`.
+- **Public records are in `casper`'s OpenTofu root** (`infrastructure/terraform/casper/dns.tf`): every `enbraile.vip` record and the dashboard's `pangolin.dloez.dev`, applied by the `Casper OpenTofu` workflow ([casper → DNS](casper.md#dns)). A new public app name needs no record, since `*.enbraile.vip` covers it ([tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper)).
+- **LAN names are Blocky's**, its `customDNS` in `apps/tom/blocky-config.yaml` ([The blocky app](#the-blocky-app), [Ingress and TLS](#ingress-and-tls)).
+- **Never proxied.** Every public record stays DNS-only (grey cloud), because Spanish ISPs block Cloudflare's IPs during LaLiga matches.
+
+Decisions:
+
+- **external-dns was removed** (owner, 2026-12-09). It ran in the config stage from 2026-11-30 (`crd` source, `upsert-only`, TXT registry with owner `tom` and prefix `_externaldns.`, `enbraile.vip` only) to publish one `DNSEndpoint`, `showdown.enbraile.vip`'s CNAME to Vercel, which went on 2026-12-08. Every other public record belongs to `casper`'s root, because `casper` must come up while `tom` is down, so external-dns had nothing left to publish while it kept a token with DNS:Edit on `enbraile.vip` inside the cluster. Its chart's CRDs (`dnsendpoints.externaldns.k8s.io`, `dnsrecords.externaldns.k8s.io`) came from the chart's `crds/` directory, and Helm never deletes those on uninstall, so removing the HelmRelease left them behind to delete by hand. The manifest is in git history.
+- **cert-manager's Cloudflare token reaches `dloez.dev` only** (owner, 2026-12-09). `Cloudflare - Cert Manager Token` is read only by `ClusterIssuer/cloudflare-issuer`, which issues `dloez.dev` certificates (`blocky.dloez.dev`, `longhorn.dloez.dev`, `*.dloez.dev`), so it holds Zone:Read and DNS:Edit on `dloez.dev` alone. Both are needed: cert-manager's Cloudflare solver looks the zone up before it writes the `_acme-challenge` TXT record. A certificate for another zone needs that zone added to the token first.
 
 ## The retired gnosis app
 
