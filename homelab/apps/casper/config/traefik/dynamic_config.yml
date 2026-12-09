@@ -29,6 +29,14 @@ http:
       headers:
         customResponseHeaders:
           X-Casper-Revision: '@@CASPER_REVISION@@'
+    not-found:
+      errors:
+        status:
+          - '418'
+        statusRewrites:
+          '418': 404
+        service: noop@internal
+        query: '/'
     crowdsec:
       plugin:
         crowdsec:
@@ -116,6 +124,25 @@ http:
       priority: 200
       tls:
         certResolver: letsencrypt
+
+    unknown-name:
+      rule: 'HostRegexp(`^(.+\.)?enbraile\.vip$`)'
+      service: noop@internal
+      entryPoints:
+        - websecure
+      priority: 1
+      middlewares:
+        - security-headers
+        - casper-revision
+        - not-found
+      tls:
+        certResolver: letsencrypt-dns
+        domains:
+          - main: 'enbraile.vip'
+            sans:
+              - '*.enbraile.vip'
+          - main: '*.showdown.enbraile.vip'
+          - main: '*.dj.enbraile.vip'
 
   services:
     next-service:

@@ -20,6 +20,7 @@ Use this when the server boots but its data is bad (a broken upgrade, a mistaken
    ```
 
 4. `casper-sync` redeploys `main` within five minutes if the backup held an older release.
+5. If Traefik's ACME token was rotated after the backup, the disk holds the old one: place the current one with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
 
 ## Restore the database from a pre-upgrade copy
 
@@ -51,7 +52,9 @@ Use this when the server is gone or cannot be repaired. When a server is deleted
    otofu apply -var template=<cloned-disk-uuid>
    ```
 
-   cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the disk carried; `casper-render` finds the secrets already there and keeps them.
+   cloud-init runs again on the new server (it is a new instance), rewrites the host files, and starts the stack on the data the disk carried; `casper-render` finds the secrets already there and keeps them, Traefik's ACME token included.
+
+   Without a backup there is no token on the disk: place it with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
 4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`) in a pull request and merge it.
 5. After the DNS TTL (300 seconds), `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` answers, and the site connector reconnects by itself once the name resolves to the new address and Flux has applied the policy, since its credentials are in Pangolin's database.
 6. Delete the cloned disk's source backups you no longer need in the Control Panel; on-demand backups are billed until deleted.

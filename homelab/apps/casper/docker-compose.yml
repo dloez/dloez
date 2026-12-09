@@ -67,10 +67,13 @@ services:
       timeout: 5s
       retries: 6
       start_period: 30s
+    environment:
+      CF_DNS_API_TOKEN_FILE: /run/secrets/acme/cloudflare_dns_token
     secrets:
       - crowdsec_bouncer_key
     volumes:
       - ./config/traefik:/etc/traefik:ro
+      - ./secrets/acme:/run/secrets/acme:ro
       - ./config/letsencrypt:/letsencrypt
       - ./config/traefik/logs:/var/log/traefik
 
