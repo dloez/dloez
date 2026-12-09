@@ -1,0 +1,223 @@
+---
+kind: Dashboard
+metadata:
+  name: kubernetes
+  project: homelab
+spec:
+  display:
+    name: Kubernetes
+    description: "tom's workloads, from kube-state-metrics and cAdvisor: pods by state, restarts, OOM kills and usage per namespace."
+  duration: 6h
+  refreshInterval: 1m
+  panels:
+    podsByPhase:
+      kind: Panel
+      spec:
+        display:
+          name: Pods by phase
+          description: Pods in each phase.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (phase) (kube_pod_status_phase{job="integrations/kubernetes/kube-state-metrics"})
+                  seriesNameFormat: '{{phase}}'
+    podsNotReady:
+      kind: Panel
+      spec:
+        display:
+          name: Pods not ready
+          description: Pods whose Ready condition is false, per namespace.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace) (kube_pod_status_ready{job="integrations/kubernetes/kube-state-metrics",condition="false"}) > 0
+                  seriesNameFormat: '{{namespace}}'
+    waiting:
+      kind: Panel
+      spec:
+        display:
+          name: Containers waiting
+          description: Containers held in a waiting state, per reason (CrashLoopBackOff, ImagePullBackOff, and so on).
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace, reason) (kube_pod_container_status_waiting_reason{job="integrations/kubernetes/kube-state-metrics"}) > 0
+                  seriesNameFormat: '{{namespace}} {{reason}}'
+    restarts:
+      kind: Panel
+      spec:
+        display:
+          name: Restarts
+          description: Container restarts in the last hour, per pod.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{job="integrations/kubernetes/kube-state-metrics"}[1h])) > 0
+                  seriesNameFormat: '{{namespace}}/{{pod}}'
+    oomKills:
+      kind: Panel
+      spec:
+        display:
+          name: OOM kills
+          description: Containers whose last exit was an OOM kill and that restarted in the last hour.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{job="integrations/kubernetes/kube-state-metrics"}[1h]) * on (namespace, pod, container) group_left () kube_pod_container_status_last_terminated_reason{job="integrations/kubernetes/kube-state-metrics",reason="OOMKilled"}) > 0
+                  seriesNameFormat: '{{namespace}}/{{pod}} {{container}}'
+    cpu:
+      kind: Panel
+      spec:
+        display:
+          name: CPU per namespace
+          description: CPU cores used by containers, per namespace.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace) (rate(container_cpu_usage_seconds_total{job="integrations/kubernetes/cadvisor"}[5m]))
+                  seriesNameFormat: '{{namespace}}'
+    memory:
+      kind: Panel
+      spec:
+        display:
+          name: Memory per namespace
+          description: Working-set memory of containers, per namespace.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (namespace) (container_memory_working_set_bytes{job="integrations/kubernetes/cadvisor"})
+                  seriesNameFormat: '{{namespace}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Pods
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/podsByPhase'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/podsNotReady'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/waiting'
+          - x: 0
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/restarts'
+          - x: 12
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/oomKills'
+    - kind: Grid
+      spec:
+        display:
+          title: Usage per namespace
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/cpu'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/memory'

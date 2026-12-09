@@ -38,25 +38,6 @@ Both Blockies resolve a name through its nearest mapped parent, so `ingest.monit
 
 **Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
 
-## Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
-
-The `k8s-monitoring` chart on `tom` sends node-exporter, kubelet, cAdvisor and kube-state-metrics, unfiltered at 60s, to vmauth ([discovery → Collection](discovery.md#collection), [On tom](discovery.md#on-tom)).
-
-**Do:**
-- [ ] Verify first: a destination can read credentials from an existing Secret; every image the chart deploys has an arm64 build.
-- [ ] Add `homelab/infrastructure/platform/config/monitoring.yaml`: namespace `monitoring` (privileged), `ExternalSecret` for the ingest token, the chart's `HelmRepository` and `HelmRelease` (default allow-lists off, control-plane toleration for node-exporter), listed in the config kustomization.
-- [ ] Add a Nodes dashboard (CPU, RAM, SoC temperature, NVMe use and IO pressure per node) and a Kubernetes dashboard (pods by state, restarts, OOM kills, per-namespace usage), starting from Perses community dashboards where they exist.
-- [ ] Document it in `architecture.md` (the reconcile table and a monitoring section) and the homelab index.
-
-**Acceptance:**
-- Claude-run: prettier and markers on the new YAML; `kustomize build homelab/infrastructure/platform/config` succeeds; `grep -rn 'kind: Secret$' homelab/infrastructure/platform/config/monitoring.yaml` finds nothing.
-- Human-run: `flux get kustomizations` all Ready; `kubectl -n monitoring get pods -o wide` shows node-exporter on both `controlplane1` and `worker1`; in Perses the Nodes dashboard draws both nodes and `count({__name__=~".+"})` is about 40–50k.
-- Reuse: the `ExternalSecret` → `ClusterSecretStore/1password` flow; external-dns's config-stage placement.
-- Neighbors: `homelab/infrastructure/platform/config/external-dns.yaml`.
-- Forbidden: Prometheus Operator CRDs; a literal Secret; placing it in the controllers stage.
-
-**Touches:** `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Send tom's pod logs and Kubernetes events, without Blocky's queries
 
 Pod logs and events go to VictoriaLogs; Blocky's per-query lines are dropped in Alloy ([discovery → Signals](discovery.md#signals-and-targets)).
@@ -74,7 +55,6 @@ Pod logs and events go to VictoriaLogs; Blocky's per-query lines are dropped in 
 - Forbidden: dropping the whole `blocky` namespace.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Send Talos node logs
 
@@ -109,7 +89,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: a `ServiceMonitor`.
 
 **Touches:** `homelab/infrastructure/platform/controllers/longhorn.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape Flux, with a GitOps dashboard
 
@@ -125,7 +104,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: editing Flux's generated manifests.
 
 **Touches:** `homelab/clusters/tom/flux-system/kustomization.yaml`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape tom's control plane and etcd
 
@@ -142,7 +120,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: binding these ports on an address reachable outside the LAN.
 
 **Touches:** `homelab/infrastructure/talos/tom/`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape tom's Traefik and Blocky, with a LAN Edge dashboard
 
@@ -159,7 +136,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: per-client labels on Blocky metrics.
 
 **Touches:** `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky*.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Monitor casper's public path layer by layer, with per-country counts
 
@@ -244,7 +220,6 @@ Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casp
 - Forbidden: none.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Read the home router over SNMP
 

@@ -1,0 +1,287 @@
+---
+kind: Dashboard
+metadata:
+  name: nodes
+  project: homelab
+spec:
+  display:
+    name: Nodes
+    description: "tom's nodes, from node-exporter: CPU, memory, SoC temperature, NVMe use and IO pressure."
+  duration: 6h
+  refreshInterval: 1m
+  panels:
+    up:
+      kind: Panel
+      spec:
+        display:
+          name: Up
+          description: 1 when the last scrape of the node's node-exporter answered.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: up{job="integrations/node_exporter"}
+                  seriesNameFormat: '{{instance}}'
+    temperature:
+      kind: Panel
+      spec:
+        display:
+          name: SoC temperature
+          description: Hottest thermal zone per node.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: celsius
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (instance) (node_thermal_zone_temp{job="integrations/node_exporter"})
+                  seriesNameFormat: '{{instance}}'
+    cpu:
+      kind: Panel
+      spec:
+        display:
+          name: CPU
+          description: Share of CPU time not idle, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - avg by (instance) (rate(node_cpu_seconds_total{job="integrations/node_exporter",mode="idle"}[5m]))
+                  seriesNameFormat: '{{instance}}'
+    memory:
+      kind: Panel
+      spec:
+        display:
+          name: Memory
+          description: Share of memory not available, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - node_memory_MemAvailable_bytes{job="integrations/node_exporter"} / node_memory_MemTotal_bytes{job="integrations/node_exporter"}
+                  seriesNameFormat: '{{instance}}'
+    temperatureHistory:
+      kind: Panel
+      spec:
+        display:
+          name: SoC temperature
+          description: Hottest thermal zone per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: celsius
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (instance) (node_thermal_zone_temp{job="integrations/node_exporter"})
+                  seriesNameFormat: '{{instance}}'
+    nvmeUse:
+      kind: Panel
+      spec:
+        display:
+          name: NVMe filesystems
+          description: Share of each NVMe filesystem in use, per node and mount point.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - node_filesystem_avail_bytes{job="integrations/node_exporter",device=~"/dev/nvme.+"} / node_filesystem_size_bytes{job="integrations/node_exporter",device=~"/dev/nvme.+"}
+                  seriesNameFormat: '{{instance}} {{mountpoint}}'
+    nvmeBusy:
+      kind: Panel
+      spec:
+        display:
+          name: NVMe busy
+          description: Share of time the NVMe drive had IO in flight, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(node_disk_io_time_seconds_total{job="integrations/node_exporter",device=~"nvme.+"}[5m])
+                  seriesNameFormat: '{{instance}} {{device}}'
+    nvmeThroughput:
+      kind: Panel
+      spec:
+        display:
+          name: NVMe throughput
+          description: Bytes read and written per second on the NVMe drive, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes/sec
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(node_disk_read_bytes_total{job="integrations/node_exporter",device=~"nvme.+"}[5m])
+                  seriesNameFormat: '{{instance}} read'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(node_disk_written_bytes_total{job="integrations/node_exporter",device=~"nvme.+"}[5m])
+                  seriesNameFormat: '{{instance}} write'
+    ioPressure:
+      kind: Panel
+      spec:
+        display:
+          name: IO pressure
+          description: Share of time some tasks (waiting) or all non-idle tasks (stalled) were blocked on IO, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(node_pressure_io_waiting_seconds_total{job="integrations/node_exporter"}[5m])
+                  seriesNameFormat: '{{instance}} waiting'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(node_pressure_io_stalled_seconds_total{job="integrations/node_exporter"}[5m])
+                  seriesNameFormat: '{{instance}} stalled'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Overview
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 4
+            content:
+              $ref: '#/spec/panels/up'
+          - x: 12
+            y: 0
+            width: 12
+            height: 4
+            content:
+              $ref: '#/spec/panels/temperature'
+          - x: 0
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/cpu'
+          - x: 8
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/memory'
+          - x: 16
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/temperatureHistory'
+    - kind: Grid
+      spec:
+        display:
+          title: NVMe
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/nvmeUse'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/nvmeBusy'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/nvmeThroughput'
+          - x: 0
+            y: 8
+            width: 24
+            height: 8
+            content:
+              $ref: '#/spec/panels/ioPressure'
