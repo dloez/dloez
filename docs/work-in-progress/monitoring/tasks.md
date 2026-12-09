@@ -2,23 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Make the Public Edge funnel add up to the requests in
-
-On 2026-12-09 the funnel showed 77 in, 1 refused and 61 served, with the rest in no bucket (owner). A breakdown of `casper`'s last hour found where they went: `5xx` answered by a middleware before the app (Badger's `500` while Pangolin restarts; router count without a service count), unknown-host `404`s with no router (scanners, typos; they never reach CrowdSec), HTTP→HTTPS `302`s on `web`, client-cancelled `499`s, and `304` revalidations.
-
-**Do:**
-- [ ] Add stats to `perses/dashboards/public-edge.yaml` so that "in" equals the sum of the buckets: "no route" (entry-point requests on `websecure` minus router requests, or the access log's lines without `RouterName`), "failed before the app" (`5xx` router requests without a matching service request), "redirected to HTTPS" (`web` entry point), and decide where `499` and `304` count (served, since they reached the app); add a "not accounted" stat equal to in minus every bucket, which should read 0 or near it.
-- [ ] Document the buckets and their sources in `casper.md`'s Collector findings.
-
-**Acceptance:**
-- Claude-run: `percli lint`; the stack gate; every new query parses in a local VictoriaMetrics v1.158.0.
-- Human-run: over an hour of real traffic the buckets sum to "in" and "not accounted" is 0 or within rounding.
-- Reuse: the existing funnel queries in `public-edge.yaml`.
-- Neighbors: `homelab/apps/casper-monitoring/perses/dashboards/public-edge.yaml`.
-- Forbidden: hiding the gap by dropping codes from "in".
-
-**Touches:** `homelab/apps/casper-monitoring/perses/dashboards/public-edge.yaml`, `docs/homelab/explanation/casper.md`
-
 ## Show what the homelab costs
 
 **Do:**
