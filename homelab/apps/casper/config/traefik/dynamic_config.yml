@@ -62,11 +62,14 @@ http:
     not-found:
       errors:
         status:
-          - '418'
-        statusRewrites:
-          '418': 404
+          - '404'
         service: noop@internal
         query: '/'
+    answer-404:
+      ipAllowList:
+        sourceRange:
+          - '255.255.255.255/32'
+        rejectStatusCode: 404
     crowdsec:
       plugin:
         crowdsec:
@@ -212,7 +215,7 @@ http:
 
     unknown-name:
       rule: 'HostRegexp(`^(.+\.)?enbraile\.vip$`)'
-      service: noop@internal
+      service: unknown-name
       entryPoints:
         - websecure
       priority: 1
@@ -220,6 +223,7 @@ http:
         - security-headers
         - casper-revision
         - not-found
+        - answer-404
       tls:
         certResolver: letsencrypt-dns
         domains:
@@ -244,6 +248,10 @@ http:
       loadBalancer:
         servers:
           - url: 'http://cache:8080'
+
+    unknown-name:
+      loadBalancer:
+        servers: []
 
 tcp:
   serversTransports:
