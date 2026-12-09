@@ -23,7 +23,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **casper** | The homelab's second location: one UpCloud server (zone `es-mad1`, Madrid) running Pangolin as the public front door for `tom`'s `enbraile.vip` APIs. Infrastructure `homelab/infrastructure/terraform/casper/`, stack `homelab/apps/casper/`, vault `Homelab - Casper`. |
 | **sully** | The homelab's third location: the owner's Backblaze B2 account, owning every bucket except OpenTofu's state bucket. Infrastructure `homelab/infrastructure/terraform/sully/`, vault `Homelab - Sully`. |
 | **`dloez-tom-backups`** | `sully`'s private B2 bucket for Longhorn backups of `tom`'s volumes. |
-| **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.enbraile.vip`, plus Gerbil and Traefik. |
+| **Pangolin** | Self-hosted tunnelled reverse proxy running on `casper`: dashboard and API at `pangolin.dloez.dev`, plus Gerbil and Traefik. |
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, checks it was merged through a pull request by an account in `/etc/casper-sync/allowed-mergers`, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
 | **`casper-apply`** | Script `casper-sync` runs to apply a new release of the stack in place: it recreates only changed services and restarts only those whose config changed, or exits 3 when the change needs the whole stack restarted. See [casper → Applying in place](../explanation/casper.md#stack-updates-are-pulled-like-flux). |
 | **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
