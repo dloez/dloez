@@ -41,12 +41,12 @@ Perses runs in the monitoring stack with VictoriaMetrics and VictoriaLogs as fil
 
 The owner reaches Perses, and vmui, through a Pangolin resource with SSO on ([discovery → Interfaces](discovery.md#interfaces)).
 
-**Needs the author:**
-1. How should Pangolin on `casper` reach the monitoring server? Every target needs a site (`server/routers/target/createTarget.ts:57` in Pangolin 1.27.2), and local sites are refused while `config.yml` has `disable_local_sites: true` (`createSite.ts:125`), the 2026-12-08 hardening ([casper.md](../../homelab/explanation/casper.md)). Recommended: a `pangolin-cli` connector on the monitoring server as a second site, `monitoring`, with its blueprint in `homelab/apps/casper-monitoring/`; it keeps the hardening and the blueprint in git, but its site ID and secret are issued by Pangolin and copied once, and its tunnel dials `pangolin.dloez.dev` publicly rather than over the VPC. Alternatives: turn `disable_local_sites` off and target the VPC address from a local site (reverses the hardening; the resource lives in the dashboard, not git); or skip Pangolin for the UIs.
-2. How should `monitoring.dloez.dev` become a valid resource name? A resource's domain must end in a verified org base domain (`server/lib/blueprints/publicResources.ts:2394-2418`), and only `enbraile.vip` exists. Recommended: add `domain2: { base_domain: 'dloez.dev' }` to `homelab/apps/casper/config/config.yml` (cost: the admin login can then claim any `dloez.dev` name on `casper`; public resolution still needs a record in `dns.tf`). Alternative: `monitoring.enbraile.vip`, already covered by the wildcard record and certificate, against the 2026-12-09 choice of `dloez.dev` for `casper`'s own UIs. Either way a `dloez.dev` name needs its own mapping in both Blocky configs, or the LAN reaches `tom`'s Traefik.
+Decided by the owner (2026-12-09): Pangolin reaches the monitoring server through a `pangolin-cli` connector on it, a second site named `monitoring` with its blueprint in `homelab/apps/casper-monitoring/`, keeping `disable_local_sites: true`; its site ID and secret are issued by Pangolin and copied to the server once by the owner (never in git), and its tunnel dials `pangolin.dloez.dev` publicly. The name is `monitoring.dloez.dev`, made valid by adding `domain2: { base_domain: 'dloez.dev' }` to `homelab/apps/casper/config/config.yml` (accepted cost: the admin login can claim any `dloez.dev` name on `casper`; public resolution still needs a record in `dns.tf`). Both Blocky configs map the name so the LAN does not reach `tom`'s Traefik.
 
 **Do:**
-- [ ] Add the Pangolin route the decision names, the resource with SSO on, its DNS record and the LAN mappings.
+- [ ] Add the `pangolin-cli` connector to the monitoring stack (site credentials from a file the owner places once, documented in `create-casper.md`), its blueprint with the `monitoring.dloez.dev` resource (SSO on) targeting Perses, and vmui behind it if it fits.
+- [ ] Add `domain2: dloez.dev` to `casper`'s `config.yml`, the `monitoring.dloez.dev` record in `dns.tf`, and the name in both Blocky configs' `customDNS.mapping`.
+- [ ] Document the second site in `tom-casper-tunnel.md`/`casper.md` and the human steps (create the site in Pangolin, copy its ID and secret).
 
 **Acceptance:**
 - Claude-run: the gate.
@@ -55,7 +55,7 @@ The owner reaches Perses, and vmui, through a Pangolin resource with SSO on ([di
 - Neighbors: the `pangolin.dloez.dev` dashboard name handling in `casper.md`.
 - Forbidden: Perses' native login as the only gate; a UI port on the public interface.
 
-**Touches:** `homelab/apps/casper-monitoring/`, `homelab/apps/casper/`, `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/tom/pangolin.yaml`, `homelab/infrastructure/terraform/casper/dns.tf`, `docs/homelab/`
+**Touches:** `homelab/apps/casper-monitoring/`, `homelab/apps/casper/`, `homelab/apps/tom/blocky-config.yaml`, `homelab/infrastructure/terraform/casper/dns.tf`, `docs/homelab/`
 **After:** Run Perses on the monitoring server with its datasources
 
 ## Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
@@ -268,35 +268,41 @@ Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casp
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
 **After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
-## Decide whether to read the router over SNMP
+## Read the home router over SNMP
 
-**Needs the author:** SNMP gives per-port traffic and the router's own CPU and memory, but depends on the router's model and whether SNMP can be turned on. Which router is it, and is SNMP wanted beyond the probes?
+The owner wants per-port traffic and the router's CPU and memory from the home router, a ZTE F8648P (owner, 2026-12-09), on top of the probes.
 
-**Touches:** `docs/work-in-progress/monitoring/`
+**Do:**
+- [ ] Verify first whether the F8648P (an ISP-supplied ONT router) offers SNMP that can be turned on from its admin page; if it cannot, stop and return a `block` naming what was found, since the fallback is the owner's call.
+- [ ] Add an SNMP scrape (Alloy's `prometheus.exporter.snmp` with the `if_mib` module) on `tom`, the community from an `ExternalSecret`, and router panels on the Home Line dashboard.
 
-## Decide where alerts go
+**Acceptance:**
+- Claude-run: the YAML gate.
+- Human-run: after turning SNMP on in the router (LAN side only), `ifHCInOctets` for the WAN port is queryable and moves with a download.
+- Reuse: the probe entry's dashboard and the chart's values.
+- Neighbors: `homelab/infrastructure/platform/config/monitoring.yaml`.
+- Forbidden: SNMP reachable from the WAN; a community string in git.
 
-**Needs the author:** a new Discord channel and webhook kept apart from Flux's (recommended), or Flux's existing webhook. Revisited at the owner's request once everything above lands (2026-12-09).
-
-**Touches:** `docs/work-in-progress/monitoring/`
+**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
+**After:** Probe the home router and internet line
 
 ## Alert on the curated rules
 
 vmalert and Alertmanager on the monitoring server, rules in git: node down, disk over 85%, memory pressure, crash-looping, Longhorn degraded or faulted, PVC almost full, no data from a target ([discovery → Alerts](discovery.md#alerts)).
 
 **Do:**
-- [ ] Add vmalert (metrics and LogsQL rules) and Alertmanager with the Discord receiver the decision names.
+- [ ] Add vmalert (metrics and LogsQL rules) and Alertmanager with a Discord receiver on a new channel kept apart from Flux's (owner, 2026-12-09); its webhook lives in `casper`'s vault as `Discord - Homelab Alerts` and reaches the server like the stack's other owner-copied secrets, never git.
 - [ ] Add an alert-state panel to the self-health dashboard.
 
 **Acceptance:**
 - Claude-run: `vmalert -dryRun` (or `promtool check rules`) on the rules; stack gate.
 - Human-run: scaling a test Deployment into a crash loop sends a Discord alert and its resolution.
-- Reuse: the decided webhook from `casper`'s vault.
+- Reuse: the stack's owner-copied secret pattern.
 - Neighbors: Flux's `Provider/discord` in `homelab/clusters/tom/alerts.yaml`.
 - Forbidden: the kubernetes-mixin's full rule set.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Decide where alerts go
+**After:** Monitor the monitoring server, with a dead-man's switch
 
 ## Draw requests on a world map in Perses
 
