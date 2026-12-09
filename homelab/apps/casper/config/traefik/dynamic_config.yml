@@ -25,6 +25,16 @@ http:
         stsIncludeSubdomains: true
         stsSeconds: 63072000
         stsPreload: true
+    rate-limit:
+      rateLimit:
+        average: 20
+        burst: 60
+    in-flight-limit:
+      inFlightReq:
+        amount: 30
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
     casper-revision:
       headers:
         customResponseHeaders:
@@ -131,6 +141,39 @@ http:
       entryPoints:
         - websecure
       priority: 200
+      tls:
+        certResolver: letsencrypt
+
+    casper-fill-pkmn:
+      rule: 'Host(`pkmn.enbraile.vip`) && Header(`X-Casper-Cache-Fill`, `1`) && ClientIP(`172.16.0.0/12`)'
+      service: '6-pkmn-service@http'
+      entryPoints:
+        - websecure
+      priority: 150
+      middlewares:
+        - badger@http
+      tls:
+        certResolver: letsencrypt
+
+    casper-fill-dj:
+      rule: 'Host(`dj.enbraile.vip`) && Header(`X-Casper-Cache-Fill`, `1`) && ClientIP(`172.16.0.0/12`)'
+      service: '9-dj-service@http'
+      entryPoints:
+        - websecure
+      priority: 150
+      middlewares:
+        - badger@http
+      tls:
+        certResolver: letsencrypt
+
+    casper-fill-showdown:
+      rule: 'Host(`showdown.enbraile.vip`) && Header(`X-Casper-Cache-Fill`, `1`) && ClientIP(`172.16.0.0/12`)'
+      service: '7-showdown-web-service@http'
+      entryPoints:
+        - websecure
+      priority: 150
+      middlewares:
+        - badger@http
       tls:
         certResolver: letsencrypt
 

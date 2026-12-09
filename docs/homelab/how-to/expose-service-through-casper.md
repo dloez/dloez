@@ -82,7 +82,7 @@ A `<role>.<app>` name already resolves through `*.enbraile.vip`, but its certifi
    - Keep both `rules` as they are: they make the hostname answer only Spain, and let `casper`'s cache fill from its own network ([tom and casper → Spain only](../explanation/tom-casper-tunnel.md#spain-only)). Without them it answers every country.
    - The health check is optional. While it fails, Pangolin takes the target out of service and the hostname returns errors, so point it at a path that answers 200 without credentials, or leave it out.
    - Never put `password`, `pincode` or `basic-auth` in the blueprint: the repository is public.
-   - Rate limits and request size caps cannot be declared here at Pangolin 1.27.2; see [tom and casper → Rate limits and request size caps](../explanation/tom-casper-tunnel.md#rate-limits-and-request-size-caps).
+   - Rate limits and request size caps cannot be declared here at Pangolin 1.27.2: every resource gets `casper`'s rate limits, 20 requests a second per address with bursts of 60 and 30 at once, and `casper` caps no body size, so the app refuses bodies too large for it ([tom and casper → Rate limits and request size caps](../explanation/tom-casper-tunnel.md#rate-limits-and-request-size-caps)). A hostname that also gets a cache router needs a fill router named after its resource's ID ([casper → Rate limits](../explanation/casper.md#rate-limits)).
 
 3. **Let the connector reach the target.** In the same file, the NetworkPolicy `pangolin-site` allows the connector's egress only to the pods it lists. Add the target's pods to its last egress rule, a `namespaceSelector` and `podSelector` pair, and the pods' container port to that rule's `ports` if it is not 8080:
 
