@@ -40,7 +40,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/platform/crds/` | Cluster CRDs applied first: Gateway API + Traefik gateway RBAC. |
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
 | `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, MetalLB pools, Traefik service, the `*.dloez.dev` catch-all gateway, Longhorn storage + gateway; and the `k8s-monitoring` chart, which sends `tom`'s metrics to the monitoring server. |
-| `infrastructure/terraform/casper/` | OpenTofu root for `casper` (Vultr): servers (`casper` and the monitoring server), their VPC, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
+| `infrastructure/terraform/casper/` | OpenTofu root for `casper` (Vultr): servers (`pangolin` and `monitoring`), their VPC, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec and cache config). Not read by Flux; pulled by `casper-sync` on the server. |

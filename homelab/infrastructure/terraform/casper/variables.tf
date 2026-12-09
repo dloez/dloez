@@ -5,7 +5,7 @@ variable "state_passphrase" {
 }
 
 variable "name" {
-  description = "Location name: the server's hostname and tag, and part of its label (`dloez-<name>-server`)."
+  description = "Location name: a tag of both servers, and part of every Vultr resource's name (`dloez-<name>-pangolin-server`, `dloez-<name>-vpc`)."
   type        = string
   default     = "casper"
 }

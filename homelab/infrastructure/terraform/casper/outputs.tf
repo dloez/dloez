@@ -1,10 +1,10 @@
 output "ipv4" {
-  description = "Public IPv4 of casper; it belongs to the server."
+  description = "Public IPv4 of the Pangolin server; it belongs to the server."
   value       = local.ipv4
 }
 
 output "ipv6" {
-  description = "Public IPv6 of casper; it belongs to the server."
+  description = "Public IPv6 of the Pangolin server; it belongs to the server."
   value       = local.ipv6
 }
 

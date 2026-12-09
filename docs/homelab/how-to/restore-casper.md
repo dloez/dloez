@@ -5,7 +5,7 @@ Bring `casper` back after data loss or a broken server: roll the server back to 
 ## Prerequisites
 
 - The `otofu` and `otofu_init` wrappers from [create casper](create-casper.md), and SSH open from this machine where a step needs it ([open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-- Access to the server in Vultr's console (Products → Compute → `dloez-casper-server`).
+- Access to the server in Vultr's console (Products → Compute → `dloez-casper-pangolin-server`).
 
 ## Restore the server from a Vultr backup
 

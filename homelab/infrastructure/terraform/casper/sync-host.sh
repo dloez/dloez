@@ -3,17 +3,17 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [casper|monitoring] check|apply" >&2
+  echo "usage: $0 [pangolin|monitoring] check|apply" >&2
   exit 2
 }
 
 case $# in
-  1) server=casper action=$1 ;;
+  1) server=pangolin action=$1 ;;
   2) server=$1 action=$2 ;;
   *) usage ;;
 esac
 case "$server" in
-  casper | monitoring) ;;
+  pangolin | monitoring) ;;
   *) usage ;;
 esac
 case "$action" in
@@ -23,7 +23,7 @@ esac
 
 cd "$(dirname "$0")"
 ssh_cmd=${SSH:-ssh}
-if [ "$server" = casper ]; then
+if [ "$server" = pangolin ]; then
   host="root@$(tofu output -raw ipv4)"
   files=$(tofu output -json managed_files)
 else
@@ -33,7 +33,7 @@ fi
 acme_dir=/srv/pangolin/secrets/acme
 acme_token=$acme_dir/cloudflare_dns_token
 
-if [ "$server" = casper ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+if [ "$server" = pangolin ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
   echo "CLOUDFLARE_API_TOKEN is not set; run through op run --env-file=op.env" >&2
   exit 1
 fi
@@ -55,7 +55,7 @@ while IFS= read -r -u 3 path; do
 done 3< <(jq -r 'keys[]' <<<"$files")
 
 token_drift=0
-if [ "$server" = casper ]; then
+if [ "$server" = pangolin ]; then
   token_want="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1) 600"
   have=$("$ssh_cmd" -n "$host" "if [ -f '$acme_token' ]; then echo \"\$(sha256sum < '$acme_token' | cut -d' ' -f1) \$(stat -c %a '$acme_token')\"; fi")
   if [ "$token_want" != "$have" ]; then
