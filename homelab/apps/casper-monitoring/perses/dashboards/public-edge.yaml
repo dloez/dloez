@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests per country from the access log, on a world map coloured by the share an app did not serve and in a table split by outcome, and the LAN's secondary resolver, casper's Blocky, which answers outside Traefik."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, whether each app answers its health check through its public name from the monitoring server, plus requests per country from the access log, on a world map coloured by the share an app did not serve and in a table split by outcome, and the LAN's secondary resolver, casper's Blocky, which answers outside Traefik."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -389,6 +389,62 @@ spec:
                 spec:
                   query: sum by (code) (rate(traefik_service_requests_total{job="traefik",location="casper"}[5m]))
                   seriesNameFormat: '{{code}}'
+    appsUpOutside:
+      kind: Panel
+      spec:
+        display:
+          name: Up from outside
+          description: "Whether each public app answered its last health check, requested every 60s by the monitoring server through the app's public enbraile.vip name, so through casper's Traefik, CrowdSec, Pangolin and the tunnel to tom. pkmn-files has no public health path, so its probe expects the S3 API's own 403 AccessDenied on /. PublicAppDown fires after 5 minutes down."
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_success{job="public-apps"}
+                  seriesNameFormat: '{{app}}'
+    appsDurationOutside:
+      kind: Panel
+      spec:
+        display:
+          name: Health check time from outside
+          description: How long each app's last health check from the monitoring server took, DNS, TLS and the answer included; a failed check shows the time until it failed, at most 5s.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_duration_seconds{job="public-apps"}
+                  seriesNameFormat: '{{app}}'
     countryMap:
       kind: Panel
       spec:
@@ -714,6 +770,25 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/servedByCode'
+    - kind: Grid
+      spec:
+        display:
+          title: Apps from outside
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 10
+            height: 6
+            content:
+              $ref: '#/spec/panels/appsUpOutside'
+          - x: 10
+            y: 0
+            width: 14
+            height: 6
+            content:
+              $ref: '#/spec/panels/appsDurationOutside'
     - kind: Grid
       spec:
         display:

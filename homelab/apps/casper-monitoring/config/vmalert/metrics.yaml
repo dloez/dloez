@@ -138,6 +138,13 @@ groups:
           severity: warning
         annotations:
           summary: '{{ $value | humanizePercentage }} of the requests casper served for {{ $labels.service }} in 15 minutes answered 5xx.'
+      - alert: PublicAppDown
+        expr: probe_success{job="public-apps"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.app }} has not answered its health check through its public name for 5 minutes.'
 
   - name: home-line
     interval: 1m

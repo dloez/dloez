@@ -61,3 +61,103 @@ prometheus.scrape "exporters" {
 	scrape_interval = "60s"
 	forward_to      = [prometheus.remote_write.victoriametrics.receiver]
 }
+
+prometheus.exporter.blackbox "public_apps" {
+	config = `
+modules:
+  http:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+  http_s3_denied:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      valid_status_codes: [403]
+      fail_if_body_not_matches_regexp:
+        - "<Code>AccessDenied</Code>"
+`
+
+	target {
+		name    = "home"
+		address = "https://enbraile.vip/api/health"
+		module  = "http"
+		labels  = {
+			app = "home",
+		}
+	}
+
+	target {
+		name    = "pkmn"
+		address = "https://pkmn.enbraile.vip/api/health"
+		module  = "http"
+		labels  = {
+			app = "pkmn",
+		}
+	}
+
+	target {
+		name    = "pkmn-files"
+		address = "https://files.pkmn.enbraile.vip/"
+		module  = "http_s3_denied"
+		labels  = {
+			app = "pkmn-files",
+		}
+	}
+
+	target {
+		name    = "showdown-web"
+		address = "https://showdown.enbraile.vip/"
+		module  = "http"
+		labels  = {
+			app = "showdown-web",
+		}
+	}
+
+	target {
+		name    = "showdown-server"
+		address = "https://server.showdown.enbraile.vip/"
+		module  = "http"
+		labels  = {
+			app = "showdown-server",
+		}
+	}
+
+	target {
+		name    = "dj"
+		address = "https://dj.enbraile.vip/api/health"
+		module  = "http"
+		labels  = {
+			app = "dj",
+		}
+	}
+
+	target {
+		name    = "bot"
+		address = "https://bot.dj.enbraile.vip/healthz"
+		module  = "http"
+		labels  = {
+			app = "bot",
+		}
+	}
+}
+
+discovery.relabel "public_apps" {
+	targets = prometheus.exporter.blackbox.public_apps.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "public-apps"
+	}
+}
+
+prometheus.scrape "public_apps" {
+	targets         = discovery.relabel.public_apps.output
+	scrape_interval = "60s"
+	scrape_timeout  = "10s"
+	forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
