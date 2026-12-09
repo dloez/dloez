@@ -81,7 +81,7 @@ services:
     volumes:
       - ./config/perses/config.yaml:/etc/perses/config.yaml:ro
       - ./perses:/etc/perses/provisioning:ro
-      - ./config/perses/plugins/Worldmap-0.1.0.tar.gz:/etc/perses/plugins-archive/Worldmap-0.1.0.tar.gz:ro
+      - ./config/perses/plugins/Worldmap-0.2.0.tar.gz:/etc/perses/plugins-archive/Worldmap-0.2.0.tar.gz:ro
       - ./data/perses:/perses
     tmpfs:
       - /etc/perses/plugins
