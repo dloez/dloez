@@ -1,0 +1,313 @@
+---
+kind: Dashboard
+metadata:
+  name: self-health
+  project: homelab
+spec:
+  display:
+    name: Monitoring self-health
+    description: VictoriaMetrics' and VictoriaLogs' own health, from their /metrics scraped by VictoriaMetrics.
+  duration: 6h
+  refreshInterval: 1m
+  panels:
+    up:
+      kind: Panel
+      spec:
+        display:
+          name: Up
+          description: 1 when the last scrape of the component answered.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: up
+                  seriesNameFormat: '{{job}}'
+    freeDisk:
+      kind: Panel
+      spec:
+        display:
+          name: Free disk
+          description: Free space on the volume holding the data.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: min(vm_free_disk_space_bytes)
+                  seriesNameFormat: free
+    storedData:
+      kind: Panel
+      spec:
+        display:
+          name: Stored data
+          description: Bytes on disk per component.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(vm_data_size_bytes)
+                  seriesNameFormat: VictoriaMetrics
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(vl_data_size_bytes)
+                  seriesNameFormat: VictoriaLogs
+    memory:
+      kind: Panel
+      spec:
+        display:
+          name: Memory
+          description: Resident memory per component.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: process_resident_memory_bytes
+                  seriesNameFormat: '{{job}}'
+    cpu:
+      kind: Panel
+      spec:
+        display:
+          name: CPU
+          description: CPU cores used per component.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: rate(process_cpu_seconds_total[5m])
+                  seriesNameFormat: '{{job}}'
+    samples:
+      kind: Panel
+      spec:
+        display:
+          name: Samples ingested
+          description: Samples written to VictoriaMetrics per second, per ingest protocol in use.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (type) (rate(vm_rows_inserted_total[5m])) > 0
+                  seriesNameFormat: '{{type}}'
+    activeSeries:
+      kind: Panel
+      spec:
+        display:
+          name: Active series
+          description: Series that received a sample in the last hour.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: vm_cache_entries{type="storage/hour_metric_ids"}
+                  seriesNameFormat: active series
+    logLines:
+      kind: Panel
+      spec:
+        display:
+          name: Log lines ingested
+          description: Log lines written to VictoriaLogs per second, per ingest protocol in use, from its own metrics.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (type) (rate(vl_rows_ingested_total[5m])) > 0
+                  seriesNameFormat: '{{type}}'
+    logsStored:
+      kind: Panel
+      spec:
+        display:
+          name: Log lines stored
+          description: Log lines per interval, counted by VictoriaLogs itself.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            visual:
+              display: bar
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '* | stats count() as lines'
+    httpErrors:
+      kind: Panel
+      spec:
+        display:
+          name: HTTP errors
+          description: Failed API requests per second.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (job) (rate(vm_http_request_errors_total[5m]))
+                  seriesNameFormat: '{{job}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Both
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 4
+            content:
+              $ref: '#/spec/panels/up'
+          - x: 12
+            y: 0
+            width: 12
+            height: 4
+            content:
+              $ref: '#/spec/panels/freeDisk'
+          - x: 0
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/storedData'
+          - x: 8
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/memory'
+          - x: 16
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/cpu'
+          - x: 0
+            y: 12
+            width: 24
+            height: 6
+            content:
+              $ref: '#/spec/panels/httpErrors'
+    - kind: Grid
+      spec:
+        display:
+          title: VictoriaMetrics
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/samples'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/activeSeries'
+    - kind: Grid
+      spec:
+        display:
+          title: VictoriaLogs
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/logLines'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/logsStored'

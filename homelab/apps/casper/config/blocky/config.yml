@@ -15,6 +15,7 @@ customDNS:
     blocky.dloez.dev: 192.168.1.18
     dloez.dev: 192.168.1.19
     pangolin.dloez.dev: 64.177.33.201,2a05:f480:2800:1556:5400:7ff:fe26:56be
+    monitoring.dloez.dev: 64.177.33.201,2a05:f480:2800:1556:5400:7ff:fe26:56be
     dns.dloez.dev: 64.177.33.201
 blocking:
   denylists:

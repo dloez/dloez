@@ -1,0 +1,23 @@
+---
+kind: GlobalDatasource
+metadata:
+  name: victoriametrics
+spec:
+  display:
+    name: VictoriaMetrics
+  default: true
+  plugin:
+    kind: PrometheusDatasource
+    spec:
+      scrapeInterval: 60s
+      proxy:
+        kind: HTTPProxy
+        spec:
+          url: http://victoriametrics:8428
+          allowedEndpoints:
+            - endpointPattern: /api/v1/(query|query_range|query_exemplars|series|labels|metadata|parse_query|status/buildinfo)
+              method: GET
+            - endpointPattern: /api/v1/(query|query_range|query_exemplars|series|labels|parse_query)
+              method: POST
+            - endpointPattern: /api/v1/label/[^/]+/values
+              method: GET

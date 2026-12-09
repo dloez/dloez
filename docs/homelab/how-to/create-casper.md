@@ -51,7 +51,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 40 resources to add: the 10 of the monitoring server listed in [Create the monitoring server](#create-the-monitoring-server), and the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` and `apps/casper-monitoring/` must be on `main` before the servers boot, because each server fetches its stack from there. A server built from nothing joins the VPC at deployment, so the hand step for `casper`'s private interface in [Create the monitoring server](#create-the-monitoring-server) is not needed.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 42 resources to add: the 10 of the monitoring server listed in [Create the monitoring server](#create-the-monitoring-server), and the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `monitoring.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` and `apps/casper-monitoring/` must be on `main` before the servers boot, because each server fetches its stack from there. A server built from nothing joins the VPC at deployment, so the hand step for `casper`'s private interface in [Create the monitoring server](#create-the-monitoring-server) is not needed.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -149,7 +149,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
     EOF
     ```
 
-    Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before Perses and `casper`'s own collector arrive.
+    Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before `casper`'s own collector arrives; Pangolin's route to Perses dials `pangolin.dloez.dev` over the internet ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
 
 6. **Map the name on the LAN.** Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` (from `otofu output`) to `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, in one squash-merged pull request, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)).
 
@@ -171,6 +171,47 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 - From a phone on mobile data, `https://ingest.monitoring.dloez.dev/` does not connect.
 - `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision`.
 - Backups are off on the monitoring server's Backups tab, and `op run --env-file=op.env -- ./sync-host.sh monitoring check` prints `server matches the repo` while SSH is open.
+
+## Reach Perses through Pangolin
+
+Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a second Pangolin site, `monitoring`, whose connector runs on the monitoring server ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Do it once the monitoring server runs; repeat steps 3 to 5 after the server is rebuilt or the site is deleted.
+
+1. **Merge the change** that adds `domain2` (`dloez.dev`) to `apps/casper/config/config.yml`, the `monitoring.dloez.dev` records to `dns.tf`, the name to both Blocky configs, and the connector and its blueprint to `apps/casper-monitoring/`, squash-merged. Its `Casper OpenTofu` plan adds two records, A and AAAA for `monitoring.dloez.dev`, and no other resource. On `casper`, `casper-apply` restarts Pangolin for `config.yml`, so every resource answers `500` while it starts; on the monitoring server the whole stack restarts, and the connector idles, since it has no credentials yet.
+
+2. **Check that the name and the domain are live** before the connector sends its blueprint, or Pangolin answers `Domain not found` and Traefik's one HTTP-01 attempt may run before the name resolves ([tom and casper → DNS](../explanation/tom-casper-tunnel.md#dns-a-wildcard-to-casper)):
+
+    ```sh
+    dig +short monitoring.dloez.dev A monitoring.dloez.dev AAAA @1.1.1.1
+    dig +short monitoring.dloez.dev A monitoring.dloez.dev AAAA @192.168.1.18
+    curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision
+    ```
+
+    Both lookups return `casper`'s IPv4 and IPv6 (`otofu output -raw ipv4`, `ipv6`), and the revision is the merge's commit. In the dashboard, the organization's domains list `dloez.dev`.
+
+3. **Create the site.** In the dashboard, open the organization, then Sites → Add Site. Name it `monitoring`, choose **Pangolin Site (Recommended)**, leave the advanced address alone, and create it. The dashboard shows the site's ID and secret once; keep the page open for the next step. They go only to the server, not to 1Password: the CI service account reads `Homelab - Casper`, and the secret can rewrite any public resource.
+
+4. **Place the credentials on the server.** [Open SSH](#open-ssh-temporarily), then, in `homelab/infrastructure/terraform/casper`, read the two values without echoing them and write them in one go, so they never appear on a command line or in the terminal:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    read -rs SITE_ID; read -rs SITE_SECRET   # paste each, then Enter
+    printf 'SITE_ID=%s\nSITE_SECRET=%s\n' "$SITE_ID" "$SITE_SECRET" |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/pangolin-site.env.tmp && mv /srv/monitoring/secrets/pangolin-site.env.tmp /srv/monitoring/secrets/pangolin-site.env'
+    unset SITE_ID SITE_SECRET
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate pangolin-site && sleep 15 && docker logs --tail 30 pangolin-site'
+    ```
+
+    The log shows the WebSocket connecting, the tunnel coming up and the blueprint being sent, with no `Blueprint application failed` line. A failure naming the domain means step 2 was not done: fix it, then run the last command again.
+
+5. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- In the dashboard, the site `monitoring` is online, and the resource `monitoring` is listed on it with its target healthy.
+- From a phone on mobile data, `https://monitoring.dloez.dev` asks for the Pangolin login, then shows Perses; the project `Homelab` lists the self-health dashboard, and its panels draw data.
+- From the LAN, the same name works the same way.
+- The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.
+- The monitoring server still publishes no UI port: from home, `curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$MON:8080/` prints `000` (no connection), and in Vultr's console its firewall group still has its 5 rules plus any open SSH rule.
 
 ## Log in over SSH
 

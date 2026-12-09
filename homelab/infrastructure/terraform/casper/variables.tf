@@ -74,6 +74,12 @@ variable "monitoring_plan" {
   type        = string
 }
 
+variable "ui_hostname" {
+  description = "Hostname of the Pangolin resource in front of the monitoring server's Perses, in dashboard_zone."
+  type        = string
+  default     = "monitoring.dloez.dev"
+}
+
 variable "ingest_hostname" {
   description = "Hostname of the monitoring server's authenticated ingest, in dashboard_zone."
   type        = string

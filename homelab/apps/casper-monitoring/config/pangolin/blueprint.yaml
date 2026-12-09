@@ -1,0 +1,23 @@
+---
+public-resources:
+  monitoring:
+    name: monitoring
+    mode: http
+    full-domain: monitoring.dloez.dev
+    auth:
+      sso-enabled: true
+    rules:
+      - action: pass
+        match: cidr
+        value: 172.16.0.0/12
+      - action: deny
+        match: country_is_not
+        value: ES
+    targets:
+      - hostname: perses
+        port: 8080
+        method: http
+        healthcheck:
+          hostname: perses
+          port: 8080
+          path: /api/v1/health

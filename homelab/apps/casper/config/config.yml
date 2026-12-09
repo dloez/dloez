@@ -12,6 +12,8 @@ app:
 domains:
   domain1:
     base_domain: 'enbraile.vip'
+  domain2:
+    base_domain: 'dloez.dev'
 
 server:
   cors:

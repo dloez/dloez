@@ -64,6 +64,18 @@ resource "cloudflare_dns_record" "dashboard" {
   comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
 }
 
+resource "cloudflare_dns_record" "ui" {
+  for_each = local.dashboard_records
+
+  zone_id = data.cloudflare_zone.dashboard.id
+  name    = var.ui_hostname
+  type    = each.key
+  content = each.value
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+}
+
 resource "cloudflare_dns_record" "app" {
   for_each = local.app_records
 
