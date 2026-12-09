@@ -410,50 +410,6 @@ spec:
                 kind: VictoriaLogsTimeSeriesQuery
                 spec:
                   query: '{job="traefik-access"} country:* | stats by (country) count() as requests'
-    countryRequests:
-      kind: Panel
-      spec:
-        display:
-          name: Requests per country
-          description: Access-log requests per country over the dashboard's time range. Addresses GeoLite2 cannot place, the cache's private one among them, are left out, and so is a quick 3xx, which is never logged.
-        plugin:
-          kind: BarChart
-          spec:
-            calculation: sum
-            sort: desc
-            orientation: horizontal
-            format:
-              unit: decimal
-              decimalPlaces: 0
-        queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: VictoriaLogsTimeSeriesQuery
-                spec:
-                  query: '{job="traefik-access"} country:* | stats by (country_name) count() as requests'
-    countryRefused:
-      kind: Panel
-      spec:
-        display:
-          name: Refused per country
-          description: Access-log requests a middleware refused (CrowdSec's 403, Pangolin's 401, a rate limit's 429, all with OriginStatus 0) per country over the dashboard's time range. A browser sent to Pangolin's login is not counted, since its 302 is not logged.
-        plugin:
-          kind: BarChart
-          spec:
-            calculation: sum
-            sort: desc
-            orientation: horizontal
-            format:
-              unit: decimal
-              decimalPlaces: 0
-        queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: VictoriaLogsTimeSeriesQuery
-                spec:
-                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:in(401, 403, 429) | stats by (country_name) count() as refused'
     countryTable:
       kind: Panel
       spec:
@@ -646,25 +602,13 @@ spec:
         items:
           - x: 0
             y: 0
-            width: 16
+            width: 14
             height: 12
             content:
               $ref: '#/spec/panels/countryMap'
-          - x: 16
+          - x: 14
             y: 0
-            width: 8
+            width: 10
             height: 12
-            content:
-              $ref: '#/spec/panels/countryRequests'
-          - x: 0
-            y: 12
-            width: 8
-            height: 10
-            content:
-              $ref: '#/spec/panels/countryRefused'
-          - x: 8
-            y: 12
-            width: 16
-            height: 10
             content:
               $ref: '#/spec/panels/countryTable'
