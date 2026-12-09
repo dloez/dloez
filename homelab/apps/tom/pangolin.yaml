@@ -23,7 +23,7 @@ spec:
     template:
       engineVersion: v2
       data:
-        PANGOLIN_ENDPOINT: 'https://pangolin.enbraile.vip'
+        PANGOLIN_ENDPOINT: 'https://pangolin.dloez.dev'
         SITE_ID: '{{ .siteId }}'
         SITE_SECRET: '{{ .siteSecret }}'
   data:
