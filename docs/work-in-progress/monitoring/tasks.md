@@ -2,23 +2,21 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Show casper's public path layer by layer on a Public Edge dashboard
+## Keep casper's Traefik out of the LAN Edge dashboard
 
-A Public Edge dashboard draws the funnel from what `casper`'s collector sends: requests at the entry point → blocked by CrowdSec/AppSec → refused by Pangolin → served per app, plus a per-country bar chart and table ([discovery → The request funnel](discovery.md#the-request-funnel-and-the-geo-view), [casper → Collector](../../homelab/explanation/casper.md#collector)).
+Since `casper`'s collector sends its Traefik as `job="traefik"`, the same job `tom`'s Traefik is scraped under, every Traefik panel on `lan-edge.yaml` (which selects only `job="traefik"`) adds `casper`'s public traffic to `tom`'s LAN traffic.
 
 **Do:**
-- [ ] Reproduce locally, with the stack's pinned Traefik and the CrowdSec bouncer and Badger plugins, what separates a CrowdSec bouncer `403`, an AppSec block, a Badger refusal (Spain-only rule, SSO) and an app's own `403` in the access log (`DownstreamStatus`, `OriginStatus`, `RouterName`) and in Traefik's and CrowdSec's metrics; record what cannot be separated.
-- [ ] Add `perses/dashboards/public-edge.yaml`: entry-point requests (`traefik_entrypoint_requests_total`), CrowdSec/AppSec blocks (`cs_appsec_block_total`, `cs_active_decisions`), Pangolin refusals from the access log in VictoriaLogs (`job:traefik-access`), served requests per router from `traefik_router_requests_total` (the log drops quick `3xx`), and a per-country bar chart and table (`stats by (country)`).
-- [ ] Add it to the dashboards list in `casper.md`.
+- [ ] Add `cluster="tom"` to each `traefik_*` selector in `perses/dashboards/lan-edge.yaml` (`tom`'s series carry the chart's `cluster` label; `casper`'s carry `location="casper"` instead), and check the other `tom` dashboards for selectors `casper`'s jobs now also match (`integrations/cadvisor`, `integrations/unix`, `integrations/alloy`).
 
 **Acceptance:**
 - Claude-run: `percli lint` as in change casper → Change the monitoring stack; the stack gate.
-- Human-run: the funnel shows non-zero counts at each layer for an hour of real traffic; a request from a non-Spanish VPN shows as refused and as that country.
-- Reuse: the collector's fields (`country`, `country_name`, `RouterName`, `OriginStatus`); `lan-edge.yaml`'s layout.
+- Human-run: LAN Edge's Traefik routers list only `tom`'s HTTPRoutes.
+- Reuse: the `location="casper"` selectors in `public-edge.yaml`.
 - Neighbors: `homelab/apps/casper-monitoring/perses/dashboards/lan-edge.yaml`.
-- Forbidden: a Grafana instance.
+- Forbidden: relabelling `casper`'s job names.
 
-**Touches:** `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
+**Touches:** `homelab/apps/casper-monitoring/perses/dashboards/`, `docs/homelab/explanation/casper.md`
 
 ## Monitor the monitoring server, with a dead-man's switch
 
@@ -157,4 +155,3 @@ A Perses panel plugin of our own that colours countries from a query with a `cou
 - Forbidden: a Grafana instance.
 
 **Touches:** `homelab/apps/casper-monitoring/perses-plugins/`, `.github/workflows/`, `docs/homelab/`
-**After:** Show casper's public path layer by layer on a Public Edge dashboard
