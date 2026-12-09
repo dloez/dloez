@@ -14,7 +14,7 @@ Docs cover what code cannot: architecture, decisions, conventions, and gotchas.
 
 ## Homelab
 
-Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS location (`casper`, Madrid) and one Backblaze B2 location (`sully`), both managed with OpenTofu.
+Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one VPS location (`casper`, Vultr in Madrid) and one Backblaze B2 location (`sully`), both managed with OpenTofu.
 
 | Document | Type | Description |
 |----------|------|-------------|
@@ -24,7 +24,7 @@ Talos + Flux GitOps Kubernetes, one cluster (`tom`), plus one UpCloud VPS locati
 | [homelab/how-to/bootstrap-cluster.md](homelab/how-to/bootstrap-cluster.md) | How-to | Stand up the `tom` cluster from bare Talos nodes to a reconciling Flux install. |
 | [homelab/how-to/upgrade-talos.md](homelab/how-to/upgrade-talos.md) | How-to | Upgrade both nodes to a newer yama6a Talos build, worker first. |
 | [homelab/how-to/recover-failed-talos-upgrade.md](homelab/how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous Talos build offline, keeping config and etcd. |
-| [homelab/explanation/casper.md](homelab/explanation/casper.md) | Explanation | Why the `enbraile.vip` APIs reach `tom` through `casper`, an UpCloud VPS in Madrid running Pangolin, and how it keeps data, credentials and deploys. |
+| [homelab/explanation/casper.md](homelab/explanation/casper.md) | Explanation | Why the `enbraile.vip` APIs reach `tom` through `casper`, a Vultr VPS in Madrid running Pangolin, and how it keeps data, credentials and deploys. |
 | [homelab/how-to/create-casper.md](homelab/how-to/create-casper.md) | How-to | Create `casper` from nothing and hand it to GitHub Actions. |
 | [homelab/how-to/change-casper.md](homelab/how-to/change-casper.md) | How-to | Change `casper`'s stack, infrastructure or host files, and upgrade Pangolin. |
 | [homelab/how-to/restore-casper.md](homelab/how-to/restore-casper.md) | How-to | Restore `casper` from an UpCloud backup or a database copy, or rebuild it from nothing. |

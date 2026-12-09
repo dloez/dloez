@@ -104,3 +104,8 @@ resource "vultr_instance" "casper" {
     ignore_changes  = [user_data, os_id, ssh_key_ids]
   }
 }
+
+locals {
+  ipv4 = vultr_instance.casper.main_ip
+  ipv6 = vultr_instance.casper.v6_main_ip
+}

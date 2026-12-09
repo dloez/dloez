@@ -81,8 +81,8 @@ resource "upcloud_server" "casper" {
 }
 
 locals {
-  ipv4 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv4"])
-  ipv6 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv6"])
+  upcloud_ipv4 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv4"])
+  upcloud_ipv6 = one([for nic in upcloud_server.casper.network_interface : nic.ip_address if nic.type == "public" && nic.ip_address_family == "IPv6"])
 
   ssh_rules = [for cidr in var.ssh_allowed_cidrs : {
     family = length(regexall(":", cidr)) > 0 ? "IPv6" : "IPv4"

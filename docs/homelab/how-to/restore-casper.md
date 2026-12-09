@@ -1,6 +1,8 @@
 # Restore casper
 
-Bring `casper` back after data loss or a broken server: roll the server's disk back to an UpCloud backup, restore only Pangolin's database, or rebuild the server from nothing. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
+Bring `casper` back after data loss or a broken server: roll the server's disk back to an UpCloud backup, restore only Pangolin's database, or rebuild the server from nothing.
+
+**Since the switch to Vultr (2026-12-09) the UpCloud sections below describe the server that serves nothing.** Pangolin's data is on the Vultr server, covered by Vultr's daily automatic backups, which its console restores; this how-to is rewritten for Vultr when the UpCloud server is deleted ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)). [Restore the database from a pre-upgrade copy](#restore-the-database-from-a-pre-upgrade-copy) works on either server unchanged. For what is backed up and how consistent it is, see [casper → Backups](../explanation/casper.md#backups).
 
 ## Prerequisites
 

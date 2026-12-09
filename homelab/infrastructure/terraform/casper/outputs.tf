@@ -1,10 +1,10 @@
 output "ipv4" {
-  description = "Public IPv4 of casper; it belongs to the server."
+  description = "Public IPv4 of casper, the Vultr server since the switch; it belongs to the server."
   value       = local.ipv4
 }
 
 output "ipv6" {
-  description = "Public IPv6 of casper; it belongs to the server."
+  description = "Public IPv6 of casper, the Vultr server since the switch; it belongs to the server."
   value       = local.ipv6
 }
 
@@ -34,12 +34,7 @@ output "managed_files" {
   sensitive   = true
 }
 
-output "vultr_ipv4" {
-  description = "Public IPv4 of the Vultr server, which takes over as casper at the switch."
-  value       = vultr_instance.casper.main_ip
-}
-
-output "vultr_ipv6" {
-  description = "Public IPv6 of the Vultr server, which takes over as casper at the switch."
-  value       = vultr_instance.casper.v6_main_ip
+output "upcloud_ipv4" {
+  description = "Public IPv4 of the UpCloud server, which served as casper until the switch to Vultr."
+  value       = local.upcloud_ipv4
 }
