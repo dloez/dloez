@@ -106,3 +106,12 @@ groups:
           severity: warning
         annotations:
           summary: 'The sully exporter has not read {{ $labels.exporter }} for {{ $value | humanizeDuration }}.'
+  - name: dns
+    rules:
+      - alert: SecondaryResolverBusy
+        expr: sum(increase(blocky_response_total{job="blocky",location="casper"}[10m])) > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'casper''s Blocky, the LAN''s fallback resolver, answered {{ $value | printf "%.0f" }} queries in 10 minutes. It is normally near 0, so devices are falling back to it: check tom''s Blocky (192.168.1.18).'
