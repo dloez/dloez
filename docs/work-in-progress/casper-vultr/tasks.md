@@ -2,27 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Create casper's Vultr server from OpenTofu beside UpCloud
-
-A second server, the Vultr one, comes up in the same root beside the UpCloud one, which keeps serving: created by OpenTofu with Ubuntu 24.04, bootstrapped by the existing cloud-config through `user_data`, behind a Vultr firewall group with UpCloud's rules ([discovery → Server and bootstrap](discovery.md#server-and-bootstrap), [→ Firewall and access](discovery.md#firewall-and-access)). The stack starts on it with a fresh, empty Pangolin, which nobody can claim without the setup token in its log; no name points at it yet.
-
-**Do:**
-- [ ] Owner: in Vultr, a policy allowing every action of the Instances, SSH Keys and Firewall categories, a user `dloez-casper-iac` with only that policy, and its API key in the item `Vultr - IaC` (field `password`) in `Homelab - Casper`; add `VULTR_API_KEY` to `op.env`.
-- [ ] Add `vultr/vultr` to `versions.tf`, pinned; a `vultr_ssh_key` from `var.ssh_public_key`; a `vultr_instance` (`vc2-1c-2gb`, region `mad`, Ubuntu 24.04's `os_id` from the `vultr_os` data source, `enable_ipv6`, daily `backups_schedule`, `user_data = local.user_data`, hostname `casper`, label per the resource-name rule) with `prevent_destroy` and `ignore_changes = [user_data, os_id, ssh_key_ids]`.
-- [ ] Add a `vultr_firewall_group` and `vultr_firewall_rule`s carrying `upcloud_firewall_rules`' rules for IPv4 and IPv6 from the same locals (`open_ports`, `resolver_ports`, `ssh_rules`), and attach it to the instance.
-- [ ] Output the Vultr server's IPv4 and IPv6 beside UpCloud's; the DNS records stay on UpCloud's. Let `sync-host.sh` target the Vultr server when asked (for example `CASPER_TARGET=vultr`).
-- [ ] On the first boot, read what cloud-init did (`cloud-init status --long`, `/var/log/cloud-init-output.log`, `ip -6 addr`) and adapt the template where it assumes UpCloud; check whether DNS and NTP replies reach the server without UpCloud's reply rules, and add them only if not.
-- [ ] Document the Vultr server where the docs describe the server, firewall and credentials (`casper.md`, `create-casper.md`, `change-casper.md`, dictionary), saying UpCloud still serves until the switch.
-
-**Acceptance:**
-- Claude-run: the root `CLAUDE.md` gate (`tofu fmt -check -recursive homelab/infrastructure/terraform`, `tofu init -backend=false && tofu validate` in `casper/`, shellcheck on `casper/*.sh` and `casper/files/*.sh`, `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet`, `python3 scripts/check-blocky-config.py`); the pull request's plan comment creates the Vultr server, key and firewall, changes nothing on UpCloud or in DNS, and shows no home address.
-- Human-run: with SSH opened from this machine, `ssh root@<vultr-ipv4>` works and `cloud-init status --long` says done; `docker compose ps` in `/srv/pangolin` shows every service healthy and `/srv/pangolin/.env` holds the Vultr IPv4; from mobile data, ports 22, 53 and 853 time out while `curl -sk https://<vultr-ipv4>/ -o /dev/null -w '%{http_code}'` answers; `curl -6 -sk https://[<vultr-ipv6>]/` answers from a machine with IPv6; after the next CI apply SSH is closed again; a `tofu plan` with a changed cloud-config shows an in-place `user_data` change ignored, no replacement.
-- Reuse: `files/cloud-init.yaml.tftpl` and `local.managed_files` as the one bootstrap; the firewall locals in `main.tf`; `sync-host.sh`; `op.env`; `home_ipv4` and `ssh_allowed_cidrs` from `variables.tf`.
-- Neighbors: the `upcloud_server` block and its `lifecycle`, and `upcloud_firewall_rules`, in `main.tf`.
-- Forbidden: a second bootstrap format; a key with more than those three categories; the home address or a credential in a non-sensitive output or on a command line.
-
-**Touches:** `homelab/infrastructure/terraform/casper/`, `docs/homelab/`
-
 ## Switch casper to the Vultr server
 
 Every name, the tunnel and the LAN's secondary resolver move to the Vultr server with Pangolin's data, certificates and secrets from UpCloud ([discovery → Cutover](discovery.md#cutover)). Downtime is accepted.
@@ -42,7 +21,6 @@ Every name, the tunnel and the LAN's secondary resolver move to the Vultr server
 - Forbidden: merging Vultr's first-start secrets or database with UpCloud's; deleting anything on UpCloud in this entry.
 
 **Touches:** `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper/`, `homelab/apps/tom/pangolin.yaml`, `homelab/apps/tom/blocky-config.yaml`, `docs/homelab/`
-**After:** Create casper's Vultr server from OpenTofu beside UpCloud
 
 ## Delete UpCloud and every trace of it
 

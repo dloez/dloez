@@ -34,7 +34,7 @@ Facts read on 2026-12-09:
 
 ### Firewall and access
 
-- **Q:** What replaces UpCloud's firewall? **A:** A `vultr_firewall_group` with the same rules, IPv4 and IPv6: TCP 80 and 443, UDP 51820 and ICMP from anywhere; UDP/TCP 53 and TCP 853 from `home_ipv4` only; SSH only from `ssh_allowed_cidrs`, empty by default. UpCloud's reply rules (UDP from 53, 123, 67, 547) and the UDP 53 drop exist because its firewall is stateless; they are carried over only if the first boot shows Vultr's group drops those replies.
+- **Q:** What replaces UpCloud's firewall? **A:** A `vultr_firewall_group` with the same rules, IPv4 and IPv6: TCP 80 and 443, UDP 51820 and ICMP from anywhere; UDP/TCP 53 and TCP 853 from `home_ipv4` only; SSH only from `ssh_allowed_cidrs`, empty by default. UpCloud's reply rules (UDP from 53, 123, 67, 547) and the UDP 53 drop exist because its firewall is stateless; none is carried over, since on the first boot (2026-12-09) DNS resolved and NTP synchronised without them.
 - **Q:** How is SSH reached? **A:** As today: closed, and opened from the owner's machine with `-var ssh_allowed_cidrs`, which the next CI apply closes again ([create casper → Open SSH temporarily](../../homelab/how-to/create-casper.md#open-ssh-temporarily)). The owner's earlier choice of SSH from home only answered a host firewall on OVH; with a provider firewall the existing model applies.
 
 ### Cutover
