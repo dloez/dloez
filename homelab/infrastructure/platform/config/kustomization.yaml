@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - 1password-cluster-secret-store.yaml
   - cf-cluster-issuer.yaml
-  - external-dns.yaml
   - flux-discord-webhook.yaml
   - ip-pools.yaml
   - traefik-service.yaml
