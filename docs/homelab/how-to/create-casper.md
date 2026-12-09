@@ -174,7 +174,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
 ## Reach Perses through Pangolin
 
-Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a second Pangolin site, `monitoring`, whose connector runs on the monitoring server ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Do it once the monitoring server runs; repeat steps 3 to 5 after the server is rebuilt or the site is deleted.
+Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a second Pangolin site, `casper` (sites are named after their location, as `tom` is; owner, 2026-12-09), whose connector runs on the monitoring server ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Do it once the monitoring server runs; repeat steps 3 to 5 after the server is rebuilt or the site is deleted.
 
 1. **Merge the change** that adds `domain2` (`dloez.dev`) to `apps/casper/config/config.yml`, the `monitoring.dloez.dev` records to `dns.tf`, the name to both Blocky configs, and the connector and its blueprint to `apps/casper-monitoring/`, squash-merged. Its `Casper OpenTofu` plan adds two records, A and AAAA for `monitoring.dloez.dev`, and no other resource. On `casper`, `casper-apply` restarts Pangolin for `config.yml`, so every resource answers `500` while it starts; on the monitoring server the whole stack restarts, and the connector idles, since it has no credentials yet.
 
@@ -188,7 +188,7 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 
     Both lookups return `casper`'s IPv4 and IPv6 (`otofu output -raw ipv4`, `ipv6`), and the revision is the merge's commit. In the dashboard, the organization's domains list `dloez.dev`.
 
-3. **Create the site.** In the dashboard, open the organization, then Sites → Add Site. Name it `monitoring`, choose **Pangolin Site (Recommended)**, leave the advanced address alone, and create it. The dashboard shows the site's ID and secret once; keep the page open for the next step. They go only to the server, not to 1Password: the CI service account reads `Homelab - Casper`, and the secret can rewrite any public resource.
+3. **Create the site.** In the dashboard, open the organization, then Sites → Add Site. Name it `casper`, choose **Pangolin Site (Recommended)**, leave the advanced address alone, and create it. The dashboard shows the site's ID and secret once; keep the page open for the next step. They go only to the server, not to 1Password: the CI service account reads `Homelab - Casper`, and the secret can rewrite any public resource.
 
 4. **Place the credentials on the server.** [Open SSH](#open-ssh-temporarily), then, in `homelab/infrastructure/terraform/casper`, read the two values without echoing them and write them in one go, so they never appear on a command line or in the terminal:
 
@@ -207,7 +207,7 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 
 **Verification:**
 
-- In the dashboard, the site `monitoring` is online, and the resource `monitoring` is listed on it with its target healthy.
+- In the dashboard, the site `casper` is online, and the resource `monitoring` is listed on it with its target healthy.
 - From a phone on mobile data, `https://monitoring.dloez.dev` asks for the Pangolin login, then shows Perses; the project `Homelab` lists the self-health dashboard, and its panels draw data.
 - From the LAN, the same name works the same way.
 - The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.

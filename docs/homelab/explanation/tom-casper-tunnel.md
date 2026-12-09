@@ -1,6 +1,6 @@
 # tom and casper
 
-How the `tom` cluster serves public `enbraile.vip` hostnames through Pangolin on `casper`, and why each piece is declared where it is. A second site, `monitoring`, serves Perses from the monitoring server with the same connector, configured in Compose instead of Helm ([casper → The monitoring server](casper.md#the-monitoring-server)). For `casper` itself, see [casper](casper.md); to add a hostname, see [expose a service through casper](../how-to/expose-service-through-casper.md); to set the link up the first time, see [connect tom to casper](../how-to/connect-tom-to-casper.md).
+How the `tom` cluster serves public `enbraile.vip` hostnames through Pangolin on `casper`, and why each piece is declared where it is. A second site, `casper`, serves Perses from the monitoring server with the same connector, configured in Compose instead of Helm ([casper → The monitoring server](casper.md#the-monitoring-server)). For `casper` itself, see [casper](casper.md); to add a hostname, see [expose a service through casper](../how-to/expose-service-through-casper.md); to set the link up the first time, see [connect tom to casper](../how-to/connect-tom-to-casper.md).
 
 ## Who dials whom
 
@@ -33,7 +33,7 @@ So the site is created once in the dashboard, and its ID and secret go into 1Pas
 
 Alternatives not taken:
 
-- **Switch `casper` to the Enterprise Edition.** It is free for personal use but needs a license key on the `ee` image. It would also not make provisioning fully declarative here: chart `0.1.1` renders `provisioningKey` as a literal environment value with no Secret reference, so the key would sit in the HelmRelease values or the Deployment, and the generated credentials would need a Longhorn volume (`configPersistence` with a PVC) to survive a reschedule. Reconsider only if a second site is ever needed. When one was, the monitoring server's `monitoring` site (2026-12-09), it was created by hand the same way, since a site is still long-lived ([casper → The monitoring server](casper.md#the-monitoring-server)).
+- **Switch `casper` to the Enterprise Edition.** It is free for personal use but needs a license key on the `ee` image. It would also not make provisioning fully declarative here: chart `0.1.1` renders `provisioningKey` as a literal environment value with no Secret reference, so the key would sit in the HelmRelease values or the Deployment, and the generated credentials would need a Longhorn volume (`configPersistence` with a PVC) to survive a reschedule. Reconsider only if a second site is ever needed. When one was, the monitoring server's `casper` site (2026-12-09), it was created by hand the same way, since a site is still long-lived ([casper → The monitoring server](casper.md#the-monitoring-server)).
 - **Create the site through Pangolin's Integration API.** It is in the Community Edition, but it must be turned on (`flags.enable_integration_api`) and exposed on `casper`, and an API key with rights over the organization would have to live somewhere. That is more exposure than one dashboard click saves.
 
 ## Credentials
