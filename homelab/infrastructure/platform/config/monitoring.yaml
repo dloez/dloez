@@ -93,7 +93,12 @@ spec:
       controlPlane:
         enabled: true
       kubeProxy:
-        enabled: false
+        enabled: true
+        extraDiscoveryRules: |-
+          rule {
+            source_labels = ["__meta_kubernetes_pod_node_name"]
+            target_label  = "node"
+          }
     integrations:
       collector: alloy-metrics
       etcd:

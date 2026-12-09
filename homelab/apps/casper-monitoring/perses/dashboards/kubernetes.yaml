@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Kubernetes
-    description: "tom's workloads, from kube-state-metrics and cAdvisor: pods by state, restarts, OOM kills and usage per namespace; and its control plane: etcd, the API server, the scheduler, the controller-manager and CoreDNS."
+    description: "tom's workloads, from kube-state-metrics and cAdvisor: pods by state, restarts, OOM kills and usage per namespace; and its control plane: etcd, the API server, the scheduler, the controller-manager, CoreDNS and kube-proxy."
   duration: 6h
   refreshInterval: 1m
   panels:
@@ -398,6 +398,50 @@ spec:
                 spec:
                   query: sum by (rcode) (rate(coredns_dns_responses_total{job="integrations/kubernetes/kube-dns"}[5m]))
                   seriesNameFormat: '{{rcode}}'
+    kubeProxyUp:
+      kind: Panel
+      spec:
+        display:
+          name: kube-proxy up
+          description: 1 when the scrape of kube-proxy answers, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (node) (up{job="integrations/kubernetes/kube-proxy"})
+                  seriesNameFormat: '{{node}}'
+    kubeProxySync:
+      kind: Panel
+      spec:
+        display:
+          name: kube-proxy rule sync p99
+          description: 99th percentile of the time kube-proxy takes to write Service rules, per node.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.99, sum by (node, le) (rate(kubeproxy_sync_proxy_rules_duration_seconds_bucket{job="integrations/kubernetes/kube-proxy"}[5m])))
+                  seriesNameFormat: '{{node}}'
   layouts:
     - kind: Grid
       spec:
@@ -522,3 +566,15 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/dnsResponses'
+          - x: 0
+            y: 40
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/kubeProxyUp'
+          - x: 12
+            y: 40
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/kubeProxySync'

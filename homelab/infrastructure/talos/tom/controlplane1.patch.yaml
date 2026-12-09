@@ -14,6 +14,9 @@ cluster:
   controllerManager:
     extraArgs:
       bind-address: 0.0.0.0
+  proxy:
+    extraArgs:
+      metrics-bind-address: 0.0.0.0:10249
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig

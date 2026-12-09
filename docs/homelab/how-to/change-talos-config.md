@@ -11,16 +11,16 @@ Apply a change to a `*.patch.yaml` in `homelab/infrastructure/talos/tom/` to the
 - The change merged to `main`, and a checkout of it.
 - `secrets.yaml` and `talosconfig` in `homelab/infrastructure/talos/tom/` (gitignored; see [bootstrap](bootstrap-cluster.md)).
 - `talosctl` within one minor of the nodes.
-- For a change to `controlplane1`: a quiet moment. Changing `cluster.*` arguments restarts the matching control-plane components on the only control plane, so the API is briefly unavailable; LAN DNS keeps working through `casper`'s Blocky.
+- For a change to `controlplane1`: a quiet moment. Changing `cluster.*` arguments restarts the matching control-plane components on the only control plane, so the API is briefly unavailable; LAN DNS keeps working through `casper`'s Blocky. A `cluster.proxy` change restarts nothing on apply; step 4's manifest sync rolls kube-proxy on both nodes, one at a time.
 
 ## Steps
 
-1. Point `talosctl` at the cluster and regenerate the node configs, without overwriting `talosconfig`:
+1. Point `talosctl` at the cluster and regenerate the node configs, without overwriting `talosconfig`. Pass the Kubernetes version the cluster runs (`kubectl version` shows it): without it `talosctl` writes its own default, which can be older (v1.37.1 from `talosctl` v1.14.5, while the cluster runs v1.37.2 on 2026-12-09), and applying that would move the control plane and kubelets to it:
 
    ```sh
    cd homelab/infrastructure/talos/tom
    export TALOSCONFIG=$PWD/talosconfig
-   talosctl gen config tom https://192.168.1.10:6443 --talos-version 1.13 --with-secrets secrets.yaml --config-patch-control-plane @controlplane1.patch.yaml --config-patch-worker @worker1.patch.yaml --config-patch @base.patch.yaml --output-types controlplane,worker --force
+   talosctl gen config tom https://192.168.1.10:6443 --talos-version 1.13 --kubernetes-version <current version> --with-secrets secrets.yaml --config-patch-control-plane @controlplane1.patch.yaml --config-patch-worker @worker1.patch.yaml --config-patch @base.patch.yaml --output-types controlplane,worker --force
    talosctl validate --mode metal -c controlplane.yaml
    talosctl validate --mode metal -c worker.yaml
    ```
@@ -37,6 +37,13 @@ Apply a change to a `*.patch.yaml` in `homelab/infrastructure/talos/tom/` to the
    ```sh
    talosctl -n 192.168.1.11 apply-config -f worker.yaml
    talosctl -n 192.168.1.10 apply-config -f controlplane.yaml
+   ```
+
+4. If the change touches a bootstrap manifest — `cluster.proxy` (kube-proxy's DaemonSet) or `cluster.network.cni` (Flannel's) — sync the manifests too. Talos creates a missing manifest on its own but never updates one already in the cluster, so `apply-config` leaves the running DaemonSet as it was. Run `upgrade-k8s` with the version the cluster already runs (`kubectl version` shows it), which re-applies the manifests and should change nothing else; dry-run first:
+
+   ```sh
+   talosctl -n 192.168.1.10 upgrade-k8s --to <current version> --dry-run
+   talosctl -n 192.168.1.10 upgrade-k8s --to <current version>
    ```
 
 ## Verification
