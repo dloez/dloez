@@ -195,7 +195,7 @@ Start the Pangolin server's Alloy, which sends its metrics and Traefik's access 
 **Verification:**
 
 - With SSH open, `ssh root@$IP 'docker logs --since 2m alloy 2>&1 | grep level=error'` prints nothing a few minutes after the recreate.
-- In Perses' Explore with the `victoriametrics` datasource, `up{server="pangolin"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
+- In Perses' Explore with the `victoriametrics` datasource, `up{server="pangolin"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik`, `crowdsec` and `blocky`, and `blocky_query_total{location="casper"}` returns nothing.
 - `sum by (router) (rate(traefik_router_requests_total{location="casper"}[5m]))` lists Pangolin's routers, and `cs_active_decisions` answers.
 - In Explore with `victorialogs`, `job:traefik-access | stats by (country) count()` over the last hour shows `ES` among the countries.
 - `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` shows the merge commit.

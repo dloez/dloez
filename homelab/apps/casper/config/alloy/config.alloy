@@ -93,6 +93,25 @@ prometheus.scrape "crowdsec" {
 	forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
 
+prometheus.scrape "blocky" {
+	targets = [{
+		__address__ = "blocky:4000",
+		job         = "blocky",
+	}]
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.blocky.receiver]
+}
+
+prometheus.relabel "blocky" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "blocky_query_total|blocky_client_response_total"
+		action        = "drop"
+	}
+
+	forward_to = [prometheus.remote_write.monitoring.receiver]
+}
+
 local.file_match "traefik_access" {
 	path_targets = [{
 		__path__ = "/var/log/traefik/access.log",

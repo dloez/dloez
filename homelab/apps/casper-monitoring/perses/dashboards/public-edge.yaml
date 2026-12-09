@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log, on a world map and as bars and a table."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log, on a world map and as bars and a table, and the LAN's secondary resolver, casper's Blocky, which answers outside Traefik."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -457,6 +457,104 @@ spec:
                 kind: VictoriaLogsTimeSeriesQuery
                 spec:
                   query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:in(401, 403, 429) | stats by (country, country_name) count() as refused | running_stats by (country, country_name) sum(refused) as refused'
+    dnsQueries:
+      kind: Panel
+      spec:
+        display:
+          name: Queries
+          description: DNS queries per second casper's Blocky, the LAN's secondary resolver, answered over 5m, plain DNS and DoT together. Only the home IPv4 can ask it, so these never pass through the funnel above.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+    dnsBlockedShare:
+      kind: Panel
+      spec:
+        display:
+          name: Blocked
+          description: Share of casper's Blocky answers blocked by a denylist, over the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: percent-decimal
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (sum(rate(blocky_response_total{job="blocky",location="casper",response_type="BLOCKED"}[1h])) or vector(0)) / sum(rate(blocky_response_total{job="blocky",location="casper"}[1h]))
+    dnsCacheHitRatio:
+      kind: Panel
+      spec:
+        display:
+          name: Cache hits
+          description: Share of lookups casper's Blocky answered from its cache, over the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: percent-decimal
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) / (sum(rate(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) + sum(rate(blocky_cache_misses_total{job="blocky",location="casper"}[1h])))
+    dnsResponsesByType:
+      kind: Panel
+      spec:
+        display:
+          name: Answers by type
+          description: casper's Blocky answers per second by how it answered (RESOLVED upstream, CACHED, BLOCKED, CUSTOMDNS and so on), over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (response_type) (rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+                  seriesNameFormat: '{{response_type}}'
+    dnsResponseCodes:
+      kind: Panel
+      spec:
+        display:
+          name: Answers by code
+          description: casper's Blocky answers per second per DNS response code (NOERROR, NXDOMAIN, SERVFAIL), over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (response_code) (rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+                  seriesNameFormat: '{{response_code}}'
   layouts:
     - kind: Grid
       spec:
@@ -612,3 +710,40 @@ spec:
             height: 12
             content:
               $ref: '#/spec/panels/countryTable'
+    - kind: Grid
+      spec:
+        display:
+          title: DNS (secondary resolver)
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/dnsQueries'
+          - x: 8
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/dnsBlockedShare'
+          - x: 16
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/dnsCacheHitRatio'
+          - x: 0
+            y: 5
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/dnsResponsesByType'
+          - x: 12
+            y: 5
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/dnsResponseCodes'
