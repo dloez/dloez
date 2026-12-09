@@ -12,7 +12,7 @@ locals {
     { for name in local.hostnames : "${name}/AAAA" => { name = name, type = "AAAA", content = local.ipv6 } },
   )
 
-  apps_with_subnames = ["showdown"]
+  apps_with_subnames = ["dj", "showdown"]
 
   app_records = merge(
     { for app in local.apps_with_subnames : "${app}/A" => { name = "${app}.${var.base_domain}", type = "A", content = local.ipv4 } },

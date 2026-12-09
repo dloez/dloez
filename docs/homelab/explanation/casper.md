@@ -8,7 +8,7 @@ The `enbraile` apps are moving their APIs, Postgres and buckets off Vercel, Neon
 
 - **The home network is never exposed.** No router port forward, and the home IP stays private.
 - **No Cloudflare proxy or Tunnel.** Spanish ISPs block Cloudflare's IPs, and other shared CDNs, during LaLiga matches. This is the same reason every `enbraile.vip` record is DNS-only (see [External DNS](architecture.md#external-dns)).
-- **No Tailscale Funnel.** It serves only `*.ts.net` names, not custom domains. `dj` uses it today because its clients can live with a `ts.net` URL (`showdown` did until 2026-12-08, when its server moved to `casper`); the new APIs need `enbraile.vip`.
+- **No Tailscale Funnel.** It serves only `*.ts.net` names, not custom domains. The new APIs need `enbraile.vip`. `showdown` and the `dj` bot, which used it while their clients could live with a `ts.net` URL, moved to `casper` on 2026-12-08 and 2026-12-09, so no app uses Tailscale.
 
 A rented server with its own public IP fills the gap: it terminates HTTPS for the public hostnames, and `tom` dials out to it, so nothing at home listens for inbound traffic.
 
@@ -214,7 +214,7 @@ Traefik has two Let's Encrypt resolvers in `traefik_config.yml`, sharing the acc
 - **The Cloudflare provider in the OpenTofu root owns the records** (2026-12-07), not an external-dns `DNSEndpoint` in the cluster: casper must come up while `tom` is being upgraded, and the records point at IPs the same root creates.
 - **external-dns does not fight it.** It reads only `DNSEndpoint` objects, never deletes, and only touches names it owns through its `_externaldns.` TXT records. Never declare the same hostname in both places.
 - **Always DNS-only** (`proxied = false`), for the LaLiga reason above.
-- **A wildcard `*.enbraile.vip`, plus the apex and `pangolin.enbraile.vip`** (owner, 2026-12-08), each with A and AAAA records, so every app hostname resolves to `casper` before its blueprint entry exists and no hostname needs a record of its own. An app with `<role>.<app>` names (today `showdown`) also gets records for `<app>.enbraile.vip` and `*.<app>.enbraile.vip`. Why, and what it costs: [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper).
+- **A wildcard `*.enbraile.vip`, plus the apex and `pangolin.enbraile.vip`** (owner, 2026-12-08), each with A and AAAA records, so every app hostname resolves to `casper` before its blueprint entry exists and no hostname needs a record of its own. An app with `<role>.<app>` names (today `dj` and `showdown`) also gets records for `<app>.enbraile.vip` and `*.<app>.enbraile.vip`. Why, and what it costs: [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper).
 - **The Compose network has IPv6 enabled**, as the installer's default does. Without it Docker would answer IPv6 clients through its userland proxy, so Traefik would see the bridge gateway (inside CrowdSec's trusted `172.16.0.0/12`) instead of the client, and the AAAA records would bypass CrowdSec.
 
 ## CrowdSec
