@@ -134,7 +134,7 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
   echo | openssl s_client -connect api.enbraile.vip:443 -servername api.enbraile.vip 2>/dev/null | openssl x509 -noout -issuer -dates -ext subjectAltName
   ```
 
-  Expect the API's own status code, and a Let's Encrypt certificate naming the hostname or a wildcard that covers it (`*.enbraile.vip`, or `*.<app>.enbraile.vip`). A `302` to `pangolin.enbraile.vip/auth/…` means the resource has Pangolin's authentication on; an empty `404` with an `x-casper-revision` header is the catch-all, so the resource does not exist yet; a certificate error means its certificate was not issued (see [Troubleshooting](#troubleshooting)); a `502` or `503` means the connector cannot reach the target or its health check fails. For scale, the first request to the test hostname took about 0.28 s including a fresh TLS handshake, from the owner's home network in Spain.
+  Expect the API's own status code, and a Let's Encrypt certificate naming the hostname or a wildcard that covers it (`*.enbraile.vip`, or `*.<app>.enbraile.vip`). A `302` to `pangolin.dloez.dev/auth/…` means the resource has Pangolin's authentication on; an empty `404` with an `x-casper-revision` header is the catch-all, so the resource does not exist yet; a certificate error means its certificate was not issued (see [Troubleshooting](#troubleshooting)); a `502` or `503` means the connector cannot reach the target or its health check fails. For scale, the first request to the test hostname took about 0.28 s including a fresh TLS handshake, from the owner's home network in Spain.
 
 - If the API uses WebSockets, the upgrade passes:
 

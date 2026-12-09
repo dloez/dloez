@@ -6,7 +6,7 @@ The site is created in the dashboard because provisioning keys, which would let 
 
 ## Prerequisites
 
-- `casper` built and serving `https://pangolin.enbraile.vip` ([create casper](create-casper.md)), with the admin account and the organization created.
+- `casper` built and serving its dashboard at `https://pangolin.dloez.dev` ([create casper](create-casper.md)), with the admin account and the organization created.
 - The Pangolin admin login from the owner's private vault.
 - Write access to the `Homelab - Tom` vault in 1Password.
 - `kubectl` and `flux` pointed at `tom`.
