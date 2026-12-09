@@ -6,7 +6,7 @@ How the `tom` cluster serves public `enbraile.vip` hostnames through Pangolin on
 
 Nothing on the home network listens for inbound traffic. One pod on `tom`, the site connector in the `pangolin` namespace, dials out to `casper`:
 
-1. It opens a WebSocket to Pangolin's API at `https://pangolin.dloez.dev` and authenticates with the site's ID and secret.
+1. It opens a WebSocket to Pangolin's API at the endpoint in its Secret ([Credentials](#credentials)) and authenticates with the site's ID and secret.
 2. Pangolin answers with Gerbil's address and keys, and the connector opens a WireGuard tunnel to `pangolin.dloez.dev` on UDP 51820, the name Pangolin hands out from `gerbil.base_endpoint` ([casper → The dashboard's name](casper.md#the-dashboards-name)). The tunnel runs in the connector's own userspace network stack, so the pod needs no capability and no host network.
 3. It sends its blueprint over the WebSocket (see [Resources are a blueprint](#resources-are-a-blueprint)), and Pangolin creates or updates the resources it declares.
 
