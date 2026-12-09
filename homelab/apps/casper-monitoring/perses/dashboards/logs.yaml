@@ -22,7 +22,7 @@ spec:
           kind: VictoriaLogsFieldValuesVariable
           spec:
             field: namespace
-            query: '{cluster="tom"} container:*'
+            query: '{cluster="tom"} namespace:~".+"'
   panels:
     lineRate:
       kind: Panel
