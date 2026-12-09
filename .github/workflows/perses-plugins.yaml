@@ -1,0 +1,138 @@
+name: Perses plugins
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'homelab/apps/casper-monitoring/perses-plugins/**'
+      - 'homelab/apps/casper-monitoring/config/perses/plugins/**'
+      - 'homelab/apps/casper-monitoring/docker-compose.yml'
+      - '.github/workflows/perses-plugins.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'homelab/apps/casper-monitoring/perses-plugins/**'
+      - 'homelab/apps/casper-monitoring/config/perses/plugins/**'
+      - 'homelab/apps/casper-monitoring/docker-compose.yml'
+      - '.github/workflows/perses-plugins.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perses-plugins-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CUE_VERSION: 'v0.16.1'
+  CUE_SHA256: '5d644c1305a2b86504c8dcd2ec829cf5b4999efc2cf51ee375624e0455f774ae'
+  STACK: homelab/apps/casper-monitoring
+  PLUGIN: homelab/apps/casper-monitoring/perses-plugins/worldmap
+  ARCHIVES: homelab/apps/casper-monitoring/config/perses/plugins
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      archive: ${{ steps.compare.outputs.archive }}
+      stale: ${{ steps.compare.outputs.stale }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Install cue and percli
+        run: |
+          bin=$RUNNER_TEMP/bin
+          mkdir -p "$bin"
+          curl -fsSL -o "$RUNNER_TEMP/cue.tar.gz" "https://github.com/cue-lang/cue/releases/download/$CUE_VERSION/cue_${CUE_VERSION}_linux_amd64.tar.gz"
+          echo "$CUE_SHA256  $RUNNER_TEMP/cue.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cue.tar.gz" -C "$bin" cue
+          image=$(sed -n 's|^ *image: \(docker.io/persesdev/perses:.*\)$|\1|p' "$STACK/docker-compose.yml")
+          cid=$(docker create "$image")
+          docker cp "$cid:/bin/percli" "$bin/percli"
+          docker rm "$cid"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Check
+        working-directory: ${{ env.PLUGIN }}
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          npm run type-check
+          npm test
+          percli plugin test-schemas
+      - name: Build
+        working-directory: ${{ env.PLUGIN }}
+        run: percli plugin build
+      - name: Compare with the committed archive
+        id: compare
+        run: |
+          set -- "$PLUGIN"/*.tar.gz
+          [ $# -eq 1 ] || { echo "expected one archive, found: $*"; exit 1; }
+          archive=$(basename "$1")
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          grep -qF -- "./config/perses/plugins/$archive:/etc/perses/plugins-archive/$archive:ro" "$STACK/docker-compose.yml" ||
+            { echo "::error::$STACK/docker-compose.yml does not mount $archive"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/built" "$RUNNER_TEMP/committed"
+          tar -xzf "$1" -C "$RUNNER_TEMP/built"
+          stale=true
+          if [ -f "$ARCHIVES/$archive" ]; then
+            tar -xzf "$ARCHIVES/$archive" -C "$RUNNER_TEMP/committed"
+            if diff -r "$RUNNER_TEMP/built" "$RUNNER_TEMP/committed" > /dev/null; then
+              stale=false
+            fi
+          fi
+          echo "stale=$stale" >> "$GITHUB_OUTPUT"
+          echo "$ARCHIVES/$archive is stale: $stale"
+          mkdir -p "$RUNNER_TEMP/upload"
+          cp "$1" "$RUNNER_TEMP/upload/"
+      - name: Upload the archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: perses-plugin-archive
+          path: ${{ runner.temp }}/upload/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Fail on a stale archive that cannot be committed
+        if: steps.compare.outputs.stale == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::$ARCHIVES/${{ steps.compare.outputs.archive }} is missing or does not match a build of $PLUGIN"
+          exit 1
+
+  commit:
+    needs: build
+    if: github.event_name == 'pull_request' && needs.build.outputs.stale == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.head_ref }}
+      - name: Download the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: perses-plugin-archive
+          path: ${{ runner.temp }}/archive
+      - name: Commit the archive
+        env:
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+        run: |
+          prefix=${ARCHIVE%-*}
+          mkdir -p "$ARCHIVES"
+          find "$ARCHIVES" -maxdepth 1 -name "$prefix-*.tar.gz" -delete
+          cp "$RUNNER_TEMP/archive/$ARCHIVE" "$ARCHIVES/$ARCHIVE"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A -- "$ARCHIVES"
+          git commit -m "build the $prefix perses plugin"
+          git push || { git pull --rebase && git push; }

@@ -24,13 +24,15 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 ## Change the monitoring stack
 
 1. Edit `homelab/apps/casper-monitoring/` on a branch and open a pull request. Nothing in it may be secret; the placeholders `@@INGEST_TOKEN_TOM@@` and `@@INGEST_TOKEN_CASPER@@` in `config/vmauth/auth.yml` are filled in on the server. A new sender needs its name added to `senders` in `files/monitoring-render.sh` (a host file, below) and a user with its placeholder in `auth.yml`, in that order.
+   A Perses plugin of our own is changed in its source under `perses-plugins/`, with its version bumped in `package.json` and the archive name in the Compose file's mount changed to match. Do not build or commit the archive: the `Perses plugins` workflow checks and builds it on the pull request and commits `config/perses/plugins/<Name>-<version>.tar.gz` to the branch, so pull before pushing more ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)).
    A dashboard is a Perses `Dashboard` resource in project `homelab`, one YAML file in `perses/dashboards/`, using the global datasources `victoriametrics` and `victorialogs`. Perses' UI is read-only, so a dashboard drafted in another Perses has to be exported as YAML and committed; there is no saving from the server's UI.
-2. Check it: `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`, and `npx prettier@3 --check` on the changed YAML (the format workflow formats only `*.yaml`). For a change under `perses/`, lint it from the repo root with the pinned image's `percli` against the plugins that image ships (the version is the one in the Compose file):
+2. Check it: `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`, and `npx prettier@3 --check` on the changed YAML (the format workflow formats only `*.yaml`). For a change under `perses/`, lint it from the repo root with the pinned image's `percli` against the plugins that image ships and our own archives in `config/perses/plugins/` (the version is the one in the Compose file):
 
    ```sh
    IMG=docker.io/persesdev/perses:v0.55.1
    P=$(mktemp -d); cid=$(docker create $IMG)
    docker cp $cid:/etc/perses/plugins-archive - | tar -x -C "$P"; docker rm $cid
+   cp homelab/apps/casper-monitoring/config/perses/plugins/*.tar.gz "$P/plugins-archive/"
    for a in "$P"/plugins-archive/*.tar.gz; do d="$P/plugins/$(basename "$a" .tar.gz)"; mkdir -p "$d"; tar -xzf "$a" -C "$d"; done
    docker run --rm --user "$(id -u)" -v "$P/plugins:/plugins" -v "$PWD/homelab/apps/casper-monitoring/perses:/res:ro" --entrypoint /bin/percli $IMG lint -d /res --plugin.path /plugins
    ```

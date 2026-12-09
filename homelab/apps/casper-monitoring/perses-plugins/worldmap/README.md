@@ -28,4 +28,4 @@ percli plugin test-schemas
 percli plugin build
 ```
 
-`percli plugin build` writes `Worldmap-<version>.tar.gz`, the archive Perses loads from its plugin archive dir.
+`percli plugin build` writes `Worldmap-<version>.tar.gz`, the archive Perses loads from its plugin archive dir. Do not commit it: the `Perses plugins` workflow builds it on the pull request and commits it to `../../config/perses/plugins/`, which the monitoring stack mounts.

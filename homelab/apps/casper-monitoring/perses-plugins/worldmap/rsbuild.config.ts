@@ -32,7 +32,7 @@ export default defineConfig({
   source: { entry: { main: './src/index-federation.ts' } },
   output: {
     assetPrefix,
-    copy: [{ from: 'package.json' }, { from: 'README.md' }, { from: 'LICENSE', to: './LICENSE', toType: 'file' }],
+    copy: [{ from: 'package.json' }, { from: 'README.md' }],
     distPath: {
       root: 'dist',
       js: '__mf/js',

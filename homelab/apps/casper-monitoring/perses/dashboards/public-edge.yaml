@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log, on a world map and as bars and a table."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -389,6 +389,27 @@ spec:
                 spec:
                   query: sum by (code) (rate(traefik_service_requests_total{job="traefik",location="casper"}[5m]))
                   seriesNameFormat: '{{code}}'
+    countryMap:
+      kind: Panel
+      spec:
+        display:
+          name: Requests on the map
+          description: The access-log requests of Requests per country, coloured by country over the dashboard's time range. Codes the map has no shape for are listed under it as Not drawn.
+        plugin:
+          kind: WorldMap
+          spec:
+            label: country
+            calculation: sum
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* | stats by (country) count() as requests'
     countryRequests:
       kind: Panel
       spec:
@@ -625,19 +646,25 @@ spec:
         items:
           - x: 0
             y: 0
+            width: 16
+            height: 12
+            content:
+              $ref: '#/spec/panels/countryMap'
+          - x: 16
+            y: 0
             width: 8
-            height: 10
+            height: 12
             content:
               $ref: '#/spec/panels/countryRequests'
-          - x: 8
-            y: 0
+          - x: 0
+            y: 12
             width: 8
             height: 10
             content:
               $ref: '#/spec/panels/countryRefused'
-          - x: 16
-            y: 0
-            width: 8
+          - x: 8
+            y: 12
+            width: 16
             height: 10
             content:
               $ref: '#/spec/panels/countryTable'
