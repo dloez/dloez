@@ -70,6 +70,7 @@ Pangolin's database, config, GeoLite2 databases, certificates, CrowdSec data and
 - **`ignore_changes = [user_data, os_id, snapshot_id, ssh_key_ids]`.** In `vultr/vultr` v2.34.0 (`vultr/resource_vultr_instance.go`) `os_id`, `snapshot_id`, `region`, `hostname` and `ssh_key_ids` force a new server; `user_data` and `plan` change in place, and a new `user_data` is not run again on a running server. So cloud-init only installs Docker, the host files and the updater when the server is created, and every later stack change arrives through `apps/casper/` instead. A rotated SSH key updates the `vultr_ssh_key` in place and never reaches the server: installing it there needs SSH or the console.
 - **`region` and `hostname` still force replacement**, and `prevent_destroy` blocks that plan on purpose: moving region means a new server, new addresses and a restore.
 - **`plan` changes in place.** Not checked: how long Vultr takes to resize, and whether it allows a smaller plan.
+- **The IPv6 address is written in its short form.** Vultr's API returns `v6_main_ip` with leading zeros in a group (`…:5400:07ff:…`), while Cloudflare stores the short form (`…:5400:7ff:…`), so the AAAA records showed a change on every plan; `local.ipv6` passes it through `cidrhost("<address>/128", 0)`, which gives the short form (2026-12-09).
 - **The addresses belong to the server** (owner, 2026-12-07). There is no reserved IP: OpenTofu never replaces the server, and if it is ever rebuilt, the A and AAAA records follow the new addresses on the same apply.
 
 ### Backups

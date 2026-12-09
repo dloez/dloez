@@ -108,5 +108,5 @@ resource "vultr_instance" "casper" {
 
 locals {
   ipv4 = vultr_instance.casper.main_ip
-  ipv6 = vultr_instance.casper.v6_main_ip
+  ipv6 = cidrhost("${vultr_instance.casper.v6_main_ip}/128", 0)
 }
