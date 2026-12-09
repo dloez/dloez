@@ -20,23 +20,6 @@ Both Blockies answer every `dloez.dev` name without its own mapping with `192.16
 
 **Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
 
-## Run Perses on the monitoring server with its datasources
-
-Perses runs in the monitoring stack with VictoriaMetrics and VictoriaLogs as file-provisioned datasources and dashboards from git, reachable only on the server (no public port) until the Pangolin route below lands ([discovery → Interfaces](discovery.md#interfaces)). Split off the Pangolin entry, which waits on the author (2026-12-09).
-
-**Do:**
-- [ ] Add Perses to `homelab/apps/casper-monitoring/` (file-provisioned datasources, dashboards from `homelab/apps/casper-monitoring/perses/`, no published port) and a dashboard showing VictoriaMetrics' and VictoriaLogs' own health.
-- [ ] Document it in `casper.md`'s monitoring server section and `change-casper.md` (how a dashboard change deploys).
-
-**Acceptance:**
-- Claude-run: the gate; `percli lint` (or `percli dac build`) on the dashboards dir passes; a local `docker compose up` of Perses with the provisioning loads the dashboard without errors.
-- Human-run: after `casper-sync` deploys it, `ssh -L 8080:<perses>:8080` to the monitoring server shows the self-health dashboard drawing data.
-- Reuse: the stack's existing Compose file and `monitoring-render.sh`.
-- Neighbors: VictoriaMetrics and VictoriaLogs services in `homelab/apps/casper-monitoring/docker-compose.yml`.
-- Forbidden: a published Perses port; Perses' native login as the only gate on a public address.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-
 ## Reach Perses through Pangolin at monitoring.dloez.dev
 
 The owner reaches Perses, and vmui, through a Pangolin resource with SSO on ([discovery → Interfaces](discovery.md#interfaces)).
@@ -56,7 +39,6 @@ Decided by the owner (2026-12-09): Pangolin reaches the monitoring server throug
 - Forbidden: Perses' native login as the only gate; a UI port on the public interface.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `homelab/apps/casper/`, `homelab/apps/tom/blocky-config.yaml`, `homelab/infrastructure/terraform/casper/dns.tf`, `docs/homelab/`
-**After:** Run Perses on the monitoring server with its datasources
 
 ## Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
@@ -76,7 +58,6 @@ The `k8s-monitoring` chart on `tom` sends node-exporter, kubelet, cAdvisor and k
 - Forbidden: Prometheus Operator CRDs; a literal Secret; placing it in the controllers stage.
 
 **Touches:** `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Run Perses on the monitoring server with its datasources
 
 ## Send tom's pod logs and Kubernetes events, without Blocky's queries
 
@@ -199,12 +180,11 @@ Alloy on `casper`'s server sends host and container metrics, Traefik's and Crowd
 - Forbidden: publishing 6060 or Alloy's port on the public interface; shipping over the public internet instead of the VPC.
 
 **Touches:** `homelab/apps/casper/`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Run Perses on the monitoring server with its datasources
 
 ## Monitor the monitoring server, with a dead-man's switch
 
 **Do:**
-- [ ] Add Alloy (or vmagent) on the monitoring server for its host and containers, and VictoriaMetrics/VictoriaLogs self-metrics, onto the self-health dashboard.
+- [ ] Add Alloy (or vmagent) on the monitoring server for its host and containers onto the self-health dashboard (VictoriaMetrics already scrapes itself and VictoriaLogs through `config/victoriametrics/scrape.yaml`).
 - [ ] Send a heartbeat every few minutes to a free external checker (for example healthchecks.io), whose URL lives in `casper`'s vault.
 
 **Acceptance:**

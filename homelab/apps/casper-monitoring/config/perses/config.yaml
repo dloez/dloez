@@ -1,0 +1,17 @@
+---
+database:
+  file:
+    folder: /perses
+    extension: json
+security:
+  readonly: true
+datasource:
+  disable_local: true
+  proxy:
+    allowed_hosts:
+      - victoriametrics
+      - victorialogs
+provisioning:
+  interval: 1h
+  folders:
+    - /etc/perses/provisioning

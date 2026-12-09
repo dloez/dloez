@@ -11,8 +11,10 @@ services:
       - -storageDataPath=/storage
       - -retentionPeriod=7d
       - -httpListenAddr=:8428
+      - -promscrape.config=/etc/victoriametrics/scrape.yaml
     volumes:
       - ./data/victoria-metrics:/storage
+      - ./config/victoriametrics:/etc/victoriametrics:ro
     healthcheck:
       test:
         ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8428/health']
@@ -58,6 +60,30 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+
+  perses:
+    image: docker.io/persesdev/perses:v0.55.1@sha256:292605f009770f07aa17217e70f877fabbc74858d0af9054d395064e1c411c06
+    container_name: perses
+    restart: unless-stopped
+    user: '0:0'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      victorialogs:
+        condition: service_started
+    command:
+      - --config=/etc/perses/config.yaml
+      - --log.level=warning
+    volumes:
+      - ./config/perses/config.yaml:/etc/perses/config.yaml:ro
+      - ./perses:/etc/perses/provisioning:ro
+      - ./data/perses:/perses
+    tmpfs:
+      - /etc/perses/plugins
 
   caddy:
     image: docker.io/library/caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
