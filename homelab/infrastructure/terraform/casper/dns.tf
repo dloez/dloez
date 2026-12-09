@@ -11,7 +11,7 @@ data "cloudflare_zone" "dashboard" {
 }
 
 locals {
-  hostnames = [var.base_domain, "pangolin.${var.base_domain}", "*.${var.base_domain}"]
+  hostnames = [var.base_domain, "*.${var.base_domain}"]
 
   records = merge(
     { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = local.ipv4 } },

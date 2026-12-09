@@ -62,51 +62,6 @@ http:
             - '100.89.137.0/20'
 
   routers:
-    main-app-router-redirect:
-      rule: 'Host(`pangolin.enbraile.vip`)'
-      service: next-service
-      entryPoints:
-        - web
-      middlewares:
-        - redirect-to-https
-        - badger
-
-    next-router:
-      rule: 'Host(`pangolin.enbraile.vip`) && !PathPrefix(`/api/v1`)'
-      service: next-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
-    api-router:
-      rule: 'Host(`pangolin.enbraile.vip`) && PathPrefix(`/api/v1`)'
-      service: api-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
-    ws-router:
-      rule: 'Host(`pangolin.enbraile.vip`)'
-      service: api-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
     dashboard-redirect:
       rule: 'Host(`pangolin.dloez.dev`)'
       service: next-service
