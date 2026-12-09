@@ -14,7 +14,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 
 ## The casper VPS
 
-- **What:** one Vultr server, running Pangolin (with Gerbil, Traefik, CrowdSec and an nginx cache for static files) as the public front door for the `enbraile.vip` API hostnames, with its dashboard at `pangolin.dloez.dev`; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git. See [tom and casper](explanation/tom-casper-tunnel.md).
+- **What:** one Vultr server, running Pangolin (with Gerbil, Traefik, CrowdSec and an nginx cache for static files) as the public front door for the `enbraile.vip` API hostnames, with its dashboard at `pangolin.dloez.dev`; `tom` dials out to it over WireGuard from the `pangolin` site connector, and the public hostnames are declared in a blueprint in git, answer only Spain and are rate-limited per client address. See [tom and casper](explanation/tom-casper-tunnel.md).
 - **Location:** Vultr region `mad` (Madrid), plan `vc2-1c-2gb`, since 2026-12-09; its public IPv4 and IPv6 belong to the server.
 - **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with Vultr's daily automatic backups on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
@@ -58,7 +58,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Create casper](how-to/create-casper.md) | How-to | Build `casper` from nothing and hand it to GitHub Actions. |
 | [Change casper](how-to/change-casper.md) | How-to | Change the stack, the infrastructure or the host files, and upgrade Pangolin. |
 | [Restore casper](how-to/restore-casper.md) | How-to | Restore from a Vultr backup or a database copy, or rebuild from a backup or from nothing. |
-| [tom and casper](explanation/tom-casper-tunnel.md) | Explanation | How `tom` reaches `casper`: the connector, the hand-made site, credentials, the blueprint, DNS and the trust boundary. |
+| [tom and casper](explanation/tom-casper-tunnel.md) | Explanation | How `tom` reaches `casper`: the connector, the hand-made site, credentials, the blueprint, Spain only, the rate limits, DNS and the trust boundary. |
 | [Connect tom to casper](how-to/connect-tom-to-casper.md) | How-to | One-time setup: create the site, store its credentials, roll out the connector and the test hostname. |
 | [Expose a service through casper](how-to/expose-service-through-casper.md) | How-to | Add or remove a public hostname: blueprint entry, the names the wildcard does not cover, verification. |
 | [sully](explanation/sully.md) | Explanation | Why B2 is a location of its own, its buckets, vaults, state and cost. |

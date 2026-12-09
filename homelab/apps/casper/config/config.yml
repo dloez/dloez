@@ -29,6 +29,9 @@ rate_limits:
 
 traefik:
   config_token: '@@TRAEFIK_CONFIG_TOKEN@@'
+  additional_middlewares:
+    - 'rate-limit@file'
+    - 'in-flight-limit@file'
 
 flags:
   require_email_verification: false
