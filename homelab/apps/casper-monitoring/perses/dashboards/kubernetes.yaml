@@ -359,7 +359,7 @@ spec:
       spec:
         display:
           name: Controller work queues
-          description: Items waiting in the controller-manager's work queues, per queue, when non-zero.
+          description: Items waiting in the controller-manager's five deepest work queues; 0 when idle.
         plugin:
           kind: TimeSeriesChart
           spec:
@@ -374,7 +374,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (name) (workqueue_depth{job="kube-controller-manager"}) > 0
+                  query: topk(5, sum by (name) (workqueue_depth{job="kube-controller-manager"}))
                   seriesNameFormat: '{{name}}'
     dnsResponses:
       kind: Panel

@@ -2,25 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Read the home router over SNMP
-
-The owner wants per-port traffic and the router's CPU and memory from the home router, a ZTE F8648P (owner, 2026-12-09), on top of the probes.
-
-**Needs the author:** the F8648P's stock firmware has no SNMP agent or admin-page setting (ZTE's product page and the edisionnano/F8648P unlock README name none; per search excerpts of the bandaancha.eu thread "Todo sobre el router Zte F8648P XGSPON", users get SNMP only by unlocking telnet, gaining root through a USB/Samba trick newer firmware reportedly patches, and running a patched `mini-snmpd` from USB, because the NPU makes `/proc/net/dev` counters wrong; checked 2026-12-09). Which fallback? Recommended: drop router SNMP and keep the Home Line probes. Alternatives: unlock telnet and run `mini-snmpd` on the ISP router (a Digi firmware push can undo it); or measure WAN traffic on a managed switch or a router of the owner's own behind the F8648P in bridge mode.
-
-**Do:**
-- [ ] Verify first whether the F8648P (an ISP-supplied ONT router) offers SNMP that can be turned on from its admin page; if it cannot, stop and return a `block` naming what was found, since the fallback is the owner's call.
-- [ ] Add an SNMP scrape (Alloy's `prometheus.exporter.snmp` with the `if_mib` module) on `tom`, the community from an `ExternalSecret`, and router panels on the Home Line dashboard.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: after turning SNMP on in the router (LAN side only), `ifHCInOctets` for the WAN port is queryable and moves with a download.
-- Reuse: the probe entry's dashboard and the chart's values.
-- Neighbors: `homelab/infrastructure/platform/config/monitoring.yaml`.
-- Forbidden: SNMP reachable from the WAN; a community string in git.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Replace Flux's Discord notifications with monitoring alerts
 
 Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).

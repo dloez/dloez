@@ -39,7 +39,7 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
 - **Metrics on `tom`:** node-exporter (both nodes, `controlplane1` included through a toleration for its `NoSchedule` taint), kubelet and cAdvisor, kube-state-metrics, Longhorn, Flux, the control plane (etcd, scheduler, controller-manager), Traefik and Blocky (owner, 2026-12-08).
 - **Logs on `tom`:** pod logs, Kubernetes events, Talos node logs (owner, 2026-12-08).
 - **Blocky's per-query log lines are dropped** in Alloy, and its other lines kept (owner, 2026-12-08). Why: they are the household's browsing history. This was decided for Grafana Cloud; the owner may revisit it now that the data stays on a server of the homelab's own.
-- **The rest of the homelab:** both `casper` servers (host, containers, Traefik and CrowdSec metrics, access logs), `sully` (bucket sizes and the newest Longhorn backup's age), the monitoring server itself with an external dead-man's switch, and the home router and line (owner, 2026-12-09).
+- **The rest of the homelab:** both `casper` servers (host, containers, Traefik and CrowdSec metrics, access logs), `sully` (bucket sizes and the newest Longhorn backup's age), the monitoring server itself with an external dead-man's switch, and the home router and line (owner, 2026-12-09). Router SNMP was dropped: the ZTE F8648P's stock firmware has no SNMP agent, and the ping and HTTP probes are enough (owner, 2026-12-09).
 - **Billing:** Vultr's pending charges and balance, and an estimated B2 storage cost from bytes per bucket (owner, 2026-12-09). Out: Cloudflare (free plans) and fixed subscriptions (1Password, domains).
 - **Traces:** out; no app emits them.
 
