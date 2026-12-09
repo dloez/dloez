@@ -2,22 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Probe the home router and internet line
-
-Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casper` and a public target, with latency and loss panels.
-
-**Do:**
-- [ ] Add the probes to the chart's values and a Home Line dashboard.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: unplugging the WAN for a minute shows loss on the dashboard.
-- Reuse: Alloy's `prometheus.exporter.blackbox`.
-- Neighbors: `homelab/infrastructure/platform/config/monitoring.yaml`.
-- Forbidden: none.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Count requests for unknown enbraile.vip names
 
 Requests for names under `enbraile.vip` that no resource serves (scanners, typos) go to the catch-all `unknown-name` router, whose service is `noop@internal`; with `addInternals` off, Traefik v3.7 counts them nowhere, not at the entry point, the router or in the access log, so they and CrowdSec's `403`s on them are missing from the Public Edge funnel ([casper → Collector](../../homelab/explanation/casper.md#collector), found 2026-12-09). The owner wants them counted (2026-12-09).
@@ -51,7 +35,6 @@ The owner wants per-port traffic and the router's CPU and memory from the home r
 - Forbidden: SNMP reachable from the WAN; a community string in git.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Probe the home router and internet line
 
 ## Alert on the curated rules
 

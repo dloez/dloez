@@ -1,0 +1,273 @@
+---
+kind: Dashboard
+metadata:
+  name: home-line
+  project: homelab
+spec:
+  display:
+    name: Home Line
+    description: "The home router and internet line, from blackbox probes run by tom's Alloy: pings every 15s and HTTP requests every 60s to the router (192.168.1.1), casper (pangolin.dloez.dev) and a public target (1.1.1.1 for pings, Google's generate_204 for HTTP)."
+  duration: 6h
+  refreshInterval: 1m
+  panels:
+    pingUp:
+      kind: Panel
+      spec:
+        display:
+          name: Ping
+          description: 'Whether the last ping from tom to each target was answered: the router, casper and 1.1.1.1. Pinged every 15s.'
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_success{job="home-line",cluster="tom",probe="icmp"}
+                  seriesNameFormat: '{{target}}'
+    pingLoss:
+      kind: Panel
+      spec:
+        display:
+          name: Ping loss (last hour)
+          description: Share of pings with no answer within 5s over the last hour, per target.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            legendMode: 'on'
+            format:
+              unit: percent-decimal
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - avg by (target) (avg_over_time(probe_success{job="home-line",cluster="tom",probe="icmp"}[1h]))
+                  seriesNameFormat: '{{target}}'
+    pingRtt:
+      kind: Panel
+      spec:
+        display:
+          name: Ping round trip
+          description: The last answered ping's round trip per target; an unanswered ping leaves a gap rather than 0.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            legendMode: 'on'
+            format:
+              unit: milliseconds
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1000 * probe_icmp_duration_seconds{job="home-line",cluster="tom",probe="icmp",phase="rtt"} and ignoring (phase) probe_success{job="home-line",cluster="tom",probe="icmp"} == 1
+                  seriesNameFormat: '{{target}}'
+    httpUp:
+      kind: Panel
+      spec:
+        display:
+          name: HTTP
+          description: "Whether the last HTTP request to each target succeeded: the router's admin page (a 2xx), casper's Pangolin dashboard and Google's generate_204. Requested every 60s."
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_success{job="home-line",cluster="tom",probe="http"}
+                  seriesNameFormat: '{{target}}'
+    pingLossOverTime:
+      kind: Panel
+      spec:
+        display:
+          name: Ping loss
+          description: Share of pings with no answer over a sliding 5-minute window, per target. Loss to casper and 1.1.1.1 with none to the router is the internet line; loss to all three is tom or the LAN. While the line is down the samples wait in Alloy and arrive when it is back.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - avg by (target) (avg_over_time(probe_success{job="home-line",cluster="tom",probe="icmp"}[5m]))
+                  seriesNameFormat: '{{target}}'
+    pingRttOverTime:
+      kind: Panel
+      spec:
+        display:
+          name: Ping round trip over time
+          description: Ping round trip per target, answered pings only, so loss shows as a gap.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: milliseconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1000 * probe_icmp_duration_seconds{job="home-line",cluster="tom",probe="icmp",phase="rtt"} and ignoring (phase) probe_success{job="home-line",cluster="tom",probe="icmp"} == 1
+                  seriesNameFormat: '{{target}}'
+    httpDuration:
+      kind: Panel
+      spec:
+        display:
+          name: HTTP response time
+          description: 'Total time of each HTTP probe per target: DNS, connect, TLS and the response.'
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: milliseconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1000 * probe_duration_seconds{job="home-line",cluster="tom",probe="http"}
+                  seriesNameFormat: '{{target}}'
+    httpFailures:
+      kind: Panel
+      spec:
+        display:
+          name: HTTP failures
+          description: Failed HTTP probes per target over a sliding 15-minute window.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (target) (count_over_time(probe_success{job="home-line",cluster="tom",probe="http"}[15m]) - sum_over_time(probe_success{job="home-line",cluster="tom",probe="http"}[15m]))
+                  seriesNameFormat: '{{target}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Now
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/pingUp'
+          - x: 6
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/pingLoss'
+          - x: 12
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/pingRtt'
+          - x: 18
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/httpUp'
+    - kind: Grid
+      spec:
+        display:
+          title: Over time
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/pingLossOverTime'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/pingRttOverTime'
+          - x: 0
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/httpDuration'
+          - x: 12
+            y: 8
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/httpFailures'
