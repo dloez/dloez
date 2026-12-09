@@ -107,51 +107,6 @@ http:
       tls:
         certResolver: letsencrypt
 
-    dashboard-redirect:
-      rule: 'Host(`pangolin.dloez.dev`)'
-      service: next-service
-      entryPoints:
-        - web
-      middlewares:
-        - redirect-to-https
-        - badger
-
-    dashboard-next:
-      rule: 'Host(`pangolin.dloez.dev`) && !PathPrefix(`/api/v1`)'
-      service: next-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
-    dashboard-api:
-      rule: 'Host(`pangolin.dloez.dev`) && PathPrefix(`/api/v1`)'
-      service: api-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
-    dashboard-ws:
-      rule: 'Host(`pangolin.dloez.dev`)'
-      service: api-service
-      entryPoints:
-        - websecure
-      middlewares:
-        - security-headers
-        - casper-revision
-        - badger
-      tls:
-        certResolver: letsencrypt
-
     casper-cache-pkmn:
       rule: 'Host(`pkmn.enbraile.vip`) && PathPrefix(`/assets/`) && (Method(`GET`) || Method(`HEAD`)) && !Header(`X-Casper-Cache-Fill`, `1`)'
       service: casper-cache
