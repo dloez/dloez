@@ -1,0 +1,31 @@
+---
+unauthorized_user:
+  url_map:
+    - src_paths:
+        - '/logs/'
+      url_prefix: 'http://victorialogs:9428/select/vmui'
+      drop_src_path_prefix_parts: 2
+    - src_paths:
+        - '/logs/vmui/.*'
+      url_prefix: 'http://victorialogs:9428/select'
+      drop_src_path_prefix_parts: 1
+    - src_paths:
+        - '/logs/select/logsql/[a-z_]+'
+        - '/logs/select/(buildinfo|tenant_ids)'
+      url_prefix: 'http://victorialogs:9428'
+      drop_src_path_prefix_parts: 1
+    - src_paths:
+        - '/metrics/'
+      url_prefix: 'http://victoriametrics:8428/vmui'
+      drop_src_path_prefix_parts: 2
+    - src_paths:
+        - '/metrics/vmui/.*'
+        - '/metrics/(prometheus/)?vmui/(config\.json|custom-dashboards|timezone)'
+        - '/metrics/(prometheus/)?api/v1/(query|query_range|series|labels|label/[^/]+/values|metadata|export|export/csv)'
+        - '/metrics/(prometheus/)?api/v1/status/(tsdb|top_queries|active_queries|metric_names_stats|buildinfo)'
+        - '/metrics/(prometheus/)?(expand-with-exprs|prettify-query|metric-relabel-debug|downsampling-filters-debug|retention-filters-debug)'
+      url_prefix: 'http://victoriametrics:8428'
+      drop_src_path_prefix_parts: 1
+    - src_paths:
+        - '.*'
+      url_prefix: 'http://perses:8080'

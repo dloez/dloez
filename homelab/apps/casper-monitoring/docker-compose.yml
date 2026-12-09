@@ -89,6 +89,39 @@ services:
       - default
       - ui
 
+  vmauth-ui:
+    image: docker.io/victoriametrics/vmauth:v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661
+    container_name: vmauth-ui
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      victorialogs:
+        condition: service_started
+      perses:
+        condition: service_started
+    command:
+      - -auth.config=/etc/vmauth/auth.yml
+      - -httpListenAddr=:8427
+      - -httpInternalListenAddr=127.0.0.1:8426
+    volumes:
+      - ./config/vmauth-ui:/etc/vmauth:ro
+    healthcheck:
+      test:
+        ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8426/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - default
+      - ui
+
   pangolin-site:
     image: docker.io/fosrl/pangolin-cli:0.23.0@sha256:43f786362db1cd4ad60fc46a48c4a62f9bd1f7cc9924902bddd207195f8ba18a
     container_name: pangolin-site

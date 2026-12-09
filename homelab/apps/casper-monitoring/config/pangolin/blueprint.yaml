@@ -14,10 +14,10 @@ public-resources:
         match: country_is_not
         value: ES
     targets:
-      - hostname: perses
-        port: 8080
+      - hostname: vmauth-ui
+        port: 8427
         method: http
         healthcheck:
-          hostname: perses
-          port: 8080
+          hostname: vmauth-ui
+          port: 8427
           path: /api/v1/health

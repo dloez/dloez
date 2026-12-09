@@ -238,6 +238,7 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 
 - In the dashboard, the site `casper` is online, and the resource `monitoring` is listed on it with its target healthy.
 - From a phone on mobile data, `https://monitoring.dloez.dev` asks for the Pangolin login, then shows Perses; the project `Homelab` lists the self-health dashboard, and its panels draw data.
+- From the same phone, `https://monitoring.dloez.dev/logs/` shows VictoriaLogs' UI and runs `job:traefik-access | stats by (DownstreamStatus) count()`, and `https://monitoring.dloez.dev/metrics/` shows vmui and runs a query ([change casper → Explore logs and metrics](change-casper.md#explore-logs-and-metrics)).
 - From the LAN, the same name works the same way.
 - The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.
 - The monitoring server still publishes no UI port: from home, `curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$MON:8080/` prints `000` (no connection), and in Vultr's console its firewall group still has its 5 rules plus any open SSH rule.
