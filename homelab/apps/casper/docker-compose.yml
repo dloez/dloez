@@ -39,6 +39,7 @@ services:
     ports:
       - 51820:51820/udp
       - 443:443
+      - 853:853
       - 80:80
 
   traefik:
@@ -118,6 +119,23 @@ services:
     volumes:
       - ./config/cache:/etc/nginx/conf.d:ro
       - cache:/var/cache/nginx
+
+  blocky:
+    image: ghcr.io/0xerr0r/blocky:v0.38.0@sha256:04a5467be7b950b04e0070a50bf6d5e8b701f60ca58dc5753f514390dc884092
+    container_name: blocky
+    restart: unless-stopped
+    user: '0:0'
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    ports:
+      - 5.22.219.54:53:5353/udp
+      - 5.22.219.54:53:5353/tcp
+    volumes:
+      - ./config/blocky/config.yml:/app/config.yml:ro
 
 secrets:
   server_secret:

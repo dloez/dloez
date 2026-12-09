@@ -22,6 +22,8 @@ locals {
 
   ipv4_only_hostnames = ["server.showdown"]
 
+  resolver_hostname = "dns"
+
   dashboard_records = {
     A    = local.ipv4
     AAAA = local.ipv6
@@ -100,4 +102,14 @@ resource "cloudflare_dns_record" "ipv4_only" {
   comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
 
   depends_on = [cloudflare_dns_record.app_subnames]
+}
+
+resource "cloudflare_dns_record" "resolver" {
+  zone_id = data.cloudflare_zone.dashboard.id
+  name    = "${local.resolver_hostname}.${var.dashboard_zone}"
+  type    = "A"
+  content = local.ipv4
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
 }

@@ -27,7 +27,7 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 | Path | Holds | Deployed by |
 |------|-------|-------------|
 | `infrastructure/terraform/casper/` | OpenTofu root: server, firewall rules, Cloudflare records, and the host files cloud-init writes (`files/`). | GitHub Actions (`casper.yaml`), applied on merge |
-| `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik, CrowdSec and cache config. No secrets. | `casper-sync` on the server, pulling `main` |
+| `apps/casper/` | The Pangolin stack: Compose file, Pangolin, Traefik, CrowdSec and cache config, plus the LAN's secondary DNS resolver, Blocky ([architecture → Secondary resolver on casper](architecture.md#secondary-resolver-on-casper)). No secrets. | `casper-sync` on the server, pulling `main` |
 
 `apps/casper/` sits beside `apps/tom/` but Flux never reads it: Flux's `apps` Kustomization points at `apps/tom` only. Its YAML is still formatted by the [format workflow](../../general/reference/ci.md) like the rest of `homelab/`.
 
@@ -105,6 +105,7 @@ Failure cases:
 | `config/cache/**` | Restart `cache` | The cached paths answer `502` for about a second |
 | `config/config.yml` | Restart `pangolin` | The dashboard, and every request to a Pangolin resource, answers `500` while Pangolin starts (see below); cache hits keep working |
 | `config/traefik/traefik_config.yml`, or Traefik's service definition | Restart (or Compose recreates) `traefik` | Every request fails for a few seconds, and every WebSocket drops |
+| `config/blocky/**` | Restart `blocky` | The LAN's secondary resolver is down for a few seconds plus the time to load its lists; `tom`'s Blocky answers meanwhile |
 | `config/crowdsec/**` | Restart `crowdsec` | Requests are blocked while AppSec is unreachable, since `crowdsecAppsecUnreachableBlock` is on |
 | Another service's definition in `docker-compose.yml` (image, environment, ports) | Recreate that service alone with `up --no-deps`, one service at a time | That service's outage, as in its config row: Pangolin's means `500`s, CrowdSec's blocked requests, Traefik's a few seconds of failures |
 | Gerbil's service definition, the `gerbil` section of `config.yml`, a top-level key of `docker-compose.yml`, or any other path | Exit 3: `casper-sync` restarts `pangolin.service` | The whole stack, about a minute |
@@ -164,13 +165,15 @@ To check a commit without deploying it, run `casper-sync verify [<full commit SH
 - **The plan job posts its plan as one pull request comment**, rewritten on each run, and never saves it as an artifact; it is the only job with `pull-requests: write`.
 - **The SSH allow-list is never in CI.** `ssh_allowed_cidrs` would carry the owner's home IP; it is `sensitive`, CI always runs with it empty, and opening SSH is a local operation from the owner's machine. A CI apply while SSH is open closes it again.
 - **`ssh_public_key` is `sensitive`**, so plans show `(sensitive value)` for it. `op run` also masks every value it resolved from 1Password in the log. `zone` and `plan` are not secret and are committed in `casper.auto.tfvars` (owner, 2026-12-07): a public plan shows them anyway.
-- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule) and the hostnames. None grants access.
+- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule, and with the home IPv4 of the DNS rules shown as `(sensitive value)`) and the hostnames. None grants access.
 
 ## Firewall
 
 UpCloud's Public & Utility firewall is on (`firewall = true`, free on every plan) with one `upcloud_firewall_rules` list, evaluated top-down, for IPv4 and IPv6 alike (2026-12-07):
 
-- **Inbound accepted:** TCP 80 (Let's Encrypt HTTP-01 and the redirect), TCP 443, UDP 51820 (site tunnels) and ICMP, which for IPv6 also carries neighbour discovery and the router advertisements UpCloud's IPv6 relies on. SSH (TCP 22) only from `ssh_allowed_cidrs`, empty by default.
+- **Inbound accepted:** TCP 80 (Let's Encrypt HTTP-01 and the redirect), TCP 443, UDP 51820 (site tunnels) and ICMP, which for IPv6 also carries neighbour discovery and the router advertisements UpCloud's IPv6 relies on. SSH (TCP 22) only from `ssh_allowed_cidrs`, empty by default. DNS (UDP/TCP 53) and DNS over TLS (TCP 853), IPv4 only, only from `home_ipv4`, for the LAN's secondary resolver ([architecture → Secondary resolver on casper](architecture.md#secondary-resolver-on-casper)).
+- **UDP to port 53 from anywhere else is dropped before the reply rules.** The DNS reply rule below accepts any UDP whose *source* port is 53, so without this drop anyone sending from port 53 would reach Blocky. Replies to `casper`'s own lookups go to its ephemeral ports, not to 53, so they are unaffected.
+- **The home IPv4 goes through CI, unlike the SSH allow-list** (owner, 2026-12-09). The DNS rule must survive every apply, and an SSH-style local-only rule would be closed by the next CI apply. `home_ipv4` is `sensitive`, so plans should show `(sensitive value)` for it (checked locally on OpenTofu v1.10.5 with a sensitive value in a nested block of the `tls` provider, not UpCloud's, 2026-12-09), and `op run` masks every value it resolved in the log, which is what the plan comment is cut from.
 - **Replies the firewall would otherwise drop.** UpCloud documents this firewall as stateless: replies to the server's own TCP connections get through, but replies to its UDP traffic need their own incoming rules. So UDP from source port 53 (DNS), 123 (NTP), 67 (DHCP) and 547 (DHCPv6) is accepted. cloud-init's UpCloud datasource configures IPv4 by DHCP and IPv6 by SLAAC with stateless DHCPv6, which is why those last two are there. Fetching from GitHub, Docker registries and Let's Encrypt is TCP and needs nothing.
 - **Then drop everything else inbound, and accept everything outbound.**
 
@@ -219,6 +222,7 @@ Traefik has two Let's Encrypt resolvers in `traefik_config.yml`, sharing the acc
 - **Always DNS-only** (`proxied = false`), for the LaLiga reason above.
 - **A wildcard `*.enbraile.vip`, plus the apex** (owner, 2026-12-08), each with A and AAAA records, so every app hostname resolves to `casper` before its blueprint entry exists and no hostname needs a record of its own. An app with `<role>.<app>` names (today `dj` and `showdown`) also gets records for `<app>.enbraile.vip` and `*.<app>.enbraile.vip`. Why, and what it costs: [tom and casper → DNS](tom-casper-tunnel.md#dns-a-wildcard-to-casper).
 - **The dashboard's name is in `dloez.dev`, not `enbraile.vip`** (owner, 2026-12-09): `pangolin.dloez.dev` has A and AAAA records of its own in the same root (`var.dashboard_hostname`, through a second zone data source, `var.dashboard_zone`), because the dashboard and API are `casper`'s own, not an app of the group's. Nothing else declares `pangolin.dloez.dev` publicly. On the LAN, `*.dloez.dev` names point at `192.168.1.19` ([architecture → Ingress and TLS](architecture.md#ingress-and-tls)), and `pangolin.dloez.dev` is the exception there.
+- **`dns.dloez.dev`, an A record only**, for the secondary resolver's DoT certificate (HTTP-01) and for a device that pins it; IPv4 only, like the resolver. On the LAN, both Blockies map it to the same address.
 - **The Compose network has IPv6 enabled**, as the installer's default does. Without it Docker would answer IPv6 clients through its userland proxy, so Traefik would see the bridge gateway (inside CrowdSec's trusted `172.16.0.0/12`) instead of the client, and the AAAA records would bypass CrowdSec.
 
 ## The dashboard's name

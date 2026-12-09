@@ -95,6 +95,7 @@ while IFS= read -r file; do
       ;;
     config/crowdsec/*) restart+=(crowdsec) ;;
     config/cache/*) restart+=(cache) ;;
+    config/blocky/*) restart+=(blocky) ;;
     *) full "$file has no rule" ;;
   esac
 done < <({ files "$from"; files "$to"; } | sort -u)

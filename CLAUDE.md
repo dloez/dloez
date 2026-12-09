@@ -30,7 +30,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 |------|------|------|
 | `homelab/` | Talos + Flux GitOps k8s, one cluster `tom`; plus the UpCloud VPS location `casper` (OpenTofu + pulled Compose stack) and the Backblaze B2 location `sully` (OpenTofu). | [homelab/CLAUDE.md](homelab/CLAUDE.md), [docs/homelab/](docs/homelab/index.md) |
 | `terminal/` | Portable zsh/starship dotfiles + `install.sh` bootstrap + CI. | [terminal/CLAUDE.md](terminal/CLAUDE.md), [docs/terminal/](docs/terminal/index.md) |
-| `scripts/` | Repo tooling (e.g. `add-yaml-markers.sh`), run by CI. | [docs/general/reference/ci.md](docs/general/reference/ci.md) |
+| `scripts/` | Repo tooling (e.g. `add-yaml-markers.sh`, `check-blocky-config.py`), run by CI. | [docs/general/reference/ci.md](docs/general/reference/ci.md) |
 
 ## Commit & PR Conventions
 
@@ -74,6 +74,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | casper shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/casper/*.sh homelab/infrastructure/terraform/casper/files/*.sh` |
 | sully shell lint | `shellcheck --severity=warning homelab/infrastructure/terraform/sully/*.sh` |
 | casper stack | `docker compose -f homelab/apps/casper/docker-compose.yml config --quiet` |
+| Blocky configs agree (tom and casper) | `python3 scripts/check-blocky-config.py` |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 
 ## Work in Progress
