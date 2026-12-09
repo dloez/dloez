@@ -14,6 +14,8 @@ locals {
 
   apps_with_subnames = ["dj", "showdown"]
 
+  ipv4_only_hostnames = ["server.showdown"]
+
   app_records = merge(
     { for app in local.apps_with_subnames : "${app}/A" => { name = "${app}.${var.base_domain}", type = "A", content = local.ipv4 } },
     { for app in local.apps_with_subnames : "${app}/AAAA" => { name = "${app}.${var.base_domain}", type = "AAAA", content = local.ipv6 } },
@@ -61,4 +63,18 @@ resource "cloudflare_dns_record" "app_subnames" {
   comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
 
   depends_on = [cloudflare_dns_record.app]
+}
+
+resource "cloudflare_dns_record" "ipv4_only" {
+  for_each = toset(local.ipv4_only_hostnames)
+
+  zone_id = data.cloudflare_zone.base.id
+  name    = "${each.value}.${var.base_domain}"
+  type    = "A"
+  content = local.ipv4
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+
+  depends_on = [cloudflare_dns_record.app_subnames]
 }
