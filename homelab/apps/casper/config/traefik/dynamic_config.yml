@@ -142,6 +142,7 @@ http:
             sans:
               - '*.enbraile.vip'
           - main: '*.showdown.enbraile.vip'
+          - main: '*.dj.enbraile.vip'
 
   services:
     next-service:

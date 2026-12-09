@@ -13,7 +13,7 @@ Give a Service running on `tom` a public `enbraile.vip` hostname through Pangoli
 
 - **The apex `enbraile.vip`.** A wildcard never matches the name it hangs from, so the apex has its own A and AAAA records in `homelab/infrastructure/terraform/casper/dns.tf`, as the dashboard `pangolin.enbraile.vip` does.
 - **A name with a record of its own.** Any record at a name, or at a name below it, wins over the wildcard. A record written by external-dns from a `DNSEndpoint` stays after the `DNSEndpoint` goes, with its `_externaldns.` TXT records, since external-dns never deletes: delete them by hand in Cloudflare. The same goes for any record added by hand in Cloudflare.
-- **A name two labels deep, `<role>.<app>.enbraile.vip`.** `*.enbraile.vip` covers one label only. Such a name resolves only once its app is in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`; see [Add a `<role>.<app>` name](#add-a-roleapp-name).
+- **A name below a name that exists.** `*.enbraile.vip` answers a name at any depth (`a.b.c.enbraile.vip` resolves to `casper`) only while no name between them exists (RFC 4592). Once anything exists below `<app>.enbraile.vip`, such as the `_acme-challenge.<app>` TXT record of the app's wildcard certificate, the DNS wildcard answers neither `<app>.enbraile.vip` nor the names below it. An app with `<role>.<app>` names therefore gets its own records first; see [Add a `<role>.<app>` name](#add-a-roleapp-name).
 - **A name with no blueprint entry is not an error.** It resolves to `casper`, where Traefik's catch-all router `unknown-name` answers it with an empty `404` under a wildcard certificate, through CrowdSec. That is what scanners and typos get. A name deeper than any wildcard certificate (`a.b.enbraile.vip` where `b` has no `*.b.enbraile.vip` certificate) gets the same 404 under Traefik's default certificate ([casper → Certificates](../explanation/casper.md#certificates)).
 
 ## Choose the name
@@ -22,9 +22,9 @@ An app's frontend is `<app>.enbraile.vip`; any other public name of the app is `
 
 ## Add a `<role>.<app>` name
 
-If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf`, its wildcard `*.<app>.enbraile.vip` already covers the name: skip to [Add a hostname](#add-a-hostname). Otherwise:
+A `<role>.<app>` name already resolves through `*.enbraile.vip`, but its certificate is another matter: a certificate's wildcard covers one label, so the app needs a wildcard certificate `*.<app>.enbraile.vip` of its own, and issuing that writes a TXT record below `<app>.enbraile.vip`, which takes the app's names out of the DNS wildcard unless the app has records of its own. If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/terraform/casper/dns.tf` and in the wildcard list of the router `unknown-name` (today `dj` and `showdown`), skip to [Add a hostname](#add-a-hostname). Otherwise:
 
-1. **Add the app to the list, in a pull request of its own.** Add `"<app>"` to `local.apps_with_subnames`. One apply then creates A and AAAA records for `<app>.enbraile.vip` and, after them, for `*.<app>.enbraile.vip`. The first pair matters: once anything exists below `<app>.enbraile.vip`, `*.enbraile.vip` no longer answers for `<app>.enbraile.vip`, so without its own records the app's frontend would stop resolving. Check the plan the `Casper OpenTofu` workflow comments on the pull request.
+1. **Add the app to the list, in a pull request of its own.** Add `"<app>"` to `local.apps_with_subnames`. One apply then creates A and AAAA records for `<app>.enbraile.vip` and, after them, for `*.<app>.enbraile.vip`. The first pair matters: once anything exists below `<app>.enbraile.vip` (the second pair, or the certificate's challenge record), `*.enbraile.vip` no longer answers for `<app>.enbraile.vip`, so without its own records the app's frontend would stop resolving. Check the plan the `Casper OpenTofu` workflow comments on the pull request.
 2. **Merge it and wait for the apply.** The workflow applies on `main`, with `ssh_allowed_cidrs` empty, so it also closes `casper`'s SSH if it was open.
 3. **Check both names resolve to casper** before any blueprint entry uses the new name:
 
@@ -36,7 +36,7 @@ If the app is already in `local.apps_with_subnames` in `homelab/infrastructure/t
 
    All three print the same address.
 
-4. **Give the app its wildcard certificate**, so its role names ride it instead of each waiting on HTTP-01: [change casper → Add a wildcard certificate for an app with role names](change-casper.md#add-a-wildcard-certificate-for-an-app-with-role-names). A certificate's wildcard covers one label, so `*.enbraile.vip` does not cover `<role>.<app>.enbraile.vip`.
+4. **Give the app its wildcard certificate**, so its role names ride it instead of each waiting on HTTP-01: [change casper → Add a wildcard certificate for an app with role names](change-casper.md#add-a-wildcard-certificate-for-an-app-with-role-names). The certificate `*.enbraile.vip` does not cover `<role>.<app>.enbraile.vip`.
 5. Continue with [Add a hostname](#add-a-hostname).
 
 ## Add a hostname

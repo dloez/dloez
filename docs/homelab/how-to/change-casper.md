@@ -109,7 +109,7 @@ Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it lea
 - `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.
 - The latest `Casper OpenTofu` run on `main` succeeded, and a manual re-run plans no changes.
 - After a host-file change or placing the ACME token, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
-- An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.<app>.enbraile.vip` for each app in the wildcard list (today `showdown`).
+- An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.<app>.enbraile.vip` for each app in the wildcard list (today `dj` and `showdown`).
 
 ---
 
