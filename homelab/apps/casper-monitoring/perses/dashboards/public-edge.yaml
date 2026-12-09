@@ -461,22 +461,22 @@ spec:
       kind: Panel
       spec:
         display:
-          name: Queries
-          description: DNS queries per second casper's Blocky, the LAN's secondary resolver, answered over 5m, plain DNS and DoT together. Only the home IPv4 can ask it, so these never pass through the funnel above.
+          name: Queries (last hour)
+          description: DNS queries casper's Blocky, the LAN's secondary resolver, answered over the last hour, plain DNS and DoT together. It is a fallback, so it is usually quiet; a per-second rate would round to 0. Only the home IPv4 can ask it, so these never pass through the funnel above.
         plugin:
           kind: StatChart
           spec:
             calculation: last-number
             format:
               unit: decimal
-              decimalPlaces: 2
+              decimalPlaces: 0
         queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+                  query: sum(increase(blocky_response_total{job="blocky",location="casper"}[1h])) or vector(0)
     dnsBlockedShare:
       kind: Panel
       spec:
@@ -496,7 +496,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: (sum(rate(blocky_response_total{job="blocky",location="casper",response_type="BLOCKED"}[1h])) or vector(0)) / sum(rate(blocky_response_total{job="blocky",location="casper"}[1h]))
+                  query: (sum(increase(blocky_response_total{job="blocky",location="casper",response_type="BLOCKED"}[1h])) or vector(0)) / sum(increase(blocky_response_total{job="blocky",location="casper"}[1h]))
     dnsCacheHitRatio:
       kind: Panel
       spec:
@@ -516,7 +516,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) / (sum(rate(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) + sum(rate(blocky_cache_misses_total{job="blocky",location="casper"}[1h])))
+                  query: sum(increase(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) / (sum(increase(blocky_cache_hits_total{job="blocky",location="casper"}[1h])) + sum(increase(blocky_cache_misses_total{job="blocky",location="casper"}[1h])))
     dnsResponsesByType:
       kind: Panel
       spec:
@@ -534,7 +534,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (response_type) (rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+                  query: sum by (response_type) (increase(blocky_response_total{job="blocky",location="casper"}[5m]))
                   seriesNameFormat: '{{response_type}}'
     dnsResponseCodes:
       kind: Panel
@@ -553,7 +553,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (response_code) (rate(blocky_response_total{job="blocky",location="casper"}[5m]))
+                  query: sum by (response_code) (increase(blocky_response_total{job="blocky",location="casper"}[5m]))
                   seriesNameFormat: '{{response_code}}'
   layouts:
     - kind: Grid
