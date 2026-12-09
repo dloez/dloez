@@ -24,24 +24,6 @@ Build notes from the first pass (2026-12-09): the router needs `badger@http` bef
 
 **Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
 
-## Send Talos node logs
-
-Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, since the chart reads only journald ([discovery → Collection](discovery.md#collection)).
-
-**Do:**
-- [ ] Verify Talos 1.14's `machine.logging.destinations` format and an Alloy component that receives it (or VictoriaLogs' own JSON-lines or syslog ingestion directly).
-- [ ] Add the receiver and a Talos patch in `homelab/infrastructure/talos/tom/` for both nodes.
-- [ ] Add a how-to step for applying the patch (`talosctl apply-config`, worker first) and record it in the docs.
-
-**Acceptance:**
-- Claude-run: YAML gate on the manifests; the patch passes `talosctl validate` against a generated config if available locally.
-- Human-run: after applying the patch to `worker1` then `controlplane1`, Perses shows `machined` and `kubelet` lines from both nodes; the nodes stay Ready.
-- Reuse: the existing `*.patch.yaml` files.
-- Neighbors: the Talos patches for `worker1`'s mounts.
-- Forbidden: committing generated node configs.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/infrastructure/talos/tom/`, `docs/homelab/`
-
 ## Scrape Longhorn, with a Storage dashboard
 
 **Do:**

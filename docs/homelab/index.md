@@ -18,7 +18,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **Location:** Vultr region `mad` (Madrid), plan `vc2-1c-2gb`, since 2026-12-09; its public IPv4 and IPv6 belong to the server.
 - **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with Vultr's daily automatic backups on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
-- **The monitoring server:** a second Vultr server in the same root, `monitoring`, running VictoriaMetrics and VictoriaLogs (7 days) behind vmauth at `ingest.monitoring.dloez.dev`, which only the home IPv4 can reach, and Perses for dashboards, reached at `monitoring.dloez.dev` through Pangolin with SSO; its stack is `apps/casper-monitoring/`. `tom` sends it host and Kubernetes metrics, pod logs (without Blocky's query lines) and Kubernetes events ([architecture → Monitoring](explanation/architecture.md#monitoring)). See [casper → The monitoring server](explanation/casper.md#the-monitoring-server).
+- **The monitoring server:** a second Vultr server in the same root, `monitoring`, running VictoriaMetrics and VictoriaLogs (7 days) behind vmauth at `ingest.monitoring.dloez.dev`, which only the home IPv4 can reach, and Perses for dashboards, reached at `monitoring.dloez.dev` through Pangolin with SSO; its stack is `apps/casper-monitoring/`. `tom` sends it host and Kubernetes metrics, pod logs (without Blocky's query lines), Kubernetes events and Talos node logs ([architecture → Monitoring](explanation/architecture.md#monitoring)). See [casper → The monitoring server](explanation/casper.md#the-monitoring-server).
 
 ## The sully location
 
@@ -39,7 +39,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `clusters/tom/` | Flux entrypoint: the `Kustomization` chain (`platform.yaml`, `apps.yaml`), image automation, alerts, and the `flux-system/` bootstrap output. |
 | `infrastructure/platform/crds/` | Cluster CRDs applied first: Gateway API + Traefik gateway RBAC. |
 | `infrastructure/platform/controllers/` | Helm-installed operators: external-secrets, cert-manager, MetalLB, Traefik, Longhorn. |
-| `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, MetalLB pools, Traefik service, the `*.dloez.dev` catch-all gateway, Longhorn storage + gateway; and the `k8s-monitoring` chart, which sends `tom`'s metrics to the monitoring server. |
+| `infrastructure/platform/config/` | Cluster-scoped config the controllers consume: 1Password store, Cloudflare issuer, MetalLB pools, Traefik service, the `*.dloez.dev` catch-all gateway, Longhorn storage + gateway; and the `k8s-monitoring` chart, which sends `tom`'s metrics and logs to the monitoring server. |
 | `infrastructure/terraform/casper/` | OpenTofu root for `casper` (Vultr): servers (`pangolin` and `monitoring`), their VPC, firewall rules, Cloudflare records, the host files cloud-init writes (`files/`), `op.env` and `sync-host.sh`. Applied by GitHub Actions. |
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
