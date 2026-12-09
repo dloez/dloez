@@ -25,7 +25,7 @@ output "ssh" {
 
 output "dns_records" {
   description = "Hostnames with DNS-only records pointing at the server."
-  value       = sort(tolist(local.hostnames))
+  value       = sort(concat(local.hostnames, [var.dashboard_hostname]))
 }
 
 output "managed_files" {

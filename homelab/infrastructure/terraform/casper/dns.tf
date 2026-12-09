@@ -4,8 +4,14 @@ data "cloudflare_zone" "base" {
   }
 }
 
+data "cloudflare_zone" "dashboard" {
+  filter = {
+    name = var.dashboard_zone
+  }
+}
+
 locals {
-  hostnames = [var.base_domain, var.dashboard_hostname, "*.${var.base_domain}"]
+  hostnames = [var.base_domain, "pangolin.${var.base_domain}", "*.${var.base_domain}"]
 
   records = merge(
     { for name in local.hostnames : "${name}/A" => { name = name, type = "A", content = local.ipv4 } },
@@ -15,6 +21,11 @@ locals {
   apps_with_subnames = ["dj", "showdown"]
 
   ipv4_only_hostnames = ["server.showdown"]
+
+  dashboard_records = {
+    A    = local.ipv4
+    AAAA = local.ipv6
+  }
 
   app_records = merge(
     { for app in local.apps_with_subnames : "${app}/A" => { name = "${app}.${var.base_domain}", type = "A", content = local.ipv4 } },
@@ -34,6 +45,18 @@ resource "cloudflare_dns_record" "pangolin" {
   name    = each.value.name
   type    = each.value.type
   content = each.value.content
+  ttl     = 300
+  proxied = false
+  comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
+}
+
+resource "cloudflare_dns_record" "dashboard" {
+  for_each = local.dashboard_records
+
+  zone_id = data.cloudflare_zone.dashboard.id
+  name    = var.dashboard_hostname
+  type    = each.key
+  content = each.value
   ttl     = 300
   proxied = false
   comment = "OpenTofu: dloez homelab/infrastructure/terraform/casper"
