@@ -6,7 +6,7 @@ Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
 The monitoring alerts' Flux rules, `FluxNotReady` and `FluxReconcileFailed`, replace Flux's own Discord notifications, so the Flux webhook and channel go (owner, 2026-12-09), once those rules have fired in a real test ([create casper → Send alerts to Discord](../../homelab/how-to/create-casper.md#send-alerts-to-discord), step 8).
 
-**Needs the author:** have `FluxNotReady` and `FluxReconcileFailed` both fired, and resolved, in the homelab alerts channel in the real test (create-casper.md → Send alerts to Discord, step 8)? Run it after the Flux rules deploy, then confirm so this entry can run.
+The owner confirmed on 2026-12-09 that both rules fired, and resolved, in the homelab alerts channel in the real test. Also fix the test-alert command in create-casper.md's "Send alerts to Discord" step 5: the remote shell strips the inner double quotes, so `amtool` warns about its matcher parser; pass `--annotation=\"summary=Test from the how-to\"`-style quoting that survives `ssh '…'`.
 
 **Do:**
 - [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, `conventions.md` if it still names the item, and the "kept apart from Flux's" and "replace Flux's own Discord notifications" lines in `casper.md` and `create-casper.md`.
