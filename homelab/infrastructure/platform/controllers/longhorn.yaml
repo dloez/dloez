@@ -33,6 +33,10 @@ spec:
         name: longhorn
         namespace: longhorn-system
   values:
+    annotations:
+      k8s.grafana.com/scrape: 'true'
+      k8s.grafana.com/job: longhorn
+      k8s.grafana.com/metrics.portName: manager
     persistence:
       defaultClass: false
     defaultSettings:

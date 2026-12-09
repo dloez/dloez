@@ -2,21 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Scrape Longhorn, with a Storage dashboard
-
-**Do:**
-- [ ] Annotate Longhorn's manager metrics Service or pods for `annotationAutodiscovery` through the Longhorn chart's values.
-- [ ] Add a Storage dashboard: volume robustness and state, capacity per volume and node, last backup time per volume.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: `longhorn_volume_robustness` is queryable for every volume; the dashboard shows `home-api-data` and `pkmn-api-data` healthy with a backup under 24h old.
-- Reuse: `annotationAutodiscovery`.
-- Neighbors: `homelab/infrastructure/platform/controllers/longhorn.yaml`.
-- Forbidden: a `ServiceMonitor`.
-
-**Touches:** `homelab/infrastructure/platform/controllers/longhorn.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Scrape Flux, with a GitOps dashboard
 
 **Do:**

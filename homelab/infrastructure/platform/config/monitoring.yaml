@@ -97,6 +97,9 @@ spec:
         enabled: true
         metricsTuning:
           useDefaultAllowList: false
+    annotationAutodiscovery:
+      enabled: true
+      collector: alloy-metrics
     clusterEvents:
       enabled: true
       collector: alloy-metrics
