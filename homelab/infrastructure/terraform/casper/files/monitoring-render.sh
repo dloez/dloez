@@ -34,10 +34,13 @@ done
 while IFS= read -r -d '' file; do
   tmp="$(dirname "$dest/$file")/.casper-render.$(basename "$file").tmp"
   install -D -m 0600 "$src/$file" "$tmp"
-  sed -i "${substitutions[@]}" "$tmp"
+  case "$file" in
+    *.tar.gz) ;;
+    *) sed -i "${substitutions[@]}" "$tmp" ;;
+  esac
   if cmp -s "$tmp" "$dest/$file"; then
     rm -f "$tmp"
   else
     mv -f "$tmp" "$dest/$file"
   fi
-done < <(cd "$src" && find . -type f -not -name '.*' -printf '%P\0')
+done < <(cd "$src" && find . -path ./perses-plugins -prune -o -type f -not -name '.*' -printf '%P\0')

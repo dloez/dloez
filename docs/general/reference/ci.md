@@ -1,6 +1,6 @@
 # CI
 
-Five GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
+Seven GitHub Actions workflows live in [`.github/workflows/`](../../../.github/workflows). This page is a lookup for what each does and the gotchas that bite — the exact triggers, job names, action versions, and step details are readable in the YAML itself, so they are not restated here.
 
 ## `flux-image-update-pr.yaml` — Flux auto image update
 
@@ -43,6 +43,18 @@ Plans and applies the OpenTofu root `homelab/infrastructure/terraform/sully/` (s
 ## `blocky-config.yaml` — Blocky config
 
 On pull requests touching either Blocky config, its script or itself, runs `scripts/check-blocky-config.py`, which fails when `tom`'s and `casper`'s Blocky configs differ in `upstreams`, `bootstrapDns`, `customDNS`, `blocking` or `caching` ([architecture → Secondary resolver on casper](../../homelab/explanation/architecture.md#secondary-resolver-on-casper)). No secrets. Flux's image bump PRs do not trigger it, and change only the image, which it does not compare.
+
+## `perses-plugins.yaml` — Perses plugins
+
+Builds the monitoring server's own Perses plugins (`homelab/apps/casper-monitoring/perses-plugins/worldmap/`) and keeps their archives in git ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)). On pull requests and pushes to `main` touching the plugin, its archives, the monitoring Compose file or itself, `build` runs the plugin's checks (the root `CLAUDE.md` row), `percli plugin build`, and compares the archive's unpacked contents with `config/perses/plugins/<Name>-<version>.tar.gz`. On a pull request from this repository, `commit` pushes a fresh archive to the head branch as `github-actions[bot]` when the committed one is missing or differs, deleting the plugin's older versions; on `main` or a fork's pull request a stale archive fails `build`.
+
+### Gotchas
+
+- **The write token never meets `npm`.** `build` runs `npm ci` and the build with `contents: read` and no persisted credentials, and hands the archive over as an artifact; only `commit`, which runs no package code, has `contents: write`.
+- **Tools are pinned to the stack.** `percli` is copied out of the Perses image the Compose file pins, by digest, and `cue` is a release checked against `CUE_SHA256`; actions are pinned by commit SHA.
+- **Contents, not bytes.** The build's tar and gzip carry timestamps, so the archives are compared unpacked; a rebuild of unchanged source commits nothing.
+- **The bot's commit runs no workflow** (`GITHUB_TOKEN`), so the pull request's checks stay those of the commit before it, and the push to `main` after the merge is what checks the committed archive. Expect the commit on your branch and pull before pushing more.
+- **The Compose mount names the version.** `build` fails when `docker-compose.yml` does not mount the archive it built, so a version bump without the mount cannot merge with a missing file, which Docker would replace with an empty directory.
 
 ## `test-install.yaml` — Test terminal install
 
