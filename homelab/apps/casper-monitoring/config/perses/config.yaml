@@ -15,3 +15,8 @@ provisioning:
   interval: 1h
   folders:
     - /etc/perses/provisioning
+frontend:
+  important_dashboards:
+    - dashboards:
+        - project: homelab
+          dashboard: start-here

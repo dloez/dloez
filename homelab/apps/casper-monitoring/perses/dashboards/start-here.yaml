@@ -1,0 +1,53 @@
+---
+kind: Dashboard
+metadata:
+  name: start-here
+  project: homelab
+spec:
+  display:
+    name: ★ Start here
+    description: A link and one line for every dashboard in the project and for the logs and metrics explorers.
+  duration: 1h
+  panels:
+    links:
+      kind: Panel
+      spec:
+        display:
+          name: Dashboards and explorers
+        plugin:
+          kind: Markdown
+          spec:
+            text: |
+              ### Dashboards
+
+              | Dashboard | What it shows |
+              |---|---|
+              | [Nodes](/projects/homelab/dashboards/nodes) | `tom`'s nodes: CPU, memory, SoC temperature, NVMe use and IO pressure. |
+              | [Kubernetes](/projects/homelab/dashboards/kubernetes) | `tom`'s workloads (pods, restarts, OOM kills, usage per namespace) and its control plane. |
+              | [Logs](/projects/homelab/dashboards/logs) | `tom`'s pod logs, Kubernetes events and Talos node logs. |
+              | [Storage](/projects/homelab/dashboards/storage) | `tom`'s Longhorn volumes and their backups, and `sully`'s buckets. |
+              | [GitOps](/projects/homelab/dashboards/gitops) | `tom`'s Flux: objects not Ready, reconciles, errors and image automations. |
+              | [LAN Edge](/projects/homelab/dashboards/lan-edge) | `tom`'s front door on the LAN: Traefik per route and Blocky. |
+              | [Public Edge](/projects/homelab/dashboards/public-edge) | `casper`'s public path layer by layer: Traefik, CrowdSec, Pangolin, the apps and the countries requests come from. |
+              | [Home Line](/projects/homelab/dashboards/home-line) | The home router and internet line, from `tom`'s ping and HTTP probes. |
+              | [Costs](/projects/homelab/dashboards/costs) | Vultr's pending charges and balance, and B2's estimated storage bill. |
+              | [Monitoring self-health](/projects/homelab/dashboards/self-health) | The monitoring server itself: VictoriaMetrics, VictoriaLogs, the alerts and the host. |
+
+              ### Explorers
+
+              For ad-hoc digging outside the dashboards. Each link opens the explorer with a starter query filled in; run it, then edit it.
+
+              | Explorer | Starter query |
+              |---|---|
+              | [Logs](/logs/vmui/#/?query=job%3Atraefik-access%20%7C%20stats%20by%20%28DownstreamStatus%29%20count%28%29%20hits%20%7C%20sort%20by%20%28hits%20desc%29) (VictoriaLogs, LogsQL) | `job:traefik-access \| stats by (DownstreamStatus) count() hits \| sort by (hits desc)`: `casper`'s public requests by status. |
+              | [Metrics](/metrics/vmui/#/?g0.expr=sum%20by%20%28job%29%20%28up%29) (VictoriaMetrics, MetricsQL) | `sum by (job) (up)`: the scrape targets up, per job. |
+  layouts:
+    - kind: Grid
+      spec:
+        items:
+          - x: 0
+            y: 0
+            width: 24
+            height: 16
+            content:
+              $ref: '#/spec/panels/links'
