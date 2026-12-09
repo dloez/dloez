@@ -52,8 +52,14 @@ variable "base_domain" {
   default     = "enbraile.vip"
 }
 
-variable "dashboard_hostname" {
-  description = "Hostname of the Pangolin dashboard and API."
+variable "dashboard_zone" {
+  description = "Cloudflare zone of the Pangolin dashboard's hostname."
   type        = string
-  default     = "pangolin.enbraile.vip"
+  default     = "dloez.dev"
+}
+
+variable "dashboard_hostname" {
+  description = "Hostname of the Pangolin dashboard and API, in dashboard_zone."
+  type        = string
+  default     = "pangolin.dloez.dev"
 }
