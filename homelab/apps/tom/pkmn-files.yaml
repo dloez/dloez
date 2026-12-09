@@ -1,0 +1,192 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pkmn-files
+  namespace: pkmn
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: 1password
+  target:
+    creationPolicy: Owner
+  data:
+    - secretKey: MINIO_ROOT_USER
+      remoteRef:
+        key: Enbraile - Pkmn Files/root-user
+    - secretKey: MINIO_ROOT_PASSWORD
+      remoteRef:
+        key: Enbraile - Pkmn Files/root-password
+    - secretKey: API_KEY_ID
+      remoteRef:
+        key: Enbraile - Pkmn Files/api-key-id
+    - secretKey: API_SECRET_KEY
+      remoteRef:
+        key: Enbraile - Pkmn Files/api-secret-key
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pkmn-files-data
+  namespace: pkmn
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-encrypted
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pkmn-files
+  namespace: pkmn
+  labels:
+    app: pkmn-files
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pkmn-files
+  template:
+    metadata:
+      labels:
+        app: pkmn-files
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: silo
+          image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
+          args: ['server', '/data/store']
+          ports:
+            - name: s3
+              containerPort: 9000
+          env:
+            - name: MINIO_BROWSER
+              value: 'off'
+            - name: MINIO_API_CORS_ALLOW_ORIGIN
+              value: 'https://pkmn.enbraile.vip'
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: MINIO_ROOT_USER
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: MINIO_ROOT_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: s3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: s3
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+        - name: setup
+          image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
+          command: ['/bin/bash', '/setup/setup.sh']
+          env:
+            - name: BUCKET
+              value: 'pkmn-site-enbraile'
+            - name: CORS_ORIGIN
+              value: 'https://pkmn.enbraile.vip'
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: MINIO_ROOT_USER
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: MINIO_ROOT_PASSWORD
+            - name: API_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: API_KEY_ID
+            - name: API_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: pkmn-files
+                  key: API_SECRET_KEY
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: setup
+              mountPath: /setup
+              readOnly: true
+            - name: setup-tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pkmn-files-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: setup
+          configMap:
+            name: pkmn-files-setup
+        - name: setup-tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pkmn-files
+  namespace: pkmn
+spec:
+  selector:
+    app: pkmn-files
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3

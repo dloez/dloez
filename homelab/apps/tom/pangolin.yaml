@@ -156,6 +156,30 @@ spec:
                     hostname: pkmn-web.pkmn.svc.cluster.local
                     port: 8080
                     path: /api/health
+            pkmn-files:
+              name: pkmn-files
+              mode: http
+              full-domain: files.pkmn.enbraile.vip
+              auth:
+                sso-enabled: false
+              rules:
+                - action: deny
+                  match: path
+                  value: /minio/*
+                - action: pass
+                  match: cidr
+                  value: 172.16.0.0/12
+                - action: deny
+                  match: country_is_not
+                  value: ES
+              targets:
+                - hostname: pkmn-files.pkmn.svc.cluster.local
+                  port: 9000
+                  method: http
+                  healthcheck:
+                    hostname: pkmn-files.pkmn.svc.cluster.local
+                    port: 9000
+                    path: /minio/health/live
             showdown-web:
               name: showdown-web
               mode: http
@@ -289,6 +313,12 @@ spec:
               app: pkmn-web
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: pkmn
+          podSelector:
+            matchLabels:
+              app: pkmn-files
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: showdown
           podSelector:
             matchLabels:
@@ -316,3 +346,5 @@ spec:
           port: 8080
         - protocol: TCP
           port: 8000
+        - protocol: TCP
+          port: 9000
