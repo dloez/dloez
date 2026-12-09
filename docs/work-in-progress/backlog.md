@@ -22,6 +22,14 @@ Bucket names, B2 regions and endpoints are stored twice or inconsistently (2026-
 
 `dj-data` (the dj bot's SQLite, 1 Gi) is the last volume on the unencrypted `longhorn-single-replica`, so its backups in `sully` are readable with the bucket's key ([architecture → Storage](../homelab/explanation/architecture.md#storage)). Longhorn cannot encrypt a volume in place: create a new PVC on `longhorn-encrypted`, scale the bot to 0, copy `/data` (including `dj.db-wal`) with a one-off pod mounting both volumes, point `homelab/apps/tom/dj.yaml` at the new claim, scale back up, check the bot, and only then delete the old PVC; its last backup in `sully` stays as a fallback until it ages out. Expect a few minutes of bot downtime. Afterwards `longhorn-single-replica` holds nothing and can be removed, and the architecture and dictionary entries for it updated.
 
+### Size lyrics-timer's memory limit from its measured peak
+
+`dj/lyrics-timer` was OOM-killed once on 2026-12-09 at 00:04 UTC against its 1536Mi limit (request 768Mi), most likely timing a long song with Whisper. Read its peak from the monitoring server (`max_over_time(container_memory_working_set_bytes{namespace="dj",container="lyrics-timer"}[7d])` in Perses, and `kube_pod_container_status_last_terminated_reason`), then set the limit about 25% above the real peak and the request at typical usage (the gnosis lessons in [architecture](../homelab/explanation/architecture.md)), in `homelab/apps/tom/dj.yaml`. Keep `limits.cpu: 2` and `nice 19`; `worker1` must keep room for the bot's audio. Acceptance: a week with no `OOMKilled` for it on the Kubernetes dashboard.
+
+### Size pkmn-files' setup sidecar memory limit from its measured peak
+
+The `setup` container of `pkmn/pkmn-files` (`/setup/setup.sh` in the silo image) was OOM-killed once on 2026-12-09 at 12:14 UTC against its 128Mi limit (request 16Mi). Read its peak the same way (`container="setup"`, `namespace="pkmn"`), then size the limit above it (likely 256Mi) and the request at typical usage in `homelab/apps/tom/pkmn-files.yaml`. Acceptance: a week with no `OOMKilled` for it on the Kubernetes dashboard.
+
 ## Ideas
 
 ### Homelab SSO with Zitadel Cloud
