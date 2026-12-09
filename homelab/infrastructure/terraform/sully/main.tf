@@ -30,18 +30,3 @@ resource "b2_application_key" "tom_longhorn" {
     "deleteFiles",
   ]
 }
-
-data "b2_bucket" "pkmn_site" {
-  bucket_name = "pkmn-site-enbraile"
-}
-
-resource "b2_application_key" "tom_pkmn_site" {
-  key_name   = "dloez-tom-pkmn-site"
-  bucket_ids = [data.b2_bucket.pkmn_site.bucket_id]
-  capabilities = [
-    "listAllBucketNames",
-    "listFiles",
-    "readFiles",
-    "writeFiles",
-  ]
-}
