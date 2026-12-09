@@ -92,7 +92,7 @@ How a client meets them, read from Traefik v3.7.20 (`pkg/middlewares/ratelimiter
 What it costs:
 
 - **A refused request has already reached Pangolin once.** Pangolin puts `badger` first on every router and the limits after it, so Badger's call to Pangolin's `verify-session` happens before a `429`. What the limits keep from the tunnel, `tom` and the apps, they do not keep from Pangolin on `casper`.
-- **Not covered:** Pangolin's dashboard, whose routers are `casper`'s own and not Pangolin's (its login limit and CrowdSec cover it, [casper → Host](casper.md#host)); and an IPv6 client that changes address within its `/64`, which gets a new bucket each time (Traefik's `ipStrategy.ipv6Subnet` would group them, but it is not part of the decision).
+- **Not covered:** Pangolin's dashboard, whose routers are `casper`'s own and not Pangolin's (its login limit and CrowdSec cover it, [casper → Host](casper.md#host)).
 
 ## DNS: a wildcard to casper
 
