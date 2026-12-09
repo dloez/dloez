@@ -60,6 +60,12 @@ groups:
           severity: warning
         annotations:
           summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free.'
+      - alert: BackupTooOld
+        expr: label_set(time() - max by (cluster, pvc_namespace, pvc, volume) (longhorn_volume_last_backup_at{job="longhorn"} > 0), "copy", "longhorn") > 26 * 3600 or label_set(time() - max by (volume) (last_over_time(sully_longhorn_backup_last_timestamp_seconds{job="sully-exporter"}[3h])) * on (volume) group_left (cluster, pvc_namespace, pvc) max by (cluster, volume, pvc_namespace, pvc) (longhorn_volume_capacity_bytes{job="longhorn"} * 0 + 1), "copy", "b2") > 26 * 3600 or label_set(max by (cluster, pvc_namespace, pvc, volume) (longhorn_volume_last_backup_at{job="longhorn"}) == 0 and on (volume) max by (volume) (longhorn_volume_last_backup_at{job="longhorn"} offset 26h), "copy", "none")
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ if eq $labels.copy "none" }}Longhorn volume of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has had no backup for at least 26 hours.{{ else }}The newest {{ $labels.copy }} backup of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is {{ $value | humanizeDuration }} old.{{ end }}'
 
   - name: flux
     interval: 1m
@@ -106,6 +112,49 @@ groups:
           severity: warning
         annotations:
           summary: 'The sully exporter has not read {{ $labels.exporter }} for {{ $value | humanizeDuration }}.'
+
+  - name: certificates
+    interval: 1m
+    rules:
+      - alert: CertificateExpiringSoon
+        expr: max by (cluster, location, cn) (traefik_tls_certs_not_after{job="traefik"}) - time() < 14 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "The certificate for {{ $labels.cn }} served by {{ $labels.cluster }}{{ $labels.location }}'s Traefik expires in {{ $value | humanizeDuration }}; renewal is failing."
+      - alert: CertificateExpiringSoon
+        expr: max by (cluster, location, cn) (traefik_tls_certs_not_after{job="traefik"}) - time() < 3 * 86400
+        labels:
+          severity: critical
+        annotations:
+          summary: "The certificate for {{ $labels.cn }} served by {{ $labels.cluster }}{{ $labels.location }}'s Traefik expires in {{ $value | humanizeDuration }}; renewal is failing."
+
+  - name: edge
+    interval: 1m
+    rules:
+      - alert: PublicErrorRate
+        expr: sum by (location, service) (increase(traefik_service_requests_total{location="casper",code=~"5.."}[15m])) / sum by (location, service) (increase(traefik_service_requests_total{location="casper"}[15m])) > 0.05 and sum by (location, service) (increase(traefik_service_requests_total{location="casper"}[15m])) >= 20
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the requests casper served for {{ $labels.service }} in 15 minutes answered 5xx.'
+
+  - name: home-line
+    interval: 1m
+    rules:
+      - alert: HomeLineDown
+        expr: count_over_time((max by (cluster) (probe_success{job="home-line",target=~"casper|public"}) == 0 and on (cluster) max by (cluster) (probe_success{job="home-line",target="router"}) == 1)[30m:1m]) >= 5
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.cluster }} reached its router but neither casper nor the internet for {{ $value }} of the last 30 minutes: the home line was down.'
+      - alert: RouterUnreachable
+        expr: count_over_time((max by (cluster) (probe_success{job="home-line",target="router"}) == 0)[30m:1m]) >= 5
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.cluster }} could not reach its router for {{ $value }} of the last 30 minutes.'
+
   - name: dns
     rules:
       - alert: SecondaryResolverBusy
