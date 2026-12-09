@@ -55,4 +55,6 @@ CORS
 mc cors set "store/$BUCKET" /tmp/cors.xml
 
 echo "store/$BUCKET is set up"
-exec sleep infinity
+trap 'exit 0' TERM
+sleep infinity &
+wait $!
