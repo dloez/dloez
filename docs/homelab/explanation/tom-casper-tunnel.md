@@ -6,7 +6,7 @@ How the `tom` cluster serves public `enbraile.vip` hostnames through Pangolin on
 
 Nothing on the home network listens for inbound traffic. One pod on `tom`, the site connector in the `pangolin` namespace, dials out to `casper`:
 
-1. It opens a WebSocket to Pangolin's API at `https://pangolin.enbraile.vip` and authenticates with the site's ID and secret.
+1. It opens a WebSocket to Pangolin's API at `https://pangolin.dloez.dev` and authenticates with the site's ID and secret.
 2. Pangolin answers with Gerbil's address and keys, and the connector opens a WireGuard tunnel to `pangolin.enbraile.vip` on UDP 51820. The tunnel runs in the connector's own userspace network stack, so the pod needs no capability and no host network.
 3. It sends its blueprint over the WebSocket (see [Resources are a blueprint](#resources-are-a-blueprint)), and Pangolin creates or updates the resources it declares.
 
@@ -39,7 +39,7 @@ Alternatives not taken:
 ## Credentials
 
 - **1Password item `Pangolin - Tom Site` in `Homelab - Tom`**, fields `site-id` and `site-secret`, copied from the dashboard when the site is created. The cluster's `ClusterSecretStore` reads them and `ExternalSecret/pangolin-site` writes `Secret/pangolin-site` with `SITE_ID`, `SITE_SECRET` and `PANGOLIN_ENDPOINT`.
-- **The endpoint is not secret.** `https://pangolin.enbraile.vip` is a literal in the ExternalSecret's template, because the chart reads all three values from one Secret when `auth.existingSecretName` is set.
+- **The endpoint is not secret.** `https://pangolin.dloez.dev` is a literal in the ExternalSecret's template, because the chart reads all three values from one Secret when `auth.existingSecretName` is set. The connector reads it only at start, like the secret: after changing it, delete the connector pod once ESO has rewritten the Secret (ESO re-renders as soon as the ExternalSecret's spec changes). The running pod's endpoint is in the config file it wrote at start: `kubectl -n pangolin exec deploy/pangolin-site-pangolin-cli-tom -- grep -o '"endpoint": *"[^"]*"' /var/lib/pangolin/config.json`.
 - **The site secret is stronger than it looks.** It cannot log in to the dashboard or call Pangolin's API, but a connector holding it can send a blueprint, and Pangolin applies a site's blueprint to the whole organization (`handleApplyBlueprintMessage` passes the site's `orgId`): it can create or overwrite any public resource whose identifier it names, including its authentication settings. Treat it like an admin credential for public resources. The Pangolin admin login itself is the owner's personal credential, in the owner's private vault, not in either homelab vault (owner, 2026-12-07).
 - **Rotating the secret:** regenerate it on the site in the dashboard, update the 1Password item, then delete the connector pod once ESO has synced (within a day, or annotate the ExternalSecret with `force-sync`), since environment variables are read only at start.
 
