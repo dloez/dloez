@@ -18,14 +18,14 @@ cd "$(dirname "$0")"
 host="root@$(tofu output -raw ipv4)"
 files=$(tofu output -json managed_files)
 ssh_cmd=${SSH:-ssh}
-acme_token_ref="op://Homelab - Casper/Cloudflare - Casper ACME Token/password"
 acme_dir=/srv/pangolin/secrets/acme
 acme_token=$acme_dir/cloudflare_dns_token
 
-if ! token_want="$(op read --no-newline "$acme_token_ref" | sha256sum | cut -d' ' -f1) 600"; then
-  echo "cannot read $acme_token_ref" >&2
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  echo "CLOUDFLARE_API_TOKEN is not set; run through op run --env-file=op.env" >&2
   exit 1
 fi
+token_want="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1) 600"
 
 drift=0
 while IFS= read -r -u 3 path; do
@@ -49,7 +49,7 @@ if [ "$token_want" != "$have" ]; then
   token_drift=1
   echo "differs: $acme_token"
   if [ "$action" = apply ]; then
-    op read --no-newline "$acme_token_ref" |
+    printf '%s' "$CLOUDFLARE_API_TOKEN" |
       "$ssh_cmd" "$host" "umask 077; install -d -m 0700 '$acme_dir'; tmp=\$(mktemp '$acme_dir/.token.XXXXXX'); cat > \"\$tmp\"; mv -f \"\$tmp\" '$acme_token'"
   fi
 fi

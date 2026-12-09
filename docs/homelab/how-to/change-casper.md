@@ -7,7 +7,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
 | Infrastructure: hostnames, server plan, firewall | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync`, `casper-apply`, `casper-render`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/` | `sync-host.sh` from the owner's machine with SSH open, or a new server |
-| Traefik's ACME token | 1Password item `Cloudflare - Casper ACME Token` | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
+| Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
 
 ## Prerequisites
 
@@ -58,24 +58,23 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 `sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.
 
-`sync-host.sh check` is also the drift check: it exits 1 and lists every host file, and the token's path, that differs from the repo or 1Password. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
+`sync-host.sh check` is also the drift check: it exits 1 and lists every host file, and the token's path, that differs from the repo or from `CLOUDFLARE_API_TOKEN`. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
 
 ## Place or rotate the ACME token
 
-Traefik's `letsencrypt-dns` resolver issues the wildcard certificates with a Cloudflare token of its own ([casper → Credentials](../explanation/casper.md#credentials-and-the-two-vaults), [casper → Certificates](../explanation/casper.md#certificates)). Do this once after creating `casper`, after rebuilding it with new addresses, and to rotate the token. Until the token is on the box, unknown names get Traefik's default certificate and everything else works.
+Traefik's `letsencrypt-dns` resolver issues the wildcard certificates with OpenTofu's Cloudflare token, `Cloudflare - Casper DNS Token`, which `op.env` resolves as `CLOUDFLARE_API_TOKEN` ([casper → Credentials](../explanation/casper.md#credentials-and-the-two-vaults), [casper → Certificates](../explanation/casper.md#certificates)). Do this once after creating `casper` or rebuilding it without a backup, and every time that token is rotated: CI reads the item directly, but `casper` keeps its own copy. Until the token is on the box, unknown names get Traefik's default certificate and everything else works.
 
-1. **Create the token.** In Cloudflare, My Profile → API Tokens → Create Token → Custom token, named `dloez-casper-acme`, with permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, zone resources **Include → Specific zone → `enbraile.vip`**, and **Client IP Address Filtering** → **Is in** both of `casper`'s addresses, `otofu output -raw ipv4` and `otofu output -raw ipv6`. No TTL. Never reuse `Cloudflare - Casper DNS Token` or `Cloudflare - Cert Manager Token`. Copy the token; it is shown once.
-2. **Save it in 1Password** as the Password item `Cloudflare - Casper ACME Token` in `Homelab - Casper`, token in the `password` field (when rotating, replace the field's value). Check that `op read "op://Homelab - Casper/Cloudflare - Casper ACME Token/password" | wc -c` counts its characters, without printing it.
-3. **Open SSH** from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
-4. **Place it.** `check` lists `/srv/pangolin/secrets/acme/cloudflare_dns_token` when the box's copy is missing or differs; `apply` writes it (mode 0600, never echoed) and restarts Traefik, which then orders any wildcard it lacks:
+1. **When rotating**, first put the new token in the `password` field of `Cloudflare - Casper DNS Token` in `Homelab - Casper`, and keep the old token valid in Cloudflare until step 4 passes.
+2. **Open SSH** from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
+3. **Place it.** `check` lists `/srv/pangolin/secrets/acme/cloudflare_dns_token` when the box's copy is missing or differs; `apply` writes it (mode 0600, never echoed) and restarts Traefik, which then orders any wildcard it lacks:
 
    ```sh
    op run --env-file=op.env -- ./sync-host.sh check
    op run --env-file=op.env -- ./sync-host.sh apply
    ```
 
-5. **Check the wildcards** within a few minutes ([Verification](#verification)). If they did not issue, read `docker compose logs traefik | grep -i letsencrypt-dns` on the box: `some credentials information are missing` means the file is empty or missing, and an authentication error from Cloudflare naming the caller's location or address likely means the IP filter does not match the address `casper` calls from (the exact message was not checked).
-6. **Close SSH** with `otofu apply`. When rotating, delete the old token in Cloudflare once the new one has issued or renewed a certificate.
+4. **Check the wildcards** within a few minutes ([Verification](#verification)). If they did not issue, read `docker compose logs traefik | grep -i letsencrypt-dns` on the box: `some credentials information are missing` means the file is empty or missing, and an authentication error from Cloudflare means the token on the box is not a valid one (revoked or rotated without this procedure).
+5. **Close SSH** with `otofu apply`. When rotating, revoke the old token in Cloudflare only now, once both CI and `casper` use the new one.
 
 ## Add a wildcard certificate for an app with role names
 
