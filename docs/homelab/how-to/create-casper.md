@@ -41,12 +41,12 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 19 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), A and AAAA records for `pangolin.enbraile.vip`, `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and an A record for `server.showdown.enbraile.vip`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 17 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and an A record for `server.showdown.enbraile.vip`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
     ```sh
-    curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision
+    curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision
     ```
 
 12. **Open SSH from this machine** (the only local apply in this guide):
@@ -81,20 +81,20 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 - The records are DNS-only and point at the server (the answers are the outputs `ipv4` and `ipv6`, not Cloudflare addresses):
 
   ```sh
-  dig +short A pangolin.enbraile.vip
-  dig +short AAAA pangolin.enbraile.vip
+  dig +short A pangolin.dloez.dev
+  dig +short AAAA pangolin.dloez.dev
   ```
 
 - The dashboard answers over HTTPS with a Let's Encrypt certificate, plain HTTP redirects, and the response names the deployed commit:
 
   ```sh
-  curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.enbraile.vip/
-  curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://pangolin.enbraile.vip/
-  curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision
-  echo | openssl s_client -connect pangolin.enbraile.vip:443 -servername pangolin.enbraile.vip 2>/dev/null | openssl x509 -noout -issuer -dates
+  curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.dloez.dev/
+  curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://pangolin.dloez.dev/
+  curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision
+  echo | openssl s_client -connect pangolin.dloez.dev:443 -servername pangolin.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -dates
   ```
 
-  Expect `200`, a `30x` to `https://pangolin.enbraile.vip/`, the last commit that touched `homelab/apps/casper/`, and an issuer of Let's Encrypt. Let's Encrypt sends no expiry emails, so this check is how an expiring certificate is noticed; the account's contact is `info@dloez.dev`, set in `apps/casper/config/traefik/traefik_config.yml`.
+  Expect `200`, a `30x` to `https://pangolin.dloez.dev/`, the last commit that touched `homelab/apps/casper/`, and an issuer of Let's Encrypt. Let's Encrypt sends no expiry emails, so this check is how an expiring certificate is noticed; the account's contact is `info@dloez.dev`, set in `apps/casper/config/traefik/traefik_config.yml`.
 
 - Unknown names answer `404` under the wildcard certificates, as in [change casper → Verification](change-casper.md#verification).
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.

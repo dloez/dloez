@@ -27,7 +27,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **`casper-sync`** | Systemd timer and script on `casper` that pulls `homelab/apps/casper/` from `main` every five minutes, checks it was merged through a pull request by an account in `/etc/casper-sync/allowed-mergers`, validates it, deploys it and rolls back if the stack is unhealthy. Casper's Flux. |
 | **`casper-apply`** | Script `casper-sync` runs to apply a new release of the stack in place: it recreates only changed services and restarts only those whose config changed, or exits 3 when the change needs the whole stack restarted. See [casper → Applying in place](../explanation/casper.md#stack-updates-are-pulled-like-flux). |
 | **`casper-geoip`** | Script and weekly timer on `casper` that fetch MaxMind's GeoLite2 Country and ASN databases into `/srv/pangolin/config/` and restart Pangolin when they change; `pangolin.service` runs it with `--if-missing` before every start, and goes on if it fails. See [casper → GeoIP](../explanation/casper.md#geoip). |
-| **`X-Casper-Revision`** | Response header on `pangolin.enbraile.vip` naming the commit `casper` runs. |
+| **`X-Casper-Revision`** | Response header on `pangolin.dloez.dev` naming the commit `casper` runs. |
 | **`X-Casper-Cache`** | Response header from `casper`'s nginx cache (`MISS`, `HIT` and the like) on the paths it serves; absent on every other path. See [casper → Cache](../explanation/casper.md#cache). |
 | **Gerbil** | Pangolin's WireGuard tunnel manager; site connectors dial it on UDP 51820. Traefik shares its network namespace. |
 | **Badger** | Pangolin's Traefik plugin that enforces resource authentication. |

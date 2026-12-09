@@ -56,14 +56,14 @@ Use this when the server is gone or cannot be repaired. When a server is deleted
 
    Without a backup there is no token on the disk: place it with [change casper → Place or rotate the ACME token](change-casper.md#place-or-rotate-the-acme-token), steps 2 to 5.
 4. The site connector on `tom` may only reach `casper`'s IPv4 written in the NetworkPolicy `pangolin-site` in `homelab/apps/tom/pangolin.yaml`. Replace the `ipBlock` with the new address (`otofu output -raw ipv4`, as `/32`) in a pull request and merge it.
-5. After the DNS TTL (300 seconds), `curl -sSI https://pangolin.enbraile.vip/ | grep -i x-casper-revision` answers, and the site connector reconnects by itself once the name resolves to the new address and Flux has applied the policy, since its credentials are in Pangolin's database.
+5. After the DNS TTL (300 seconds), `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` answers, and the site connector reconnects by itself once the name resolves to the new address and Flux has applied the policy, since its credentials are in Pangolin's database.
 6. Delete the cloned disk's source backups you no longer need in the Control Panel; on-demand backups are billed until deleted.
 
 The next CI apply runs without `-var template`, and `template` is in `ignore_changes`, so it does not try to rebuild the server from Ubuntu. Not verified without UpCloud's API: that `template.storage` accepts a cloned normal disk's UUID, not only a template's (the provider's description says "a valid storage UUID or template name"). If it refuses, turn the cloned disk into a private template in the Control Panel first and use that template's UUID.
 
 ## Verification
 
-- `curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.enbraile.vip/` prints `200`, and the certificate is still valid (`openssl s_client` as in [create casper](create-casper.md#verification)).
+- `curl -sS -o /dev/null -w '%{http_code}\n' https://pangolin.dloez.dev/` prints `200`, and the certificate is still valid (`openssl s_client` as in [create casper](create-casper.md#verification)).
 - The admin login from the owner's private vault works, and the organization's sites and resources are listed.
 - The workflow's plan on `main` reports no changes.
 - The server's Backups tab shows Simple Backup on the Week plan.
