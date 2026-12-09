@@ -18,7 +18,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - **Location:** Vultr region `mad` (Madrid), plan `vc2-1c-2gb`, since 2026-12-09; its public IPv4 and IPv6 belong to the server.
 - **OS:** Ubuntu 24.04 LTS with Docker Engine; Pangolin's data on the server's disk at `/srv/pangolin`, with Vultr's daily automatic backups on.
 - **Deploy:** infrastructure by OpenTofu from GitHub Actions (`infrastructure/terraform/casper/`), the stack pulled from `main` by `casper-sync` on the server (`apps/casper/`). See [casper](explanation/casper.md).
-- **The monitoring server:** a second Vultr server in the same root, `monitoring`, running VictoriaMetrics and VictoriaLogs (7 days) behind vmauth at `ingest.monitoring.dloez.dev`, which only the home IPv4 can reach, and Perses for dashboards, reached at `monitoring.dloez.dev` through Pangolin with SSO; its stack is `apps/casper-monitoring/`. `tom` sends it host and Kubernetes metrics, pod logs (without Blocky's query lines), Kubernetes events and Talos node logs ([architecture → Monitoring](explanation/architecture.md#monitoring)). See [casper → The monitoring server](explanation/casper.md#the-monitoring-server).
+- **The monitoring server:** a second Vultr server in the same root, `monitoring`, running VictoriaMetrics and VictoriaLogs (7 days) behind vmauth at `ingest.monitoring.dloez.dev`, which only the home IPv4 can reach, and Perses for dashboards, reached at `monitoring.dloez.dev` through Pangolin with SSO; its stack is `apps/casper-monitoring/`, with its own Alloy for its host and containers, a heartbeat to an external dead-man's switch, and an exporter of `sully`'s bucket sizes and newest backup that also reads Vultr's charges for a Costs dashboard. `tom` sends it host and Kubernetes metrics, pod logs (without Blocky's query lines), Kubernetes events and Talos node logs ([architecture → Monitoring](explanation/architecture.md#monitoring)). See [casper → The monitoring server](explanation/casper.md#the-monitoring-server).
 
 ## The sully location
 
@@ -44,7 +44,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | `infrastructure/terraform/sully/` | OpenTofu root for `sully` (Backblaze B2): the buckets and their consumers' keys, `op.env` and `tofu-init.sh`. Applied by GitHub Actions. |
 | `infrastructure/talos/tom/` | Talos machine config — only `*.patch.yaml` inputs are committed; secrets and generated node configs are gitignored. |
 | `apps/casper/` | `casper`'s Pangolin stack (Compose, Pangolin, Traefik, CrowdSec and cache config). Not read by Flux; pulled by `casper-sync` on the server. |
-| `apps/casper-monitoring/` | The monitoring server's stack (Compose, Caddy, vmauth and Perses config, Perses dashboards in `perses/`). Not read by Flux; pulled by `casper-sync` on that server. |
+| `apps/casper-monitoring/` | The monitoring server's stack (Compose, Caddy, vmauth, Alloy and Perses config, Perses dashboards in `perses/`, the heartbeat, the sully exporter, which also reads Vultr's billing). Not read by Flux; pulled by `casper-sync` on that server. |
 | `apps/tom/` | Workloads: `blocky` (the LAN's DNS server and ad blocker), `dj` (the friends' Discord music bot at `bot.dj.enbraile.vip` and its web panel at `dj.enbraile.vip`, both through `casper`) and `showdown` (their private Pokémon Showdown server at `server.showdown.enbraile.vip` and its client at `showdown.enbraile.vip`, both through `casper`), both from the `enbraile` repo, `home` (the `enbraile` root site and sign-in API at `enbraile.vip`) and `pkmn` (the `enbraile` pkmn site's API and frontend at `pkmn.enbraile.vip`), both public through `casper`, and `pangolin` (the site connector to `casper` and its blueprint). |
 
 ## Documents
@@ -58,7 +58,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 | [Change a node's Talos config](how-to/change-talos-config.md) | How-to | Regenerate the node configs from the patches (1.13 contract), dry-run and apply them. |
 | [Recover a failed Talos upgrade](how-to/recover-failed-talos-upgrade.md) | How-to | Restore an unbootable node's previous build offline, keeping its config and etcd. |
 | [casper](explanation/casper.md) | Explanation | Why `casper` exists, its layout, credentials, backups, pull-based stack deploys and public CI. |
-| [Create casper](how-to/create-casper.md) | How-to | Build `casper` from nothing and hand it to GitHub Actions; add the monitoring server. |
+| [Create casper](how-to/create-casper.md) | How-to | Build `casper` from nothing and hand it to GitHub Actions; add the monitoring server, its external heartbeat, its view of `sully` and its cost figures. |
 | [Change casper](how-to/change-casper.md) | How-to | Change the stack, the infrastructure or the host files, and upgrade Pangolin. |
 | [Restore casper](how-to/restore-casper.md) | How-to | Restore from a Vultr backup or a database copy, or rebuild from a backup or from nothing. |
 | [tom and casper](explanation/tom-casper-tunnel.md) | Explanation | How `tom` reaches `casper`: the connector, the hand-made site, credentials, the blueprint, Spain only, the rate limits, DNS and the trust boundary. |

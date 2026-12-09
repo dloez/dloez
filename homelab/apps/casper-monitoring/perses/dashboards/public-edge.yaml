@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTPS entry point, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, and served per app, plus requests and refusals per country from the access log."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, and served per app, plus requests and refusals per country from the access log."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -15,7 +15,7 @@ spec:
       spec:
         display:
           name: Requests in
-          description: Requests on the HTTPS entry point (websecure) in the last hour, whatever answered them. Cache fills re-enter from the cache and count again.
+          description: Requests on the public entry points, HTTP (web) and HTTPS (websecure), in the last hour, whatever answered them. The buckets to its right add up to it; Not accounted shows what they miss. Cache fills re-enter from the cache and count again. Traefik's own answers (ping, ACME challenges) and the unknown-name router's 404s for unknown enbraile.vip names are not counted, since their service is internal.
         plugin:
           kind: StatChart
           spec:
@@ -29,7 +29,47 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint="websecure"}[1h])) or vector(0)
+                  query: sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)
+    funnelNoRoute:
+      kind: Panel
+      spec:
+        display:
+          name: No route
+          description: "Requests in the last hour whose host matched no router (an address instead of a name, another domain, a name on web without a redirect router), answered 404 by Traefik before CrowdSec: the entry points' count less the routers'. An unknown enbraile.vip name goes to the unknown-name router instead, which no metric counts."
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 'clamp_min((sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (sum(increase(traefik_router_requests_total{job="traefik",location="casper"}[1h])) or vector(0)), 0)'
+    funnelRedirected:
+      kind: Panel
+      spec:
+        display:
+          name: Redirected to HTTPS
+          description: Requests the HTTP-to-HTTPS redirect routers on the web entry point answered in the last hour. A browser that follows the redirect comes back on websecure and counts again.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: '(sum(increase(traefik_router_requests_total{job="traefik",location="casper",router=~".*-redirect@.*"}[1h])) or vector(0))'
     funnelCrowdsec:
       kind: Panel
       spec:
@@ -55,7 +95,7 @@ spec:
       spec:
         display:
           name: of which AppSec
-          description: Requests CrowdSec's AppSec engine blocked in the last hour (cs_appsec_block_total). The rest of the CrowdSec blocks are the bouncer's bans, which no metric counts.
+          description: Requests CrowdSec's AppSec engine blocked in the last hour (cs_appsec_block_total), a part of Blocked by CrowdSec and not added to the sum again. The rest of the CrowdSec blocks are the bouncer's bans, which no metric counts.
         plugin:
           kind: StatChart
           spec:
@@ -130,12 +170,32 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)), 0)
+    funnelFailed:
+      kind: Panel
+      spec:
+        display:
+          name: Failed before the app
+          description: 5xx a middleware answered in the last hour (the routers' 5xx less the services'), such as Badger's 500 while Pangolin restarts, plus 499s where the client left before an app was asked. A 499 that reached an app is counted as served.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 'clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)), 0)'
     funnelServed:
       kind: Panel
       spec:
         display:
           name: Served
-          description: Requests that reached a service (an app through the tunnel, the cache or Pangolin's dashboard) in the last hour, whatever the app answered. A cache miss counts at the cache and again at the app.
+          description: Requests that reached a service (an app through the tunnel, the cache or Pangolin's dashboard) in the last hour, whatever the app answered, its 304 revalidations and 499 cancellations included. A cache miss counts at the cache and again at the app.
         plugin:
           kind: StatChart
           spec:
@@ -150,12 +210,32 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: sum(increase(traefik_service_requests_total{job="traefik",location="casper"}[1h])) or vector(0)
+    funnelNotAccounted:
+      kind: Panel
+      spec:
+        display:
+          name: Not accounted
+          description: Requests in less every bucket to its left (AppSec's, already in CrowdSec's, aside), in the last hour. It reads 0, or within rounding of it, when every answer has a bucket; a middleware answering with a code no bucket takes (a 404 or 400 from a router's middleware) shows here.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 0
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: '(sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (clamp_min((sum(increase(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[1h])) or vector(0)) - (sum(increase(traefik_router_requests_total{job="traefik",location="casper"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_router_requests_total{job="traefik",location="casper",router=~".*-redirect@.*"}[1h])) or vector(0))) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="403"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="401"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"3..",router!~".*-redirect@.*"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"3.."}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code="429"}[1h])) or vector(0)), 0)) - (clamp_min((sum(increase(traefik_router_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)) - (sum(increase(traefik_service_requests_total{job="traefik",location="casper",code=~"5..|499"}[1h])) or vector(0)), 0)) - ((sum(increase(traefik_service_requests_total{job="traefik",location="casper"}[1h])) or vector(0)))'
     entryByCode:
       kind: Panel
       spec:
         display:
           name: Requests in by code
-          description: Requests per second on the HTTPS entry point per status code sent to the client, over 5m.
+          description: Requests per second on the HTTP and HTTPS entry points per status code sent to the client, over 5m.
         plugin:
           kind: TimeSeriesChart
           spec:
@@ -168,7 +248,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (code) (rate(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint="websecure"}[5m]))
+                  query: sum by (code) (rate(traefik_entrypoint_requests_total{job="traefik",location="casper",entrypoint=~"web|websecure"}[5m]))
                   seriesNameFormat: '{{code}}'
     middlewareByCode:
       kind: Panel
@@ -399,45 +479,69 @@ spec:
             width: 4
             height: 5
             content:
-              $ref: '#/spec/panels/funnelCrowdsec'
+              $ref: '#/spec/panels/funnelNoRoute'
           - x: 8
             y: 0
-            width: 3
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelRedirected'
+          - x: 12
+            y: 0
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelCrowdsec'
+          - x: 16
+            y: 0
+            width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelAppsec'
-          - x: 11
+          - x: 20
             y: 0
             width: 4
             height: 5
             content:
               $ref: '#/spec/panels/funnelPangolin'
-          - x: 15
-            y: 0
-            width: 3
+          - x: 0
+            y: 5
+            width: 5
             height: 5
             content:
               $ref: '#/spec/panels/funnelLogin'
-          - x: 18
-            y: 0
-            width: 3
+          - x: 5
+            y: 5
+            width: 5
             height: 5
             content:
               $ref: '#/spec/panels/funnelRateLimited'
-          - x: 21
-            y: 0
-            width: 3
+          - x: 10
+            y: 5
+            width: 5
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelFailed'
+          - x: 15
+            y: 5
+            width: 5
             height: 5
             content:
               $ref: '#/spec/panels/funnelServed'
-          - x: 0
+          - x: 20
             y: 5
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/funnelNotAccounted'
+          - x: 0
+            y: 10
             width: 12
             height: 8
             content:
               $ref: '#/spec/panels/entryByCode'
           - x: 12
-            y: 5
+            y: 10
             width: 12
             height: 8
             content:

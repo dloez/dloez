@@ -30,3 +30,11 @@ resource "b2_application_key" "tom_longhorn" {
     "deleteFiles",
   ]
 }
+
+resource "b2_application_key" "casper_monitoring" {
+  key_name = "dloez-casper-monitoring-b2"
+  capabilities = [
+    "listBuckets",
+    "listFiles",
+  ]
+}

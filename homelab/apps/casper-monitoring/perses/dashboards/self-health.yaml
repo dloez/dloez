@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Monitoring self-health
-    description: VictoriaMetrics' and VictoriaLogs' own health, from their /metrics scraped by VictoriaMetrics.
+    description: VictoriaMetrics' and VictoriaLogs' own health, from their /metrics scraped by VictoriaMetrics, and the monitoring server's host and containers, from its Alloy.
   duration: 6h
   refreshInterval: 1m
   panels:
@@ -244,6 +244,163 @@ spec:
                 spec:
                   query: sum by (job) (rate(vm_http_request_errors_total[5m]))
                   seriesNameFormat: '{{job}}'
+    serverUp:
+      kind: Panel
+      spec:
+        display:
+          name: Collector
+          description: Whether the server's Alloy scraped the host, its containers and itself at its last scrape.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: up{server="monitoring"}
+                  seriesNameFormat: '{{job}}'
+    serverDisk:
+      kind: Panel
+      spec:
+        display:
+          name: Disk use
+          description: Share of the server's root filesystem in use, which holds the stack and its data.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - node_filesystem_avail_bytes{server="monitoring",mountpoint="/"} / node_filesystem_size_bytes{server="monitoring",mountpoint="/"}
+                  seriesNameFormat: '{{mountpoint}}'
+    serverMemory:
+      kind: Panel
+      spec:
+        display:
+          name: RAM and swap
+          description: The server's RAM in use (total less available) and swap in use.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: node_memory_MemTotal_bytes{server="monitoring"} - node_memory_MemAvailable_bytes{server="monitoring"}
+                  seriesNameFormat: RAM used
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: node_memory_MemTotal_bytes{server="monitoring"}
+                  seriesNameFormat: RAM total
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: node_memory_SwapTotal_bytes{server="monitoring"} - node_memory_SwapFree_bytes{server="monitoring"}
+                  seriesNameFormat: swap used
+    serverCpu:
+      kind: Panel
+      spec:
+        display:
+          name: Server CPU
+          description: Share of the server's CPU busy.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: percent-decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: 1 - avg(rate(node_cpu_seconds_total{server="monitoring",mode="idle"}[5m]))
+                  seriesNameFormat: busy
+    containerMemory:
+      kind: Panel
+      spec:
+        display:
+          name: Container memory
+          description: Working-set memory per container on the server.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: bytes
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (name) (container_memory_working_set_bytes{server="monitoring",job="integrations/cadvisor",name!=""})
+                  seriesNameFormat: '{{name}}'
+    containerCpu:
+      kind: Panel
+      spec:
+        display:
+          name: Container CPU
+          description: CPU cores used per container on the server.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (name) (rate(container_cpu_usage_seconds_total{server="monitoring",job="integrations/cadvisor",name!=""}[5m]))
+                  seriesNameFormat: '{{name}}'
   layouts:
     - kind: Grid
       spec:
@@ -326,3 +483,46 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/logsStored'
+    - kind: Grid
+      spec:
+        display:
+          title: Server
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 24
+            height: 4
+            content:
+              $ref: '#/spec/panels/serverUp'
+          - x: 0
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/serverDisk'
+          - x: 8
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/serverMemory'
+          - x: 16
+            y: 4
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/serverCpu'
+          - x: 0
+            y: 12
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/containerMemory'
+          - x: 12
+            y: 12
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/containerCpu'

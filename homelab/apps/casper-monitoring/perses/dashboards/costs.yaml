@@ -1,0 +1,206 @@
+---
+kind: Dashboard
+metadata:
+  name: costs
+  project: homelab
+spec:
+  display:
+    name: Costs
+    description: "What the homelab costs, from the monitoring server's sully exporter: Vultr's pending charges and balance from Vultr's account API, and an estimate of B2's monthly storage bill from sully's bucket sizes. Cloudflare and fixed subscriptions are not counted."
+  duration: 7d
+  refreshInterval: 5m
+  panels:
+    vultrPending:
+      kind: Panel
+      spec:
+        display:
+          name: Vultr pending charges
+          description: Charges Vultr has accrued since the last invoice, as its account API reports them.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: usd
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(last_over_time(vultr_pending_charges_usd{job="sully-exporter"}[3h]))
+    vultrBalance:
+      kind: Panel
+      spec:
+        display:
+          name: Vultr balance
+          description: The account balance exactly as Vultr's account API reports it, sign included.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: usd
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(last_over_time(vultr_balance_usd{job="sully-exporter"}[3h]))
+    b2Estimate:
+      kind: Panel
+      spec:
+        display:
+          name: B2 storage, estimated per month
+          description: What a month of B2 storage costs at sully's current size, every bucket summed, at $6.95 per TB after the account's first 10 GB, taking a TB as 10^12 bytes. B2 bills the month's average, so a bucket that grew mid-month bills less than this. Downloads are not counted.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: usd
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(last_over_time(sully_storage_estimated_monthly_cost_usd{job="sully-exporter"}[3h]))
+    lastScan:
+      kind: Panel
+      spec:
+        display:
+          name: Last scan
+          description: Time since the exporter last read each provider. It reads hourly, so past 2h the figures beside it are stale.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 2
+                  color: '#ef6c00'
+                - value: 6
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max(last_over_time(vultr_exporter_last_success_timestamp_seconds{job="sully-exporter"}[7d]))) / 3600
+                  seriesNameFormat: vultr
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max(last_over_time(sully_exporter_last_success_timestamp_seconds{job="sully-exporter"}[7d]))) / 3600
+                  seriesNameFormat: b2
+    vultrPendingOverTime:
+      kind: Panel
+      spec:
+        display:
+          name: Vultr pending charges over time
+          description: Pending charges by hour. They climb through the month and drop when Vultr invoices.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: usd
+                decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(last_over_time(vultr_pending_charges_usd{job="sully-exporter"}[3h]))
+                  seriesNameFormat: pending charges
+    b2EstimateOverTime:
+      kind: Panel
+      spec:
+        display:
+          name: B2 storage estimate over time
+          description: The monthly estimate by hour, which moves with sully's size.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: usd
+                decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(last_over_time(sully_storage_estimated_monthly_cost_usd{job="sully-exporter"}[3h]))
+                  seriesNameFormat: estimate per month
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Now
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/vultrPending'
+          - x: 6
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/vultrBalance'
+          - x: 12
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/b2Estimate'
+          - x: 18
+            y: 0
+            width: 6
+            height: 6
+            content:
+              $ref: '#/spec/panels/lastScan'
+    - kind: Grid
+      spec:
+        display:
+          title: Over time
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/vultrPendingOverTime'
+          - x: 12
+            y: 0
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/b2EstimateOverTime'

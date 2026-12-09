@@ -195,7 +195,7 @@ Start the Pangolin server's Alloy, which sends its metrics and Traefik's access 
 **Verification:**
 
 - With SSH open, `ssh root@$IP 'docker logs --since 2m alloy 2>&1 | grep level=error'` prints nothing a few minutes after the recreate.
-- In Perses' Explore with the `victoriametrics` datasource, `up{location="casper"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
+- In Perses' Explore with the `victoriametrics` datasource, `up{server="pangolin"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
 - `sum by (router) (rate(traefik_router_requests_total{location="casper"}[5m]))` lists Pangolin's routers, and `cs_active_decisions` answers.
 - In Explore with `victorialogs`, `job:traefik-access | stats by (country) count()` over the last hour shows `ES` among the countries.
 - `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` shows the merge commit.
@@ -241,6 +241,116 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 - From the LAN, the same name works the same way.
 - The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.
 - The monitoring server still publishes no UI port: from home, `curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$MON:8080/` prints `000` (no connection), and in Vultr's console its firewall group still has its 5 rules plus any open SSH rule.
+
+## Watch the monitoring server from outside
+
+Start the monitoring server's heartbeat, which pings an external checker every five minutes so that the server's own death is noticed, and check its own collector ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Repeat step 4 after the server is rebuilt; the item from step 3 outlives it.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), and Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
+
+1. **Merge the change** that adds `alloy` and `heartbeat` to `apps/casper-monitoring/`, squash-merged. The whole stack restarts; Alloy starts sending at once, and the heartbeat idles: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs heartbeat'` prints `no heartbeat URL in secrets/heartbeat.env; idling`.
+
+2. **Create the check.** Sign up for healthchecks.io's free plan, then add a check named `dloez-casper-monitoring-heartbeat` with a period of 5 minutes and a grace time of 10 minutes, and turn on a notification that reaches the owner (email, or the phone app). Copy its ping URL (`https://hc-ping.com/<uuid>`).
+
+3. **Keep the URL in `Homelab - Casper`**, as a Password item `Healthchecks - Monitoring Heartbeat` with the URL in its `password` field. Anyone holding it can keep the check green, so it goes nowhere else.
+
+4. **Place it on the server** with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), without printing it:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'HEARTBEAT_URL='; op read "op://Homelab - Casper/Healthchecks - Monitoring Heartbeat/password"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/heartbeat.env.tmp && mv /srv/monitoring/secrets/heartbeat.env.tmp /srv/monitoring/secrets/heartbeat.env'
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps heartbeat && sleep 15 && docker logs heartbeat'
+    ```
+
+    The log is empty: the first ping went out and `curl` printed nothing. `heartbeat ping failed` means the URL or the server's outbound path is wrong.
+
+5. **Test the switch** while SSH is still open: `ssh root@$MON 'systemctl stop monitoring.service'`, wait 16 minutes, and the check turns down and notifies. Then `ssh root@$MON 'systemctl start monitoring.service'`; the check turns up again within a few minutes. While the stack is stopped, `tom` and `casper` cannot write and retry, so the dashboards may show a gap for those minutes.
+
+6. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- healthchecks.io shows the check up, with a ping every five minutes from the monitoring server's address.
+- In Perses, the self-health dashboard's Server row shows `up` for `integrations/unix`, `integrations/cadvisor` and `integrations/alloy`, and draws disk use, RAM and swap, CPU, and memory and CPU per container, the stack's containers among them.
+- In Explore with `victoriametrics`, `up{server="pangolin"}` still lists only the Pangolin server's jobs, and the Public Edge dashboard is unchanged.
+
+## Watch sully's buckets
+
+Give the monitoring server's `sully-exporter` its list-only B2 key, so the Storage dashboard's `sully` row shows each bucket's size and the newest backup's age ([sully → Monitoring](../explanation/sully.md#monitoring)). Repeat step 4 after the server is rebuilt. After the key is rotated ([sully → Credentials and vaults](../explanation/sully.md#credentials-and-vaults)), repeat step 2, put the new outputs into the existing item's two fields instead of creating it in step 3, and repeat step 4.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)), and `sully` exists ([create sully](create-sully.md)).
+
+1. **Merge the change** that adds `b2_application_key.casper_monitoring` to `sully` and `sully-exporter` to `apps/casper-monitoring/`, squash-merged. The `Sully OpenTofu` workflow creates the key `dloez-casper-monitoring-b2` on `main`, and the monitoring stack restarts with the exporter idling: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no keys; idling` after a `skipping` line for each missing key.
+
+2. **Check the key's rights.** In Backblaze, Application Keys lists `dloez-casper-monitoring-b2` for all buckets with only `listBuckets` and `listFiles`. Any other capability means the change was not the one reviewed; stop.
+
+3. **Keep it in `Homelab - Casper`** as an API Credential item `Backblaze - Monitoring` with a text field `b2-key-id` and a password field `b2-application-key`, from `sully`'s directory with its wrapper from [create sully](create-sully.md), without printing the secret:
+
+    ```sh
+    op item create --category "API Credential" --vault "Homelab - Casper" --title "Backblaze - Monitoring" \
+      "b2-key-id[text]=$(otofu output -raw casper_monitoring_application_key_id)" \
+      "b2-application-key[password]=$(otofu output -raw casper_monitoring_application_key)" >/dev/null
+    op read "op://Homelab - Casper/Backblaze - Monitoring/b2-key-id"
+    ```
+
+    The last line prints the key ID that Application Keys shows for `dloez-casper-monitoring-b2`.
+
+4. **Place it on the server** with SSH open, from `casper`'s directory with its wrapper:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'B2_APPLICATION_KEY_ID='; op read "op://Homelab - Casper/Backblaze - Monitoring/b2-key-id"; printf 'B2_APPLICATION_KEY='; op read "op://Homelab - Casper/Backblaze - Monitoring/b2-application-key"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/sully-exporter.env.tmp && mv /srv/monitoring/secrets/sully-exporter.env.tmp /srv/monitoring/secrets/sully-exporter.env'
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps sully-exporter && sleep 60 && docker logs sully-exporter'
+    ```
+
+    Once the first scan has pushed, the log holds only the `skipping` line for a missing Vultr key, if any; a large bucket can take longer than a minute. `collection failed: HTTPError: HTTP Error 401` means the key ID or key is wrong.
+
+5. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- In Perses, the Storage dashboard's `sully` row shows a last scan under an hour old, a size and file count for every bucket in Backblaze's Buckets page, OpenTofu's state bucket included, and the newest backup's age under 24 hours.
+- Each bucket's size is within a few percent of the Buckets page's figure for it.
+
+## Show what the homelab costs
+
+Give the monitoring server's `sully-exporter` a Vultr key that can read billing and nothing else, so the Costs dashboard shows Vultr's pending charges and balance beside the B2 storage estimate ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). The B2 estimate needs nothing here beyond [Watch sully's buckets](#watch-sullys-buckets). Repeat step 4 after the server is rebuilt, and step 2's allowlist after its addresses change.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), and Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
+
+1. **Merge the change** that adds the Vultr half and the Costs dashboard to `apps/casper-monitoring/`, squash-merged. The stack restarts with the exporter skipping Vultr: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no key in secrets/vultr-billing.env; skipping vultr`.
+
+2. **Create the key.** In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-monitoring-billing` that allows the single action `account.billing.Read` of the **Account** category and nothing else; never the whole category, which can create users and keys. Then Users → Add User, **User Type** Service User, named `dloez-casper-monitoring-billing`, with that policy attached; on its API Access, add only the monitoring server's addresses to the access control list (`otofu output -raw monitoring_ipv4` as a `/32` and `otofu output -raw monitoring_ipv6` as a `/128`, from `casper`'s directory with its wrapper) and create an API key without expiry.
+
+3. **Keep it in `Homelab - Casper`** as a Password item `Vultr - Monitoring Billing` with the key in its `password` field.
+
+4. **Place it on the server** with SSH open, from `casper`'s directory with its wrapper, without printing it:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'VULTR_API_KEY='; op read "op://Homelab - Casper/Vultr - Monitoring Billing/password"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/vultr-billing.env.tmp && mv /srv/monitoring/secrets/vultr-billing.env.tmp /srv/monitoring/secrets/vultr-billing.env'
+    ```
+
+5. **Check its rights from the server**, the only address its allowlist accepts; the key reaches `curl` through standard input, never a command line:
+
+    ```sh
+    ssh root@$MON '. /srv/monitoring/secrets/vultr-billing.env; for p in account instances users; do printf "Authorization: Bearer %s" "$VULTR_API_KEY" | curl -s -o /dev/null -w "$p %{http_code}\n" -H @- "https://api.vultr.com/v2/$p"; done'
+    ```
+
+    `account 200`, `instances 403` and `users 403` mean the policy holds. Any other `200` means the policy allows more than `account.billing.Read`: delete the key and fix the policy before going on. `account 403` means the one action does not cover the account call; stop, since a wider policy is the owner's call.
+
+6. **Start reading it:** `ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps sully-exporter && sleep 60 && docker logs sully-exporter'`. The log has no `vultr collection failed` line; `HTTPError: HTTP Error 401` means the key is wrong, and `403` that the allowlist or the policy refuses it.
+
+7. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- In Perses, the Costs dashboard shows a last scan under an hour old for `vultr` and `b2`.
+- Its Vultr pending charges match the pending charges on Vultr's Billing page, give or take the hour since the last scan.
+- Its B2 estimate is about the Buckets page's total size, less 10 GB, times $6.95 per TB.
 
 ## Log in over SSH
 

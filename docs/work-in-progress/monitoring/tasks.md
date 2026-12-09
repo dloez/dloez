@@ -2,55 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Monitor the monitoring server, with a dead-man's switch
-
-**Do:**
-- [ ] Add Alloy (or vmagent) on the monitoring server for its host and containers onto the self-health dashboard (VictoriaMetrics already scrapes itself and VictoriaLogs through `config/victoriametrics/scrape.yaml`).
-- [ ] Send a heartbeat every few minutes to a free external checker (for example healthchecks.io), whose URL lives in `casper`'s vault.
-
-**Acceptance:**
-- Claude-run: the stack gate.
-- Human-run: stopping the stack for longer than the checker's grace period makes it report the check down; disk use and RAM show on the dashboard.
-- Reuse: the same Alloy config shape as `casper`'s.
-- Neighbors: `homelab/apps/casper/` Alloy service.
-- Forbidden: a heartbeat URL in git.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-
-## Watch sully's buckets and backup age
-
-**Do:**
-- [ ] Add a list-only `b2_application_key` (`dloez-casper-monitoring-b2`, or the convention's name) in `sully`'s OpenTofu root with a sensitive output; never create it by hand.
-- [ ] Add a small exporter on the monitoring server (a timer that pushes bucket bytes, file counts and the newest Longhorn backup's time to VictoriaMetrics' import API).
-- [ ] Add a Storage panel for `sully`.
-
-**Acceptance:**
-- Claude-run: `tofu fmt`/`validate` in `sully`; sully shellcheck; stack gate.
-- Human-run: after the `Sully OpenTofu` apply and copying the key into `Homelab - Casper`, bucket sizes show in Perses and match the B2 console within a few percent.
-- Reuse: `sully`'s consumer-key pattern (`b2_application_key`, sensitive outputs, copied once).
-- Neighbors: `tom`'s Longhorn key in `homelab/infrastructure/terraform/sully/main.tf`.
-- Forbidden: a key with write or delete rights; `sully` writing to another vault.
-
-**Touches:** `homelab/infrastructure/terraform/sully/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Stand up the monitoring server with authenticated ingest
-
-## Show what the homelab costs
-
-**Do:**
-- [ ] Verify Vultr can give an API key restricted to billing (a sub-user with only the billing ACL). If it cannot, stop and add a `**Needs the author:**` entry above this one.
-- [ ] Poll Vultr's pending charges and balance hourly and compute B2's estimated monthly cost from the previous entry's bytes; push both to VictoriaMetrics.
-- [ ] Add a Costs dashboard.
-
-**Acceptance:**
-- Claude-run: stack gate; shellcheck on new scripts.
-- Human-run: the dashboard's Vultr figure matches the Vultr console's pending charges.
-- Reuse: the previous entry's exporter.
-- Neighbors: the sully exporter.
-- Forbidden: a full-access Vultr key on the monitoring server.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Watch sully's buckets and backup age
-
 ## Probe the home router and internet line
 
 Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casper` and a public target, with latency and loss panels.
@@ -66,6 +17,23 @@ Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casp
 - Forbidden: none.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
+
+## Count requests for unknown enbraile.vip names
+
+Requests for names under `enbraile.vip` that no resource serves (scanners, typos) go to the catch-all `unknown-name` router, whose service is `noop@internal`; with `addInternals` off, Traefik v3.7 counts them nowhere, not at the entry point, the router or in the access log, so they and CrowdSec's `403`s on them are missing from the Public Edge funnel ([casper → Collector](../../homelab/explanation/casper.md#collector), found 2026-12-09). The owner wants them counted (2026-12-09).
+
+**Do:**
+- [ ] Make `unknown-name`'s requests visible to Traefik's metrics and access log: give the router a service of `casper`'s own that answers `404` (preferred: no change to what Traefik counts for its own internals), or turn on `addInternals` for metrics and the access log if that is simpler; check locally with the stack's pinned Traefik which one makes them appear at the entry point, the router and the access log, and that the answer is still a plain `404` under the valid certificate.
+- [ ] Add a "Unknown names" bucket to the Public Edge funnel and make "Not accounted" subtract it; update `casper.md` (Certificates' catch-all paragraph, Collector's funnel bullet).
+
+**Acceptance:**
+- Claude-run: the stack gate; `percli lint`; a local Traefik v3.7.20 with the repo's config counts a request for `nothing.enbraile.vip` in `traefik_entrypoint_requests_total` and `traefik_router_requests_total{router="unknown-name@file"}` and logs it.
+- Human-run: after deploy, `curl -sI https://nothing.enbraile.vip` returns `404`, and the funnel's "Unknown names" counts it.
+- Reuse: the funnel's existing buckets in `public-edge.yaml`.
+- Neighbors: the `unknown-name` router in `homelab/apps/casper/config/traefik/dynamic_config.yml`.
+- Forbidden: changing what an unknown name answers (it stays a `404` under a valid certificate).
+
+**Touches:** `homelab/apps/casper/config/traefik/`, `homelab/apps/casper-monitoring/perses/dashboards/public-edge.yaml`, `docs/homelab/explanation/casper.md`
 
 ## Read the home router over SNMP
 
@@ -101,7 +69,6 @@ vmalert and Alertmanager on the monitoring server, rules in git: node down, disk
 - Forbidden: the kubernetes-mixin's full rule set.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Monitor the monitoring server, with a dead-man's switch
 
 ## Replace Flux's Discord notifications with monitoring alerts
 

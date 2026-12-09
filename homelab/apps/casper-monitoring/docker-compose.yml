@@ -126,6 +126,93 @@ services:
     networks:
       - ui
 
+  alloy:
+    image: docker.io/grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    container_name: alloy
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./data/alloy:/var/lib/alloy/data
+      - /proc:/host/proc:ro
+      - /:/host/root:ro,rslave
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  heartbeat:
+    image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    container_name: heartbeat
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$$HEARTBEAT_URL" ]; then
+          echo "no heartbeat URL in secrets/heartbeat.env; idling" >&2
+          exec sleep 2147483647
+        fi
+        while :; do
+          if curl -fsS -m 10 -o /dev/null http://victoriametrics:8428/health; then
+            curl -fsS -m 10 --retry 2 -o /dev/null "$$HEARTBEAT_URL" || echo "heartbeat ping failed" >&2
+          else
+            echo "victoriametrics is not healthy; no heartbeat sent" >&2
+          fi
+          sleep 300
+        done
+    env_file:
+      - path: ./secrets/heartbeat.env
+        required: false
+
+  sully-exporter:
+    image: docker.io/library/python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
+    container_name: sully-exporter
+    restart: unless-stopped
+    init: true
+    user: '0:0'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    command:
+      - python
+      - -u
+      - /etc/sully-exporter/exporter.py
+    env_file:
+      - path: ./secrets/sully-exporter.env
+        required: false
+      - path: ./secrets/vultr-billing.env
+        required: false
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+    volumes:
+      - ./config/sully-exporter:/etc/sully-exporter:ro
+
   caddy:
     image: docker.io/library/caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
     container_name: caddy
