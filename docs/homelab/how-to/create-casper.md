@@ -352,6 +352,61 @@ Give the monitoring server's `sully-exporter` a Vultr key that can read billing 
 - Its Vultr pending charges match the pending charges on Vultr's Billing page, give or take the hour since the last scan.
 - Its B2 estimate is about the Buckets page's total size, less 10 GB, times $6.95 per TB.
 
+## Send alerts to Discord
+
+Give the monitoring server's Alertmanager the webhook of a Discord channel of its own, kept apart from Flux's, so the curated alerts and their resolutions reach the owner ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server), Alerts). Repeat step 4 after the server is rebuilt; the item from step 3 outlives it.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)), and `tom` sends to it.
+
+1. **Merge the change** that adds `vmalert`, `vmalert-logs` and `alertmanager` to `apps/casper-monitoring/`, squash-merged. The whole stack restarts, the rules start evaluating, and Alertmanager cannot send yet: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs alertmanager'` starts with `no webhook in secrets/discord-alerts.env; alerts are not sent to Discord`.
+
+2. **Create the channel and its webhook.** In the owner's Discord server, add a text channel for the homelab's alerts, not Flux's. In its settings, Integrations → Webhooks → New Webhook, name it `dloez-casper-monitoring-alerts`, and Copy Webhook URL (`https://discord.com/api/webhooks/<id>/<token>`).
+
+3. **Keep the URL in `Homelab - Casper`**, as a Password item `Discord - Homelab Alerts` with the URL in its `password` field. Anyone holding it can post to the channel, so it goes nowhere else.
+
+4. **Place it on the server** with SSH open, from `casper`'s directory with its wrapper, without printing it:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'DISCORD_WEBHOOK_URL='; op read "op://Homelab - Casper/Discord - Homelab Alerts/password"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/discord-alerts.env.tmp && mv /srv/monitoring/secrets/discord-alerts.env.tmp /srv/monitoring/secrets/discord-alerts.env'
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps alertmanager && sleep 15 && docker logs alertmanager'
+    ```
+
+    The log no longer has the `no webhook` line. Alerts already firing are sent at Alertmanager's next group interval, within 5 minutes.
+
+5. **Send a test alert** while SSH is still open:
+
+    ```sh
+    ssh root@$MON 'docker exec alertmanager amtool alert add AlertmanagerTest severity=warning --annotation=summary="Test from the how-to" --alertmanager.url=http://127.0.0.1:9093'
+    ```
+
+    The channel shows `[FIRING:1] AlertmanagerTest` within a minute, and `[RESOLVED] AlertmanagerTest` about 5 minutes later, when the alert, which nothing re-sends, times out. `Notify for alerts failed` in `docker logs alertmanager` with `401` or `404` means the URL is wrong.
+
+6. **Close SSH** with `otofu apply`.
+
+7. **Test a real rule** on `tom`, with a Deployment Flux does not own, in a namespace of its own:
+
+    ```sh
+    kubectl create namespace alert-test
+    kubectl -n alert-test create deployment crashloop --image=busybox -- sh -c 'exit 1'
+    ```
+
+    Within about 20 minutes (the pod has to be in `CrashLoopBackOff`, then the rule holds for 10 minutes) the channel shows `[FIRING:1] CrashLooping`. Then `kubectl delete namespace alert-test`; `[RESOLVED] CrashLooping` follows within about 15 minutes, once the 5-minute look-back clears and Alertmanager's group interval passes.
+
+8. **Test the Flux rules** on `tom`, with a Kustomization outside git that points at a path the repo does not have, so Flux's own objects stay untouched:
+
+    ```sh
+    flux create kustomization alert-test --source=GitRepository/flux-system --path=./does-not-exist --prune=true --interval=1m
+    ```
+
+    The command waits for it to become Ready and reports the failure; that is expected. A missing path fails with one reason only, so each rule fires once. Within about 10 minutes the channel shows `[FIRING:1] FluxReconcileFailed` (vmalert-logs evaluates every 5 minutes), and within about 15 `[FIRING:1] FluxNotReady`. Then `flux delete kustomization alert-test --silent`; `[RESOLVED] FluxNotReady` follows within about 10 minutes, and `[RESOLVED] FluxReconcileFailed` within about 20, once the last Warning event leaves the rule's 10-minute window. Until Flux's own Discord notifications are removed, the failure also posts to Flux's channel.
+
+**Verification:**
+
+- In Perses, the self-health dashboard's Up panel shows `vmalert`, `vmalert-logs` and `alertmanager` up, and its Alerts row's Notifications failed panel falls to 0 within an hour of step 4, as the failed sends from before it leave its one-hour window.
+- The channel holds the test alert, the crash-loop alert and both Flux alerts, each followed by its resolution.
+
 ## Log in over SSH
 
 The private key stays in 1Password. Two ways work from WSL2, where the Linux `op` CLI is signed in by hand and the 1Password desktop app is not integrated:

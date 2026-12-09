@@ -185,6 +185,116 @@ services:
       - path: ./secrets/heartbeat.env
         required: false
 
+  vmalert:
+    image: docker.io/victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1
+    container_name: vmalert
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      alertmanager:
+        condition: service_healthy
+    command:
+      - -rule=/etc/vmalert/metrics.yaml
+      - -datasource.url=http://victoriametrics:8428
+      - -remoteWrite.url=http://victoriametrics:8428
+      - -remoteRead.url=http://victoriametrics:8428
+      - -notifier.url=http://alertmanager:9093
+      - -httpListenAddr=:8880
+    volumes:
+      - ./config/vmalert:/etc/vmalert:ro
+    healthcheck:
+      test:
+        ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8880/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  vmalert-logs:
+    image: docker.io/victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1
+    container_name: vmalert-logs
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      victorialogs:
+        condition: service_started
+      alertmanager:
+        condition: service_healthy
+    command:
+      - -rule=/etc/vmalert/logs.yaml
+      - -rule.defaultRuleType=vlogs
+      - -datasource.url=http://victorialogs:9428
+      - -remoteWrite.url=http://victoriametrics:8428
+      - -remoteRead.url=http://victoriametrics:8428
+      - -notifier.url=http://alertmanager:9093
+      - -httpListenAddr=:8880
+    volumes:
+      - ./config/vmalert:/etc/vmalert:ro
+    healthcheck:
+      test:
+        ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8880/health']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  alertmanager:
+    image: docker.io/prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    container_name: alertmanager
+    restart: unless-stopped
+    init: true
+    user: '0:0'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -n "$$DISCORD_WEBHOOK_URL" ]; then
+          printf '%s' "$$DISCORD_WEBHOOK_URL" > /run/alertmanager/discord-webhook-url
+        else
+          echo "no webhook in secrets/discord-alerts.env; alerts are not sent to Discord" >&2
+        fi
+        unset DISCORD_WEBHOOK_URL
+        exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yaml --storage.path=/alertmanager --cluster.listen-address= --log.level=warn
+    env_file:
+      - path: ./secrets/discord-alerts.env
+        required: false
+    volumes:
+      - ./config/alertmanager:/etc/alertmanager:ro
+      - ./data/alertmanager:/alertmanager
+    tmpfs:
+      - /run/alertmanager
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '-q',
+          '-O',
+          '/dev/null',
+          'http://127.0.0.1:9093/-/healthy'
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
   sully-exporter:
     image: docker.io/library/python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
     container_name: sully-exporter

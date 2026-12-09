@@ -46,6 +46,12 @@ Apply a change to a `*.patch.yaml` in `homelab/infrastructure/talos/tom/` to the
    talosctl -n 192.168.1.10 upgrade-k8s --to <current version>
    ```
 
+5. If the change touches `cluster.etcd` (for example its `extraArgs`), restart etcd so it reads them: Talos updates etcd's spec on `apply-config` but keeps the running etcd as it was (seen on 2026-12-09: `talosctl get etcdspec` held `listen-metrics-urls` while the process ran without it). On the single control plane this means a short API outage; reboot the node, which is certain to apply it:
+
+   ```sh
+   talosctl -n 192.168.1.10 reboot
+   ```
+
 ## Verification
 
 - `talosctl -n 192.168.1.10 service` lists `etcd` and `kubelet` as `Running` and healthy, and `talosctl -n 192.168.1.10 etcd status` shows the member.

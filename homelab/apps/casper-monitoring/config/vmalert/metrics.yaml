@@ -1,0 +1,108 @@
+---
+groups:
+  - name: nodes
+    interval: 1m
+    rules:
+      - alert: NodeDown
+        expr: kube_node_status_condition{job="integrations/kubernetes/kube-state-metrics",condition="Ready",status="true"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Node {{ $labels.node }} on {{ $labels.cluster }} is not Ready.'
+      - alert: DiskAlmostFull
+        expr: (1 - node_filesystem_avail_bytes{job=~"integrations/node_exporter|integrations/unix",fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs|fuse.*"} / node_filesystem_size_bytes{job=~"integrations/node_exporter|integrations/unix",fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs|fuse.*"}) > 0.85 and on (job, instance, device, mountpoint) node_filesystem_readonly == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full.'
+      - alert: MemoryPressure
+        expr: node_memory_MemAvailable_bytes{job=~"integrations/node_exporter|integrations/unix"} / node_memory_MemTotal_bytes{job=~"integrations/node_exporter|integrations/unix"} < 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.instance }} has {{ $value | humanizePercentage }} of its memory available.'
+
+  - name: workloads
+    interval: 1m
+    rules:
+      - alert: CrashLooping
+        expr: max_over_time(kube_pod_container_status_waiting_reason{job="integrations/kubernetes/kube-state-metrics",reason="CrashLoopBackOff"}[5m]) >= 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} is crash-looping.'
+
+  - name: storage
+    interval: 1m
+    rules:
+      - alert: LonghornVolumeDegraded
+        expr: longhorn_volume_robustness{job="longhorn",state="degraded"} == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Longhorn volume of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is degraded.'
+      - alert: LonghornVolumeFaulted
+        expr: longhorn_volume_robustness{job="longhorn",state="faulted"} == 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Longhorn volume of {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is faulted.'
+      - alert: PVCAlmostFull
+        expr: kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free.'
+
+  - name: flux
+    interval: 1m
+    rules:
+      - alert: FluxNotReady
+        expr: max by (cluster, customresource_kind, namespace, name) (gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",ready!="True"})
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Flux {{ $labels.customresource_kind }} {{ $labels.namespace }}/{{ $labels.name }} on {{ $labels.cluster }} has not been Ready for 10 minutes.'
+
+  - name: targets
+    interval: 1m
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Scrape {{ $labels.job }} of {{ $labels.instance }} has failed for 10 minutes.'
+      - alert: NoDataFromTom
+        expr: absent_over_time(up{cluster="tom"}[10m])
+        labels:
+          severity: critical
+        annotations:
+          summary: 'No metrics from tom for 10 minutes.'
+      - alert: NoDataFromCasper
+        expr: absent_over_time(up{location="casper",server="pangolin"}[10m])
+        labels:
+          severity: critical
+        annotations:
+          summary: "No metrics from casper's Pangolin server for 10 minutes."
+      - alert: NoDataFromMonitoringCollector
+        expr: absent_over_time(up{location="casper",server="monitoring"}[10m])
+        labels:
+          severity: warning
+        annotations:
+          summary: "No metrics from the monitoring server's own Alloy for 10 minutes."
+      - alert: ExporterStale
+        expr: time() - max by (job, location, exporter) (label_set(last_over_time(sully_exporter_last_success_timestamp_seconds[7d]), "exporter", "b2") or label_set(last_over_time(vultr_exporter_last_success_timestamp_seconds[7d]), "exporter", "vultr")) > 3 * 3600
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The sully exporter has not read {{ $labels.exporter }} for {{ $value | humanizeDuration }}.'

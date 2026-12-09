@@ -1,0 +1,20 @@
+---
+groups:
+  - name: logs
+    type: vlogs
+    interval: 5m
+    rules:
+      - alert: NoLogsFromTom
+        expr: '_time:30m {cluster="tom"} container:* | stats count() as lines | filter lines:=0'
+        labels:
+          severity: warning
+          cluster: tom
+        annotations:
+          summary: 'No pod log lines from tom for 30 minutes.'
+      - alert: FluxReconcileFailed
+        expr: '_time:10m {cluster="tom", source="kubernetes-events", level="Warning"} | unpack_logfmt fields (sourcecomponent, kind) | filter sourcecomponent:in("kustomize-controller", "helm-controller", "source-controller", "image-reflector-controller", "image-automation-controller", "notification-controller") | stats by (namespace, kind, name, reason) count() as events'
+        labels:
+          severity: warning
+          cluster: tom
+        annotations:
+          summary: 'Flux {{ $labels.kind }} {{ $labels.namespace }}/{{ $labels.name }} on tom reported {{ $labels.reason }} {{ $value }} times in 10 minutes.'
