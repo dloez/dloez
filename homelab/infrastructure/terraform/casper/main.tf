@@ -29,7 +29,7 @@ locals {
   }
 
   user_data = templatefile("${path.module}/files/cloud-init.yaml.tftpl", {
-    hostname      = var.name
+    hostname      = "pangolin"
     docker_key    = file("${path.module}/files/docker-archive-keyring.asc")
     managed_files = local.managed_files
     runcmd = [

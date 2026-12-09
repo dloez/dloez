@@ -10,8 +10,13 @@ resource "vultr_ssh_key" "casper" {
   ssh_key = var.ssh_public_key
 }
 
-resource "vultr_firewall_group" "casper" {
-  description = "dloez-${var.name}-firewall"
+resource "vultr_firewall_group" "pangolin" {
+  description = "dloez-${var.name}-pangolin-firewall"
+}
+
+moved {
+  from = vultr_firewall_group.casper
+  to   = vultr_firewall_group.pangolin
 }
 
 locals {
@@ -33,7 +38,7 @@ locals {
 resource "vultr_firewall_rule" "open" {
   for_each = local.vultr_open_rules
 
-  firewall_group_id = vultr_firewall_group.casper.id
+  firewall_group_id = vultr_firewall_group.pangolin.id
   protocol          = each.value.protocol
   ip_type           = each.value.ip_type
   subnet            = local.vultr_families[each.value.ip_type].subnet
@@ -45,7 +50,7 @@ resource "vultr_firewall_rule" "open" {
 resource "vultr_firewall_rule" "icmp" {
   for_each = local.vultr_families
 
-  firewall_group_id = vultr_firewall_group.casper.id
+  firewall_group_id = vultr_firewall_group.pangolin.id
   protocol          = "icmp"
   ip_type           = each.key
   subnet            = each.value.subnet
@@ -56,7 +61,7 @@ resource "vultr_firewall_rule" "icmp" {
 resource "vultr_firewall_rule" "resolver" {
   for_each = local.vultr_resolver_rules
 
-  firewall_group_id = vultr_firewall_group.casper.id
+  firewall_group_id = vultr_firewall_group.pangolin.id
   protocol          = each.value.protocol
   ip_type           = "v4"
   subnet            = var.home_ipv4
@@ -68,7 +73,7 @@ resource "vultr_firewall_rule" "resolver" {
 resource "vultr_firewall_rule" "ssh" {
   count = nonsensitive(length(var.ssh_allowed_cidrs))
 
-  firewall_group_id = vultr_firewall_group.casper.id
+  firewall_group_id = vultr_firewall_group.pangolin.id
   protocol          = "tcp"
   ip_type           = local.ssh_rules[count.index].family == "IPv6" ? "v6" : "v4"
   subnet            = local.ssh_rules[count.index].start
@@ -77,21 +82,21 @@ resource "vultr_firewall_rule" "ssh" {
   notes             = "SSH, opened temporarily"
 }
 
-resource "vultr_instance" "casper" {
+resource "vultr_instance" "pangolin" {
   region            = var.region
   plan              = var.plan
   os_id             = var.snapshot == "" ? data.vultr_os.ubuntu.id : null
   snapshot_id       = var.snapshot == "" ? null : var.snapshot
-  label             = "dloez-${var.name}-server"
-  hostname          = var.name
+  label             = "dloez-${var.name}-pangolin-server"
+  hostname          = "pangolin"
   enable_ipv6       = true
   activation_email  = false
   ddos_protection   = false
-  firewall_group_id = vultr_firewall_group.casper.id
+  firewall_group_id = vultr_firewall_group.pangolin.id
   ssh_key_ids       = [vultr_ssh_key.casper.id]
   vpc_ids           = [vultr_vpc.homelab.id]
   user_data         = local.user_data
-  tags              = [var.name]
+  tags              = [var.name, "pangolin"]
 
   depends_on = [vultr_firewall_rule.open, vultr_firewall_rule.icmp, vultr_firewall_rule.resolver]
 
@@ -103,11 +108,16 @@ resource "vultr_instance" "casper" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = [user_data, os_id, snapshot_id, ssh_key_ids]
+    ignore_changes  = [user_data, os_id, snapshot_id, ssh_key_ids, hostname]
   }
 }
 
+moved {
+  from = vultr_instance.casper
+  to   = vultr_instance.pangolin
+}
+
 locals {
-  ipv4 = vultr_instance.casper.main_ip
-  ipv6 = cidrhost("${vultr_instance.casper.v6_main_ip}/128", 0)
+  ipv4 = vultr_instance.pangolin.main_ip
+  ipv6 = cidrhost("${vultr_instance.pangolin.v6_main_ip}/128", 0)
 }

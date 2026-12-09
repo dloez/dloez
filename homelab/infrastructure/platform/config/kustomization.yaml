@@ -13,3 +13,4 @@ resources:
   - longhorn-crypto-externalsecret.yaml
   - longhorn-encrypted-storageclass.yaml
   - longhorn-backup-target.yaml
+  - monitoring.yaml

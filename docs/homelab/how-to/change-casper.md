@@ -66,8 +66,8 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 1. Edit the `.tf` files on a branch and open a pull request. App hostnames need no change here: the wildcard record already covers them ([expose a service through casper](expose-service-through-casper.md)). The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in its pull request comment. Merging applies it.
 2. Merge. The workflow plans again on `main` and applies.
-3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request, to a plan `https://api.vultr.com/v2/plans` lists in `mad`. The plan must show `vultr_instance.casper` updated **in place**. How long the resize takes, and whether Vultr allows a smaller plan, is not checked: expect downtime and resize only upward.
-4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `region` (or `hostname`) is the one way to get there on purpose.
+3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request, to a plan `https://api.vultr.com/v2/plans` lists in `mad`. The plan must show `vultr_instance.pangolin` updated **in place**. How long the resize takes, and whether Vultr allows a smaller plan, is not checked: expect downtime and resize only upward.
+4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `region` is the one way to get there on purpose. `hostname` is in `ignore_changes`, so a new one reaches only a new server ([Rename the Pangolin server's hostname](#rename-the-pangolin-servers-hostname)).
 
 ## Change a host file
 
@@ -82,7 +82,7 @@ Host files are written by cloud-init only when a server is created, and `user_da
    op run --env-file=op.env -- ./sync-host.sh apply
    ```
 
-   For the monitoring server, name it first: `./sync-host.sh monitoring check` and `./sync-host.sh monitoring apply` (the server defaults to `casper`). There `apply` writes its files, applies the kernel settings, restarts Docker, reloads systemd, enables `casper-sync.timer` and `monitoring.service`, and restarts `monitoring.service`; it places no ACME token and needs no `CLOUDFLARE_API_TOKEN`.
+   For the monitoring server, name it first: `./sync-host.sh monitoring check` and `./sync-host.sh monitoring apply` (the server defaults to `pangolin`). There `apply` writes its files, applies the kernel settings, restarts Docker, reloads systemd, enables `casper-sync.timer` and `monitoring.service`, and restarts `monitoring.service`; it places no ACME token and needs no `CLOUDFLARE_API_TOKEN`.
 
 4. Close SSH with `otofu apply`.
 
@@ -93,6 +93,22 @@ A stack change in `apps/casper/` that needs a host-file change, such as a Compos
 `sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.
 
 `sync-host.sh check` is also the drift check: it exits 1 and lists every host file, and the token's path, that differs from the repo or from `CLOUDFLARE_API_TOKEN`. It does not cover what cloud-init did besides writing files (packages, the Docker apt source, swap, the hostname); those only change with a new server.
+
+## Rename the Pangolin server's hostname
+
+Once, after the change that named the Pangolin server after its role (2026-12-09; [casper → Why Vultr in Madrid](../explanation/casper.md#why-vultr-in-madrid)). `hostname` forces a new server in `vultr/vultr` v2.34.0, so OpenTofu ignores it and the running server keeps `casper` until it is renamed on the box. A rebuilt server gets `pangolin` from cloud-init and needs none of this.
+
+1. **Check the apply.** The change's `Casper OpenTofu` plan must show the server and its firewall group moved to `vultr_instance.pangolin` and `vultr_firewall_group.pangolin`, in-place updates only (the label, the firewall group's description and the tags) and 0 to destroy. Merge it and let the workflow apply.
+2. **Open SSH** from this machine ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)).
+3. **Rename it**, and change the old name to the new one in `/etc/hosts` if it is there (check first with `ssh root@$(otofu output -raw ipv4) grep -n casper /etc/hosts`):
+
+   ```sh
+   ssh root@$(otofu output -raw ipv4) "hostnamectl set-hostname pangolin && sed -i 's/\<casper\>/pangolin/g' /etc/hosts; hostname; cat /etc/hosts"
+   ```
+
+   cloud-init's per-boot hostname module leaves it alone afterwards: when the system's hostname differs from the one it last set (`/var/lib/cloud/data/previous-hostname`), it assumes the owner changed it and writes nothing (`update_hostname` in `cloudinit/distros/__init__.py`, read at cloud-init 24.4). Not verified on the box across a reboot.
+
+4. **Close SSH** with `otofu apply`.
 
 ## Place or rotate the ACME token
 
@@ -141,6 +157,7 @@ Replace the B2 key in `Backblaze - Tofu Casper State`, for example before it lea
 
 - `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` shows the last commit that touched `homelab/apps/casper/`.
 - The latest `Casper OpenTofu` run on `main` succeeded, and a manual re-run plans no changes.
+- After renaming the Pangolin server's hostname, Vultr's console lists `dloez-casper-pangolin-server`, `ssh root@$(otofu output -raw ipv4) hostname` prints `pangolin` (SSH open), and `curl -sSI https://pangolin.dloez.dev/` still answers.
 - After a host-file change or placing the ACME token, `op run --env-file=op.env -- ./sync-host.sh check` prints `server matches the repo`.
 - An unknown name answers `404` under a wildcard certificate, through the catch-all router: `curl -sI https://casper-check.enbraile.vip/` shows `HTTP/2 404` and an `x-casper-revision` header, and `echo | openssl s_client -connect casper-check.enbraile.vip:443 -servername casper-check.enbraile.vip 2>/dev/null | openssl x509 -noout -subject -issuer -ext subjectAltName` shows an issuer of Let's Encrypt and the names `DNS:enbraile.vip, DNS:*.enbraile.vip` (the subject, if Let's Encrypt still sets one, is `CN = enbraile.vip`). Run the same for `casper-check.<app>.enbraile.vip` for each app in the wildcard list (today `dj` and `showdown`).
 

@@ -32,7 +32,7 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
 ## Interfaces
 
 - **Q: How do senders reach it?** A: `casper`'s two servers talk over a Vultr VPC (private, free). `tom` pushes over HTTPS to vmauth at `ingest.monitoring.dloez.dev`, which checks a bearer token per sender, and Vultr's firewall allows that port only from `home_ipv4` (the variable `casper`'s resolver rules already use) (owner, 2026-12-09). Rejected: a WireGuard tunnel (one more thing to run), routing through Pangolin (it would couple monitoring to the thing it monitors).
-- **Q: How does the owner reach the UIs?** A: A Pangolin resource on `casper`, `monitoring.dloez.dev`, with Pangolin's SSO on (owner, 2026-12-09). Pangolin reaches Perses through a `pangolin-cli` connector on the monitoring server, a second site `monitoring`, keeping `disable_local_sites: true`; `dloez.dev` is Pangolin's `domain2` (owner, 2026-12-09, after Pangolin 1.27.2's source showed targets need a site and names need a verified base domain). The monitoring server publishes no UI itself. Trade-off accepted: when `casper`'s Pangolin is down, the UIs are unreachable too.
+- **Q: How does the owner reach the UIs?** A: A Pangolin resource on `casper`, `monitoring.dloez.dev`, with Pangolin's SSO on (owner, 2026-12-09). Pangolin reaches Perses through a `pangolin-cli` connector on the monitoring server, a second site named `casper` after its location (owner, 2026-12-09), keeping `disable_local_sites: true`; `dloez.dev` is Pangolin's `domain2` (owner, 2026-12-09, after Pangolin 1.27.2's source showed targets need a site and names need a verified base domain). The monitoring server publishes no UI itself. Trade-off accepted: when `casper`'s Pangolin is down, the UIs are unreachable too.
 
 ## Signals and targets
 
@@ -63,16 +63,15 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
   - Pod-log stages go in `podLogsViaLoki.extraLogProcessingStages`.
   - `nodeLogs` reads only journald, which Talos does not have, so Talos node logs need a receiver of our own.
   - The chart installs the Alloy CRD through `alloy-operator`.
+- **Checked 2026-12-09:** VictoriaLogs v1.55.0 accepts Alloy v1.22.0's `loki.write` protobuf push ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
+- **Checked 2026-12-09 (chart 4.6.3):** a destination reads its credentials from an existing Secret (`secret.create: false`), and every image the chart runs has an arm64 build ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Unverified, checked in the task that needs them:**
-  - whether a destination can take its credentials from an existing Secret (`secret.create: false`)
-  - whether Alloy's `loki.write` (protobuf) is accepted by VictoriaLogs
-  - whether every image has an arm64 build
   - how Talos's `machine.logging.destinations` reaches an Alloy receiver
   - whether the scheduler and controller-manager need Talos to bind them beyond localhost
 
 ## On `tom`
 
-- **Reconcile stage:** the config stage, beside external-dns, for the same reason: the chart needs a secret that only exists once the config stage's `ClusterSecretStore` has synced, and the controllers stage's `wait: true` would deadlock on it ([architecture → External DNS](../../homelab/explanation/architecture.md#external-dns)).
+- **Reconcile stage:** the config stage, where external-dns ran until 2026-12-09, for the same reason: the chart needs a secret that only exists once the config stage's `ClusterSecretStore` has synced, and the controllers stage's `wait: true` would deadlock on it ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Namespace:** `monitoring`, labelled `privileged` like `longhorn-system`, for node-exporter's host mounts and the log readers' host paths.
 - **Secrets:** an `ExternalSecret` from an item in `Homelab - Tom` named under [1Password names](../../general/reference/conventions.md#1password-names). The ingest token is created on the monitoring server's side and copied once by the owner, as `sully`'s consumer keys are.
 
@@ -109,7 +108,7 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
 - `docs/homelab/explanation/casper.md` (Vultr, firewall, stack updates, dashboard name, CrowdSec, GeoIP)
 - `docs/homelab/explanation/sully.md`
 - `docs/general/reference/conventions.md` (resource names, 1Password names)
-- `homelab/clusters/tom/platform.yaml`, `homelab/infrastructure/platform/config/external-dns.yaml`, `homelab/infrastructure/platform/controllers/longhorn.yaml`
+- `homelab/clusters/tom/platform.yaml`, `homelab/infrastructure/platform/controllers/longhorn.yaml`
 - `homelab/infrastructure/terraform/casper/` (`vultr.tf`, `dns.tf`, `main.tf`, `files/casper-sync.sh`), `homelab/infrastructure/talos/tom/*.patch.yaml`
 - External, read 2026-12-08 and 09:
   - github.com/grafana/k8s-monitoring-helm (chart v4.6.2 and its feature READMEs)

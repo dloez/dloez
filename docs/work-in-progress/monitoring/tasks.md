@@ -2,61 +2,27 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Map the ingest name on the LAN
+## Keep casper's rate limits from throttling Perses
 
-Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
+Opening a Perses dashboard at `monitoring.dloez.dev` gave `429`s in some panels (owner, 2026-12-09): every Pangolin router carries `rate-limit` (average 20, burst 60) and `in-flight-limit` (30) from `traefik.additional_middlewares` ([casper → Rate limits](../../homelab/explanation/casper.md#rate-limits)), and a dashboard fires all its panel queries at once.
 
-**Needs the author:** the monitoring server's public IPv4 and IPv6 (`otofu output monitoring_ipv4` / `monitoring_ipv6`), which exist only after the `Casper OpenTofu` apply of the monitoring server.
+Decided by the owner (2026-12-09): raise the limits for the `monitoring` resource only, keeping the global ones for every other resource: its own `rate-limit-monitoring` (average 200, burst 500) and `in-flight-limit-monitoring` (100) in place of the global pair, applied through a router of `casper`'s own as the cache's fills are exempted (same failure mode when the resource's ID or name changes). The numbers are a first guess sized for a dashboard's burst of panel queries; adjust if `429`s remain.
 
-**Do:**
-- [ ] Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` to `customDNS.mapping` in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, as `pangolin.dloez.dev` is, and name it among the exceptions in `architecture.md`'s Blocky section.
+**Needs the author:** the `monitoring` resource's Traefik service name on `casper` (`<id>-monitoring-service@http`), which the new router must name as the cache's fill routers name theirs; it is readable only on the server, with SSH open: `docker exec traefik wget -qO- http://127.0.0.1:8080/api/http/services | grep -oE '"name":"[0-9]+-monitoring-service@http"'`. A guessed ID passes every local check yet disables the router on the server.
 
-**Acceptance:**
-- Claude-run: the YAML gate; `python3 scripts/check-blocky-config.py`.
-- Human-run: from the LAN, `dig +short ingest.monitoring.dloez.dev @192.168.1.18` returns the monitoring server's addresses, and the create-casper Verification curls work without `--resolve`.
-- Reuse: the `pangolin.dloez.dev` mapping.
-- Neighbors: both Blocky configs.
-- Forbidden: a public `*.dloez.dev` record.
-
-**Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
-
-## Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
-
-The `k8s-monitoring` chart on `tom` sends node-exporter, kubelet, cAdvisor and kube-state-metrics, unfiltered at 60s, to vmauth ([discovery → Collection](discovery.md#collection), [On tom](discovery.md#on-tom)).
+Build notes from the first pass (2026-12-09): the router needs `badger@http` before the two new middlewares (Perses has no login of its own); `in-flight-limit-monitoring` keeps the global one's `ipStrategy.depth: 0`; priority above Pangolin's 100; `tls` as Pangolin's own router for a `dloez.dev` name, not the `enbraile.vip` routers'; `config.yml` unchanged; check `expose-service-through-casper.md` and `tom-casper-tunnel.md#rate-limits-and-request-size-caps` for staleness.
 
 **Do:**
-- [ ] Verify first: a destination can read credentials from an existing Secret; every image the chart deploys has an arm64 build.
-- [ ] Add `homelab/infrastructure/platform/config/monitoring.yaml`: namespace `monitoring` (privileged), `ExternalSecret` for the ingest token, the chart's `HelmRepository` and `HelmRelease` (default allow-lists off, control-plane toleration for node-exporter), listed in the config kustomization.
-- [ ] Add a Nodes dashboard (CPU, RAM, SoC temperature, NVMe use and IO pressure per node) and a Kubernetes dashboard (pods by state, restarts, OOM kills, per-namespace usage), starting from Perses community dashboards where they exist.
-- [ ] Document it in `architecture.md` (the reconcile table and a monitoring section) and the homelab index.
+- [ ] Add the monitoring-only middlewares and the router that applies them to `monitoring.dloez.dev` in `homelab/apps/casper/config/traefik/dynamic_config.yml` (and `config.yml` if needed), and document them in `casper.md`'s Rate limits section.
 
 **Acceptance:**
-- Claude-run: prettier and markers on the new YAML; `kustomize build homelab/infrastructure/platform/config` succeeds; `grep -rn 'kind: Secret$' homelab/infrastructure/platform/config/monitoring.yaml` finds nothing.
-- Human-run: `flux get kustomizations` all Ready; `kubectl -n monitoring get pods -o wide` shows node-exporter on both `controlplane1` and `worker1`; in Perses the Nodes dashboard draws both nodes and `count({__name__=~".+"})` is about 40–50k.
-- Reuse: the `ExternalSecret` → `ClusterSecretStore/1password` flow; external-dns's config-stage placement.
-- Neighbors: `homelab/infrastructure/platform/config/external-dns.yaml`.
-- Forbidden: Prometheus Operator CRDs; a literal Secret; placing it in the controllers stage.
+- Claude-run: the gate; a local Traefik with the config answers the other routers with `429` past the global limit and the monitoring router only past its own.
+- Human-run: reloading the Kubernetes and Nodes dashboards several times shows no `429`; another resource still gets `429` past the limit.
+- Reuse: the cache's fill-router exemption.
+- Neighbors: `casper-cache-*` routers in `dynamic_config.yml`.
+- Forbidden: removing the limits from the public apps.
 
-**Touches:** `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
-## Send tom's pod logs and Kubernetes events, without Blocky's queries
-
-Pod logs and events go to VictoriaLogs; Blocky's per-query lines are dropped in Alloy ([discovery → Signals](discovery.md#signals-and-targets)).
-
-**Do:**
-- [ ] Verify first that VictoriaLogs accepts Alloy's `loki.write` payload; if not, use the endpoint or format its docs name.
-- [ ] Enable `podLogsViaLoki` and `clusterEvents` with a Loki destination to VictoriaLogs, and a drop stage in `extraLogProcessingStages` for Blocky's query lines only.
-- [ ] Add a Logs dashboard (log explorer by namespace, events table).
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: in Perses, logs from `dj` and `flux-system` appear; Blocky's startup and list-reload lines appear but `kubectl -n blocky logs deploy/blocky | tail` query lines from the same minute do not; `kubectl delete pod` on a test pod shows its events.
-- Reuse: the chart's `podLogsViaLoki` and `clusterEvents`.
-- Neighbors: the previous entry's `HelmRelease`.
-- Forbidden: dropping the whole `blocky` namespace.
-
-**Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
+**Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
 
 ## Send Talos node logs
 
@@ -75,7 +41,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: committing generated node configs.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/infrastructure/talos/tom/`, `docs/homelab/`
-**After:** Send tom's pod logs and Kubernetes events, without Blocky's queries
 
 ## Scrape Longhorn, with a Storage dashboard
 
@@ -91,7 +56,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: a `ServiceMonitor`.
 
 **Touches:** `homelab/infrastructure/platform/controllers/longhorn.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape Flux, with a GitOps dashboard
 
@@ -107,7 +71,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: editing Flux's generated manifests.
 
 **Touches:** `homelab/clusters/tom/flux-system/kustomization.yaml`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape tom's control plane and etcd
 
@@ -124,7 +87,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: binding these ports on an address reachable outside the LAN.
 
 **Touches:** `homelab/infrastructure/talos/tom/`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Scrape tom's Traefik and Blocky, with a LAN Edge dashboard
 
@@ -141,7 +103,6 @@ Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, sinc
 - Forbidden: per-client labels on Blocky metrics.
 
 **Touches:** `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky*.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Monitor casper's public path layer by layer, with per-country counts
 
@@ -226,7 +187,6 @@ Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casp
 - Forbidden: none.
 
 **Touches:** `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-**After:** Send tom's host and Kubernetes metrics, with Nodes and Kubernetes dashboards
 
 ## Read the home router over SNMP
 

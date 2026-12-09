@@ -51,7 +51,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 42 resources to add: the 10 of the monitoring server listed in [Create the monitoring server](#create-the-monitoring-server), and the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `monitoring.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` and `apps/casper-monitoring/` must be on `main` before the servers boot, because each server fetches its stack from there. A server built from nothing joins the VPC at deployment, so the hand step for `casper`'s private interface in [Create the monitoring server](#create-the-monitoring-server) is not needed.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 42 resources to add: the 10 of the monitoring server listed in [Create the monitoring server](#create-the-monitoring-server), and the Pangolin server `dloez-casper-pangolin-server` (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group `dloez-casper-pangolin-firewall` and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `monitoring.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` and `apps/casper-monitoring/` must be on `main` before the servers boot, because each server fetches its stack from there. A server built from nothing joins the VPC at deployment, so the hand step for the Pangolin server's private interface in [Create the monitoring server](#create-the-monitoring-server) is not needed.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -118,7 +118,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
 1. **Let the Vultr key manage VPCs.** In Vultr, Manage Organization → Permission Policies, add every action of the **VPC** category to the policy `dloez-casper-iac`. Without it the plan cannot read or create the VPC.
 
-2. **Merge the change that adds the monitoring server**, with `homelab/apps/casper-monitoring/` in the same or an earlier squash-merged pull request. Its `Casper OpenTofu` plan must show 10 resources to add (the VPC `dloez-casper-vpc`, the server `dloez-casper-monitoring-server` in `mad` on `vc2-1c-2gb` with backups off, the firewall group `dloez-casper-monitoring-firewall` with 5 rules, and A and AAAA records for `ingest.monitoring.dloez.dev`), and `vultr_instance.casper` **updated in place** with only `vpc_ids` changing. A replacement fails on `prevent_destroy`; find out why before going on.
+2. **Merge the change that adds the monitoring server**, with `homelab/apps/casper-monitoring/` in the same or an earlier squash-merged pull request. Its `Casper OpenTofu` plan must show 10 resources to add (the VPC `dloez-casper-vpc`, the server `dloez-casper-monitoring-server` in `mad` on `vc2-1c-2gb` with backups off, the firewall group `dloez-casper-monitoring-firewall` with 5 rules, and A and AAAA records for `ingest.monitoring.dloez.dev`), and the Pangolin server, `vultr_instance.pangolin`, **updated in place** with only `vpc_ids` changing. A replacement fails on `prevent_destroy`; find out why before going on.
 
 3. **Wait for first boot.** cloud-init installs Docker and the host files, then `casper-sync` fetches `apps/casper-monitoring/`, generates the ingest tokens and starts the stack; Caddy then takes a certificate over HTTP-01. From home:
 
@@ -137,7 +137,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
     `casper`'s token, `ingest_token_casper`, is copied the same way when `casper` starts sending.
 
-5. **Configure `casper`'s private interface** while SSH is open. Vultr configures a VPC's adapter only when it is attached at deployment, and `casper` joined it later. Find its VPC address in Vultr's console (the instance's Settings → VPC Networks), the new interface with `ssh root@$IP ip -br link` (the one with no address), and write a netplan file for it, replacing `<interface>` and `<address>`:
+5. **Configure the Pangolin server's private interface** while SSH is open. Vultr configures a VPC's adapter only when it is attached at deployment, and the Pangolin server joined it later. Find its VPC address in Vultr's console (the instance's Settings → VPC Networks), the new interface with `ssh root@$IP ip -br link` (the one with no address), and write a netplan file for it, replacing `<interface>` and `<address>`:
 
     ```sh
     ssh root@$IP 'cat > /etc/netplan/60-vpc.yaml && chmod 600 /etc/netplan/60-vpc.yaml && netplan apply' <<'EOF'
@@ -151,7 +151,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
     Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before `casper`'s own collector arrives; Pangolin's route to Perses dials `pangolin.dloez.dev` over the internet ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
 
-6. **Map the name on the LAN.** Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` (from `otofu output`) to `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, in one squash-merged pull request, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)).
+6. **Map the name on the LAN.** `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml` maps `ingest.monitoring.dloez.dev` to the current server's addresses, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)). On a new server, compare them with `otofu output -raw monitoring_ipv4` and `otofu output -raw monitoring_ipv6`; if they differ, replace them in both files in one squash-merged pull request. Then `dig +short ingest.monitoring.dloez.dev @192.168.1.18` returns them.
 
 7. **Close SSH** with `otofu apply`.
 
@@ -174,7 +174,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
 ## Reach Perses through Pangolin
 
-Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a second Pangolin site, `monitoring`, whose connector runs on the monitoring server ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Do it once the monitoring server runs; repeat steps 3 to 5 after the server is rebuilt or the site is deleted.
+Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a second Pangolin site, `casper` (sites are named after their location, as `tom` is; owner, 2026-12-09), whose connector runs on the monitoring server ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Do it once the monitoring server runs; repeat steps 3 to 5 after the server is rebuilt or the site is deleted.
 
 1. **Merge the change** that adds `domain2` (`dloez.dev`) to `apps/casper/config/config.yml`, the `monitoring.dloez.dev` records to `dns.tf`, the name to both Blocky configs, and the connector and its blueprint to `apps/casper-monitoring/`, squash-merged. Its `Casper OpenTofu` plan adds two records, A and AAAA for `monitoring.dloez.dev`, and no other resource. On `casper`, `casper-apply` restarts Pangolin for `config.yml`, so every resource answers `500` while it starts; on the monitoring server the whole stack restarts, and the connector idles, since it has no credentials yet.
 
@@ -188,7 +188,7 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 
     Both lookups return `casper`'s IPv4 and IPv6 (`otofu output -raw ipv4`, `ipv6`), and the revision is the merge's commit. In the dashboard, the organization's domains list `dloez.dev`.
 
-3. **Create the site.** In the dashboard, open the organization, then Sites → Add Site. Name it `monitoring`, choose **Pangolin Site (Recommended)**, leave the advanced address alone, and create it. The dashboard shows the site's ID and secret once; keep the page open for the next step. They go only to the server, not to 1Password: the CI service account reads `Homelab - Casper`, and the secret can rewrite any public resource.
+3. **Create the site.** In the dashboard, open the organization, then Sites → Add Site. Name it `casper`, choose **Pangolin Site (Recommended)**, leave the advanced address alone, and create it. The dashboard shows the site's ID and secret once; keep the page open for the next step. They go only to the server, not to 1Password: the CI service account reads `Homelab - Casper`, and the secret can rewrite any public resource.
 
 4. **Place the credentials on the server.** [Open SSH](#open-ssh-temporarily), then, in `homelab/infrastructure/terraform/casper`, read the two values without echoing them and write them in one go, so they never appear on a command line or in the terminal:
 
@@ -207,7 +207,7 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 
 **Verification:**
 
-- In the dashboard, the site `monitoring` is online, and the resource `monitoring` is listed on it with its target healthy.
+- In the dashboard, the site `casper` is online, and the resource `monitoring` is listed on it with its target healthy.
 - From a phone on mobile data, `https://monitoring.dloez.dev` asks for the Pangolin login, then shows Perses; the project `Homelab` lists the self-health dashboard, and its panels draw data.
 - From the LAN, the same name works the same way.
 - The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.
