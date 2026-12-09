@@ -39,6 +39,10 @@ spec:
     metadata:
       labels:
         app: blocky
+      annotations:
+        k8s.grafana.com/scrape: 'true'
+        k8s.grafana.com/job: blocky
+        k8s.grafana.com/metrics.portName: http
     spec:
       securityContext:
         runAsNonRoot: true

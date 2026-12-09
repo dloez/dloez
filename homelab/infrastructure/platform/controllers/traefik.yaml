@@ -53,3 +53,11 @@ spec:
         protocol: TCP
     rbac:
       enabled: true
+    metrics:
+      prometheus:
+        addRoutersLabels: true
+    deployment:
+      podAnnotations:
+        k8s.grafana.com/scrape: 'true'
+        k8s.grafana.com/job: traefik
+        k8s.grafana.com/metrics.portName: metrics

@@ -37,3 +37,5 @@ ports:
   dns: 5353
   tls: 8853
   http: 4000
+prometheus:
+  enable: true

@@ -4,6 +4,19 @@ machine:
       - interface: end0
         addresses:
           - 192.168.1.10/24
+cluster:
+  etcd:
+    extraArgs:
+      listen-metrics-urls: http://0.0.0.0:2381
+  scheduler:
+    extraArgs:
+      bind-address: 0.0.0.0
+  controllerManager:
+    extraArgs:
+      bind-address: 0.0.0.0
+  proxy:
+    extraArgs:
+      metrics-bind-address: 0.0.0.0:10249
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig

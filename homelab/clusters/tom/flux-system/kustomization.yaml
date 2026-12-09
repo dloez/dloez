@@ -3,3 +3,19 @@ kind: Kustomization
 resources:
 - gotk-components.yaml
 - gotk-sync.yaml
+patches:
+- patch: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: all
+    spec:
+      template:
+        metadata:
+          annotations:
+            k8s.grafana.com/scrape: 'true'
+            k8s.grafana.com/job: flux
+            k8s.grafana.com/metrics.portName: http-prom
+  target:
+    kind: Deployment
+    labelSelector: app.kubernetes.io/part-of=flux

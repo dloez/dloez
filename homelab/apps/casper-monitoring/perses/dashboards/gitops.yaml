@@ -1,0 +1,336 @@
+---
+kind: Dashboard
+metadata:
+  name: gitops
+  project: homelab
+spec:
+  display:
+    name: GitOps
+    description: "tom's Flux: objects not Ready and suspended, and each image automation's last run, from kube-state-metrics' custom-resource state; reconcile durations and errors, image automation reconciles and image scans, from Flux's controllers."
+  duration: 24h
+  refreshInterval: 1m
+  panels:
+    notReadyCount:
+      kind: Panel
+      spec:
+        display:
+          name: Not Ready
+          description: Flux objects whose Ready condition is not True, or that have none.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 1
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count(gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",ready!="True"}) or vector(0)
+    suspendedCount:
+      kind: Panel
+      spec:
+        display:
+          name: Suspended
+          description: Flux objects with spec.suspend set.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 1
+                  color: '#ef6c00'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count(gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",suspended="true"}) or vector(0)
+    objectsByKind:
+      kind: Panel
+      spec:
+        display:
+          name: Objects by kind
+          description: How many objects of each Flux kind kube-state-metrics sees.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            legendMode: 'on'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count by (customresource_kind) (gotk_resource_info{job="integrations/kubernetes/kube-state-metrics"})
+                  seriesNameFormat: '{{customresource_kind}}'
+    notReady:
+      kind: Panel
+      spec:
+        display:
+          name: Not Ready objects
+          description: Each object counted under Not Ready, with its Ready status and reason. Empty when everything is Ready.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (customresource_kind, namespace, name, ready, reason) (gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",ready!="True"})
+                  seriesNameFormat: '{{customresource_kind}} {{namespace}}/{{name}}: {{ready}} {{reason}}'
+    suspended:
+      kind: Panel
+      spec:
+        display:
+          name: Suspended objects
+          description: Each object counted under Suspended. Empty when nothing is suspended.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (customresource_kind, namespace, name) (gotk_resource_info{job="integrations/kubernetes/kube-state-metrics",suspended="true"})
+                  seriesNameFormat: '{{customresource_kind}} {{namespace}}/{{name}}'
+    durationByKind:
+      kind: Panel
+      spec:
+        display:
+          name: Reconcile duration, p95 by kind
+          description: 95th percentile of how long one reconcile takes, per Flux kind, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.95, sum by (kind, le) (rate(gotk_reconcile_duration_seconds_bucket{job="flux"}[5m])))
+                  seriesNameFormat: '{{kind}}'
+    slowest:
+      kind: Panel
+      spec:
+        display:
+          name: Slowest objects
+          description: The ten objects with the longest mean reconcile over the last hour.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: topk(10, sum by (kind, namespace, name) (rate(gotk_reconcile_duration_seconds_sum{job="flux"}[1h])) / sum by (kind, namespace, name) (rate(gotk_reconcile_duration_seconds_count{job="flux"}[1h])))
+                  seriesNameFormat: '{{kind}} {{namespace}}/{{name}}'
+    errors:
+      kind: Panel
+      spec:
+        display:
+          name: Reconcile errors
+          description: Reconciles that returned an error, per controller, over the last hour.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (controller) (increase(controller_runtime_reconcile_errors_total{job="flux"}[1h])) > 0
+                  seriesNameFormat: '{{controller}}'
+    automationRuns:
+      kind: Panel
+      spec:
+        display:
+          name: Image automation reconciles
+          description: Reconciles of each ImageUpdateAutomation over the last hour, scheduled, triggered or failed. One that finds nothing to change still counts.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (name) (increase(gotk_reconcile_duration_seconds_count{job="flux",kind="ImageUpdateAutomation"}[1h]))
+                  seriesNameFormat: '{{name}}'
+    lastAutomationRun:
+      kind: Panel
+      spec:
+        display:
+          name: Last automation run
+          description: Time since each ImageUpdateAutomation last ran, from its status.lastAutomationRunTime.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 1
+                  color: '#ef6c00'
+                - value: 24
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max by (name) (gotk_image_automation_last_run_timestamp_seconds{job="integrations/kubernetes/kube-state-metrics"})) / 3600
+                  seriesNameFormat: '{{name}}'
+    imageScans:
+      kind: Panel
+      spec:
+        display:
+          name: Image scans
+          description: Registry scans of each ImageRepository over the last hour.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (name) (increase(gotk_reconcile_duration_seconds_count{job="flux",kind="ImageRepository"}[1h]))
+                  seriesNameFormat: '{{name}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: State
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 4
+            height: 6
+            content:
+              $ref: '#/spec/panels/notReadyCount'
+          - x: 4
+            y: 0
+            width: 4
+            height: 6
+            content:
+              $ref: '#/spec/panels/suspendedCount'
+          - x: 8
+            y: 0
+            width: 16
+            height: 6
+            content:
+              $ref: '#/spec/panels/objectsByKind'
+          - x: 0
+            y: 6
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/notReady'
+          - x: 12
+            y: 6
+            width: 12
+            height: 8
+            content:
+              $ref: '#/spec/panels/suspended'
+    - kind: Grid
+      spec:
+        display:
+          title: Reconciles
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/durationByKind'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/slowest'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/errors'
+    - kind: Grid
+      spec:
+        display:
+          title: Image automation
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/automationRuns'
+          - x: 8
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/lastAutomationRun'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/imageScans'

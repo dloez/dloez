@@ -2,68 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Scrape Longhorn, with a Storage dashboard
-
-**Do:**
-- [ ] Annotate Longhorn's manager metrics Service or pods for `annotationAutodiscovery` through the Longhorn chart's values.
-- [ ] Add a Storage dashboard: volume robustness and state, capacity per volume and node, last backup time per volume.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: `longhorn_volume_robustness` is queryable for every volume; the dashboard shows `home-api-data` and `pkmn-api-data` healthy with a backup under 24h old.
-- Reuse: `annotationAutodiscovery`.
-- Neighbors: `homelab/infrastructure/platform/controllers/longhorn.yaml`.
-- Forbidden: a `ServiceMonitor`.
-
-**Touches:** `homelab/infrastructure/platform/controllers/longhorn.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
-## Scrape Flux, with a GitOps dashboard
-
-**Do:**
-- [ ] Make Flux's controller metrics (port 8080) discoverable, through a Kustomize patch on `flux-system` or the chart's extra discovery, without editing `gotk-components.yaml`.
-- [ ] Add a GitOps dashboard: objects not Ready, reconcile durations, image automation runs.
-
-**Acceptance:**
-- Claude-run: the YAML gate; `git diff --stat` shows no change to `gotk-components.yaml`.
-- Human-run: `gotk_reconcile_condition` is queryable; suspending a Kustomization shows it on the dashboard.
-- Reuse: `annotationAutodiscovery`.
-- Neighbors: `homelab/clusters/tom/flux-system/kustomization.yaml`.
-- Forbidden: editing Flux's generated manifests.
-
-**Touches:** `homelab/clusters/tom/flux-system/kustomization.yaml`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
-## Scrape tom's control plane and etcd
-
-**Do:**
-- [ ] Verify which Talos keys bind etcd's metrics (`listen-metrics-urls`) and the scheduler and controller-manager (`bind-address`) beyond localhost, and add them to the control-plane patch.
-- [ ] Enable `clusterMetrics.controlPlane` and the `etcd` integration.
-- [ ] Add control-plane panels to the Kubernetes dashboard.
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: after `talosctl apply-config` on `controlplane1` (it restarts control-plane components on the only control plane, so pick a quiet moment), `etcd_server_has_leader` and `scheduler_pending_pods` are queryable; `kubectl get --raw /readyz` is ok.
-- Reuse: the chart's `controlPlane` and `etcd` integration.
-- Neighbors: `homelab/infrastructure/talos/tom/` control-plane patch.
-- Forbidden: binding these ports on an address reachable outside the LAN.
-
-**Touches:** `homelab/infrastructure/talos/tom/`, `homelab/infrastructure/platform/config/monitoring.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
-## Scrape tom's Traefik and Blocky, with a LAN Edge dashboard
-
-**Do:**
-- [ ] Enable Traefik's Prometheus metrics with `addRoutersLabels: true` and annotate it.
-- [ ] Enable Blocky's Prometheus metrics (a config change restarts the LAN's DNS for a few seconds) and annotate it.
-- [ ] Add a LAN Edge dashboard: Traefik requests and 5xx per router; Blocky queries, blocks and cache hits (no per-client data).
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: `traefik_router_requests_total` and `blocky_query_total` are queryable; DNS keeps resolving after the rollout.
-- Reuse: `annotationAutodiscovery`; Blocky's `configMapGenerator`.
-- Neighbors: `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky-config.yaml`.
-- Forbidden: per-client labels on Blocky metrics.
-
-**Touches:** `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky*.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Monitor casper's public path layer by layer, with per-country counts
 
 Alloy on `casper`'s server sends host and container metrics, Traefik's and CrowdSec's metrics, and Traefik's access logs with the client's country, over the VPC; a Public Edge dashboard shows the funnel ([discovery → The request funnel](discovery.md#the-request-funnel-and-the-geo-view)).
@@ -189,7 +127,7 @@ vmalert and Alertmanager on the monitoring server, rules in git: node down, disk
 Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile state reaches VictoriaMetrics once Flux is scraped, so the monitoring alerts replace Flux's own Discord notifications, and the Flux webhook and channel go (owner, 2026-12-09).
 
 **Do:**
-- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
+- [ ] Add Flux rules to the curated set: a Kustomization, HelmRelease, GitRepository or image automation not Ready for longer than 10 minutes (`gotk_resource_info{ready!="True"}` from kube-state-metrics, since Flux 2.9 no longer sets `gotk_reconcile_condition`), and reconcile failures from Flux's `Warning` events in VictoriaLogs; and a Flux events panel on the GitOps dashboard.
 - [ ] Remove `homelab/clusters/tom/alerts.yaml` (the `Provider/discord` and `Alert/discord`) and `homelab/infrastructure/platform/config/flux-discord-webhook.yaml` with its kustomization line, and update `architecture.md` (secret flow, the `clusters/tom/` rule's example), the homelab index's `clusters/tom/` row, and `conventions.md` if it still names the item.
 - [ ] Document the owner's cleanup in the alerts how-to: delete the Flux webhook and channel in Discord and the `Discord - Flux Alerts` item in `Homelab - Tom`, after the merge.
 
@@ -202,7 +140,6 @@ Flux's events already reach VictoriaLogs as Kubernetes events, and its reconcile
 
 **Touches:** `homelab/clusters/tom/`, `homelab/infrastructure/platform/config/`, `homelab/apps/casper-monitoring/`, `docs/homelab/`, `docs/general/reference/conventions.md`
 **After:** Alert on the curated rules
-**After:** Scrape Flux, with a GitOps dashboard
 
 ## Draw requests on a world map in Perses
 

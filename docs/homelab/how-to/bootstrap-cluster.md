@@ -9,10 +9,10 @@ Bring `tom` up from bare Talos nodes to a Flux install reconciling this repo. Ru
 - A Talos `secrets.yaml` in `homelab/infrastructure/talos/tom/`, generated with:
 
   ```sh
-  talosctl gen secrets --talos-version=1.14
+  talosctl gen secrets --talos-version=1.13
   ```
 
-  It is gitignored — keep it out of commits.
+  It is gitignored — keep it out of commits. `--talos-version` here and in step 3 is the **config contract**, not the nodes' Talos version: keep it at `1.13` while the patches are v1alpha1 (see [Change a node's Talos config](change-talos-config.md#the-config-contract)).
 - A **GitHub PAT** for Flux with admin rights on `dloez/dloez` (bootstrap writes a deploy key to the existing repo).
 - A **1Password service-account token** with read/write on the `Homelab - Tom` vault (the vault behind `ClusterSecretStore/1password`).
 - CLIs installed: `kubectl`, `flux`, `talosctl`.
@@ -37,7 +37,7 @@ Bring `tom` up from bare Talos nodes to a Flux install reconciling this repo. Ru
 3. From `homelab/infrastructure/talos/tom/`, generate the configs, apply them, and bootstrap etcd:
 
    ```sh
-   talosctl gen config tom https://192.168.1.10:6443 --talos-version 1.14 --with-secrets secrets.yaml --config-patch-control-plane @controlplane1.patch.yaml --config-patch-worker @worker1.patch.yaml --config-patch @base.patch.yaml
+   talosctl gen config tom https://192.168.1.10:6443 --talos-version 1.13 --with-secrets secrets.yaml --config-patch-control-plane @controlplane1.patch.yaml --config-patch-worker @worker1.patch.yaml --config-patch @base.patch.yaml
    talosctl apply-config --insecure --nodes $CONTROLPLANE_IP --file controlplane.yaml
    talosctl apply-config --insecure --nodes $WORKER_IP --file worker.yaml
    talosctl --talosconfig ./talosconfig config endpoints 192.168.1.10
