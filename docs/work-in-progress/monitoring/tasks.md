@@ -2,23 +2,23 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Monitor casper's public path layer by layer, with per-country counts
+## Show casper's public path layer by layer on a Public Edge dashboard
 
-Alloy on `casper`'s server sends host and container metrics, Traefik's and CrowdSec's metrics, and Traefik's access logs with the client's country, over the VPC; a Public Edge dashboard shows the funnel ([discovery → The request funnel](discovery.md#the-request-funnel-and-the-geo-view)).
+A Public Edge dashboard draws the funnel from what `casper`'s collector sends: requests at the entry point → blocked by CrowdSec/AppSec → refused by Pangolin → served per app, plus a per-country bar chart and table ([discovery → The request funnel](discovery.md#the-request-funnel-and-the-geo-view), [casper → Collector](../../homelab/explanation/casper.md#collector)).
 
 **Do:**
-- [ ] Add an Alloy container to `homelab/apps/casper/` (host metrics, cAdvisor, Traefik metrics with `addRoutersLabels: true`, CrowdSec's 6060 over the Compose network, Traefik's JSON access logs with a GeoIP country stage reading `casper-geoip`'s GeoLite2 Country file), writing to the monitoring server's VPC address.
-- [ ] Add a Public Edge dashboard: requests at the entry point → blocked by CrowdSec/AppSec → refused by Pangolin (statuses from the access logs) → served per app, plus a per-country bar chart and table.
-- [ ] Update `casper.md` (CrowdSec, GeoIP, stack services, the apply-impact table).
+- [ ] Reproduce locally, with the stack's pinned Traefik and the CrowdSec bouncer and Badger plugins, what separates a CrowdSec bouncer `403`, an AppSec block, a Badger refusal (Spain-only rule, SSO) and an app's own `403` in the access log (`DownstreamStatus`, `OriginStatus`, `RouterName`) and in Traefik's and CrowdSec's metrics; record what cannot be separated.
+- [ ] Add `perses/dashboards/public-edge.yaml`: entry-point requests (`traefik_entrypoint_requests_total`), CrowdSec/AppSec blocks (`cs_appsec_block_total`, `cs_active_decisions`), Pangolin refusals from the access log in VictoriaLogs (`job:traefik-access`), served requests per router from `traefik_router_requests_total` (the log drops quick `3xx`), and a per-country bar chart and table (`stats by (country)`).
+- [ ] Add it to the dashboards list in `casper.md`.
 
 **Acceptance:**
-- Claude-run: the casper stack gate; shellcheck if scripts change.
-- Human-run: after `casper-sync` applies it, the funnel shows non-zero counts at each layer for an hour of real traffic; a request from a non-Spanish VPN shows as refused and as that country; Pangolin's apps keep serving during the rollout.
-- Reuse: `casper-geoip`'s files; Traefik's existing access log.
-- Neighbors: the CrowdSec service in `homelab/apps/casper/docker-compose.yml`.
-- Forbidden: publishing 6060 or Alloy's port on the public interface; shipping over the public internet instead of the VPC.
+- Claude-run: `percli lint` as in change casper → Change the monitoring stack; the stack gate.
+- Human-run: the funnel shows non-zero counts at each layer for an hour of real traffic; a request from a non-Spanish VPN shows as refused and as that country.
+- Reuse: the collector's fields (`country`, `country_name`, `RouterName`, `OriginStatus`); `lan-edge.yaml`'s layout.
+- Neighbors: `homelab/apps/casper-monitoring/perses/dashboards/lan-edge.yaml`.
+- Forbidden: a Grafana instance.
 
-**Touches:** `homelab/apps/casper/`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
+**Touches:** `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
 
 ## Monitor the monitoring server, with a dead-man's switch
 
@@ -34,7 +34,6 @@ Alloy on `casper`'s server sends host and container metrics, Traefik's and Crowd
 - Forbidden: a heartbeat URL in git.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Monitor casper's public path layer by layer, with per-country counts
 
 ## Watch sully's buckets and backup age
 
@@ -158,4 +157,4 @@ A Perses panel plugin of our own that colours countries from a query with a `cou
 - Forbidden: a Grafana instance.
 
 **Touches:** `homelab/apps/casper-monitoring/perses-plugins/`, `.github/workflows/`, `docs/homelab/`
-**After:** Monitor casper's public path layer by layer, with per-country counts
+**After:** Show casper's public path layer by layer on a Public Edge dashboard

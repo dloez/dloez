@@ -1,0 +1,130 @@
+prometheus.remote_write "monitoring" {
+	external_labels = {
+		location = "casper",
+		server   = "pangolin",
+	}
+
+	endpoint {
+		url          = "https://ingest.monitoring.dloez.dev/api/v1/write"
+		bearer_token = sys.env("MONITORING_INGEST_TOKEN")
+	}
+}
+
+loki.write "monitoring" {
+	external_labels = {
+		location = "casper",
+		server   = "pangolin",
+	}
+
+	endpoint {
+		url          = "https://ingest.monitoring.dloez.dev/insert/loki/api/v1/push"
+		bearer_token = sys.env("MONITORING_INGEST_TOKEN")
+	}
+}
+
+prometheus.exporter.unix "host" {
+	procfs_path        = "/host/proc"
+	sysfs_path         = "/sys"
+	rootfs_path        = "/host/root"
+	udev_data_path     = "/host/root/run/udev/data"
+	disable_collectors = ["arp", "netdev", "netstat", "sockstat"]
+
+	filesystem {
+		mount_points_exclude = "^/(dev|proc|run|sys|var/lib/docker/.+)($|/)"
+	}
+}
+
+prometheus.exporter.cadvisor "containers" {
+	docker_host      = "unix:///var/run/docker.sock"
+	docker_only      = true
+	storage_duration = "5m"
+}
+
+prometheus.exporter.self "alloy" { }
+
+discovery.relabel "host" {
+	targets = prometheus.exporter.unix.host.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "integrations/unix"
+	}
+}
+
+discovery.relabel "containers" {
+	targets = prometheus.exporter.cadvisor.containers.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "integrations/cadvisor"
+	}
+}
+
+discovery.relabel "alloy" {
+	targets = prometheus.exporter.self.alloy.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "integrations/alloy"
+	}
+}
+
+prometheus.scrape "exporters" {
+	targets         = array.concat(discovery.relabel.host.output, discovery.relabel.containers.output, discovery.relabel.alloy.output)
+	scrape_interval = "60s"
+	forward_to      = [prometheus.remote_write.monitoring.receiver]
+}
+
+prometheus.scrape "traefik" {
+	targets = [{
+		__address__ = "gerbil:8082",
+		job         = "traefik",
+	}]
+	scrape_interval = "60s"
+	forward_to      = [prometheus.remote_write.monitoring.receiver]
+}
+
+prometheus.scrape "crowdsec" {
+	targets = [{
+		__address__ = "crowdsec:6060",
+		job         = "crowdsec",
+	}]
+	scrape_interval = "60s"
+	forward_to      = [prometheus.remote_write.monitoring.receiver]
+}
+
+local.file_match "traefik_access" {
+	path_targets = [{
+		__path__ = "/var/log/traefik/access.log",
+		job      = "traefik-access",
+	}]
+}
+
+loki.source.file "traefik_access" {
+	targets       = local.file_match.traefik_access.targets
+	tail_from_end = true
+	forward_to    = [loki.process.traefik_access.receiver]
+}
+
+loki.process "traefik_access" {
+	stage.json {
+		expressions = {
+			client = "ClientHost",
+		}
+	}
+
+	stage.geoip {
+		db      = "/etc/alloy/GeoLite2-Country.mmdb"
+		db_type = "country"
+		source  = "client"
+	}
+
+	stage.structured_metadata {
+		values = {
+			country      = "geoip_country_code",
+			country_name = "geoip_country_name",
+		}
+	}
+
+	forward_to = [loki.write.monitoring.receiver]
+}
