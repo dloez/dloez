@@ -14,22 +14,22 @@ spec:
       kind: Panel
       spec:
         display:
-          name: Requests
-          description: Requests per second through Traefik, every router, over 5m.
+          name: Requests (last hour)
+          description: Requests through tom's Traefik over the last hour, every router. LAN traffic is light (Longhorn's UI and the catch-all), so a per-second rate would round to 0.
         plugin:
           kind: StatChart
           spec:
             calculation: last-number
             format:
               unit: decimal
-              decimalPlaces: 2
+              decimalPlaces: 0
         queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum(rate(traefik_router_requests_total{job="traefik",cluster="tom"}[5m]))
+                  query: sum(increase(traefik_router_requests_total{job="traefik",cluster="tom"}[1h])) or vector(0)
     traefik5xxShare:
       kind: Panel
       spec:
