@@ -2,22 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Show what the homelab costs
-
-**Do:**
-- [ ] Verify Vultr can give an API key restricted to billing (a sub-user with only the billing ACL). If it cannot, stop and add a `**Needs the author:**` entry above this one.
-- [ ] Poll Vultr's pending charges and balance hourly and compute B2's estimated monthly cost from the previous entry's bytes; push both to VictoriaMetrics.
-- [ ] Add a Costs dashboard.
-
-**Acceptance:**
-- Claude-run: stack gate; shellcheck on new scripts.
-- Human-run: the dashboard's Vultr figure matches the Vultr console's pending charges.
-- Reuse: the previous entry's exporter.
-- Neighbors: the sully exporter.
-- Forbidden: a full-access Vultr key on the monitoring server.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-
 ## Probe the home router and internet line
 
 Ping and HTTP probes from `tom` (Alloy's blackbox exporter) to the router, `casper` and a public target, with latency and loss panels.

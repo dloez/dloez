@@ -281,7 +281,7 @@ Give the monitoring server's `sully-exporter` its list-only B2 key, so the Stora
 
 **Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)), and `sully` exists ([create sully](create-sully.md)).
 
-1. **Merge the change** that adds `b2_application_key.casper_monitoring` to `sully` and `sully-exporter` to `apps/casper-monitoring/`, squash-merged. The `Sully OpenTofu` workflow creates the key `dloez-casper-monitoring-b2` on `main`, and the monitoring stack restarts with the exporter idling: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no key in secrets/sully-exporter.env; idling`.
+1. **Merge the change** that adds `b2_application_key.casper_monitoring` to `sully` and `sully-exporter` to `apps/casper-monitoring/`, squash-merged. The `Sully OpenTofu` workflow creates the key `dloez-casper-monitoring-b2` on `main`, and the monitoring stack restarts with the exporter idling: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no keys; idling` after a `skipping` line for each missing key.
 
 2. **Check the key's rights.** In Backblaze, Application Keys lists `dloez-casper-monitoring-b2` for all buckets with only `listBuckets` and `listFiles`. Any other capability means the change was not the one reviewed; stop.
 
@@ -305,7 +305,7 @@ Give the monitoring server's `sully-exporter` its list-only B2 key, so the Stora
     ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps sully-exporter && sleep 60 && docker logs sully-exporter'
     ```
 
-    The log is empty once the first scan has pushed; a large bucket can take longer than a minute. `collection failed: HTTPError: HTTP Error 401` means the key ID or key is wrong.
+    Once the first scan has pushed, the log holds only the `skipping` line for a missing Vultr key, if any; a large bucket can take longer than a minute. `collection failed: HTTPError: HTTP Error 401` means the key ID or key is wrong.
 
 5. **Close SSH** with `otofu apply`.
 
@@ -313,6 +313,44 @@ Give the monitoring server's `sully-exporter` its list-only B2 key, so the Stora
 
 - In Perses, the Storage dashboard's `sully` row shows a last scan under an hour old, a size and file count for every bucket in Backblaze's Buckets page, OpenTofu's state bucket included, and the newest backup's age under 24 hours.
 - Each bucket's size is within a few percent of the Buckets page's figure for it.
+
+## Show what the homelab costs
+
+Give the monitoring server's `sully-exporter` a Vultr key that can read billing and nothing else, so the Costs dashboard shows Vultr's pending charges and balance beside the B2 storage estimate ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). The B2 estimate needs nothing here beyond [Watch sully's buckets](#watch-sullys-buckets). Repeat step 4 after the server is rebuilt, and step 2's allowlist after its addresses change.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), and Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
+
+1. **Merge the change** that adds the Vultr half and the Costs dashboard to `apps/casper-monitoring/`, squash-merged. The stack restarts with the exporter skipping Vultr: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs sully-exporter'` prints `no key in secrets/vultr-billing.env; skipping vultr`.
+
+2. **Create the key.** In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-monitoring-billing` that allows the single action `account.billing.Read` of the **Account** category and nothing else; never the whole category, which can create users and keys. Then Users → Add User, **User Type** Service User, named `dloez-casper-monitoring-billing`, with that policy attached; on its API Access, add only the monitoring server's addresses to the access control list (`otofu output -raw monitoring_ipv4` as a `/32` and `otofu output -raw monitoring_ipv6` as a `/128`, from `casper`'s directory with its wrapper) and create an API key without expiry.
+
+3. **Keep it in `Homelab - Casper`** as a Password item `Vultr - Monitoring Billing` with the key in its `password` field.
+
+4. **Place it on the server** with SSH open, from `casper`'s directory with its wrapper, without printing it:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'VULTR_API_KEY='; op read "op://Homelab - Casper/Vultr - Monitoring Billing/password"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/vultr-billing.env.tmp && mv /srv/monitoring/secrets/vultr-billing.env.tmp /srv/monitoring/secrets/vultr-billing.env'
+    ```
+
+5. **Check its rights from the server**, the only address its allowlist accepts; the key reaches `curl` through standard input, never a command line:
+
+    ```sh
+    ssh root@$MON '. /srv/monitoring/secrets/vultr-billing.env; for p in account instances users; do printf "Authorization: Bearer %s" "$VULTR_API_KEY" | curl -s -o /dev/null -w "$p %{http_code}\n" -H @- "https://api.vultr.com/v2/$p"; done'
+    ```
+
+    `account 200`, `instances 403` and `users 403` mean the policy holds. Any other `200` means the policy allows more than `account.billing.Read`: delete the key and fix the policy before going on. `account 403` means the one action does not cover the account call; stop, since a wider policy is the owner's call.
+
+6. **Start reading it:** `ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps sully-exporter && sleep 60 && docker logs sully-exporter'`. The log has no `vultr collection failed` line; `HTTPError: HTTP Error 401` means the key is wrong, and `403` that the allowlist or the policy refuses it.
+
+7. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- In Perses, the Costs dashboard shows a last scan under an hour old for `vultr` and `b2`.
+- Its Vultr pending charges match the pending charges on Vultr's Billing page, give or take the hour since the last scan.
+- Its B2 estimate is about the Buckets page's total size, less 10 GB, times $6.95 per TB.
 
 ## Log in over SSH
 

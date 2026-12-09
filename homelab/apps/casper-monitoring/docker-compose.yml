@@ -206,6 +206,8 @@ services:
     env_file:
       - path: ./secrets/sully-exporter.env
         required: false
+      - path: ./secrets/vultr-billing.env
+        required: false
     environment:
       PYTHONDONTWRITEBYTECODE: '1'
     volumes:
