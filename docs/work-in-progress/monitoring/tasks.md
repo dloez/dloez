@@ -2,21 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Monitor the monitoring server, with a dead-man's switch
-
-**Do:**
-- [ ] Add Alloy (or vmagent) on the monitoring server for its host and containers onto the self-health dashboard (VictoriaMetrics already scrapes itself and VictoriaLogs through `config/victoriametrics/scrape.yaml`).
-- [ ] Send a heartbeat every few minutes to a free external checker (for example healthchecks.io), whose URL lives in `casper`'s vault.
-
-**Acceptance:**
-- Claude-run: the stack gate.
-- Human-run: stopping the stack for longer than the checker's grace period makes it report the check down; disk use and RAM show on the dashboard.
-- Reuse: the same Alloy config shape as `casper`'s.
-- Neighbors: `homelab/apps/casper/` Alloy service.
-- Forbidden: a heartbeat URL in git.
-
-**Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-
 ## Watch sully's buckets and backup age
 
 **Do:**
@@ -101,7 +86,6 @@ vmalert and Alertmanager on the monitoring server, rules in git: node down, disk
 - Forbidden: the kubernetes-mixin's full rule set.
 
 **Touches:** `homelab/apps/casper-monitoring/`, `docs/homelab/`
-**After:** Monitor the monitoring server, with a dead-man's switch
 
 ## Replace Flux's Discord notifications with monitoring alerts
 

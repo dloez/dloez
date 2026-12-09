@@ -195,7 +195,7 @@ Start the Pangolin server's Alloy, which sends its metrics and Traefik's access 
 **Verification:**
 
 - With SSH open, `ssh root@$IP 'docker logs --since 2m alloy 2>&1 | grep level=error'` prints nothing a few minutes after the recreate.
-- In Perses' Explore with the `victoriametrics` datasource, `up{location="casper"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
+- In Perses' Explore with the `victoriametrics` datasource, `up{server="pangolin"}` is `1` for `integrations/unix`, `integrations/cadvisor`, `integrations/alloy`, `traefik` and `crowdsec`.
 - `sum by (router) (rate(traefik_router_requests_total{location="casper"}[5m]))` lists Pangolin's routers, and `cs_active_decisions` answers.
 - In Explore with `victorialogs`, `job:traefik-access | stats by (country) count()` over the last hour shows `ES` among the countries.
 - `casper` kept serving: `curl -sSI https://pangolin.dloez.dev/ | grep -i x-casper-revision` shows the merge commit.
@@ -241,6 +241,39 @@ Put Perses behind Pangolin's SSO at `https://monitoring.dloez.dev`, through a se
 - From the LAN, the same name works the same way.
 - The certificate is Let's Encrypt's: `echo | openssl s_client -connect monitoring.dloez.dev:443 -servername monitoring.dloez.dev 2>/dev/null | openssl x509 -noout -issuer -enddate`.
 - The monitoring server still publishes no UI port: from home, `curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$MON:8080/` prints `000` (no connection), and in Vultr's console its firewall group still has its 5 rules plus any open SSH rule.
+
+## Watch the monitoring server from outside
+
+Start the monitoring server's heartbeat, which pings an external checker every five minutes so that the server's own death is noticed, and check its own collector ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Repeat step 4 after the server is rebuilt; the item from step 3 outlives it.
+
+**Prerequisites:** the monitoring server runs ([Create the monitoring server](#create-the-monitoring-server)), and Perses is reachable ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
+
+1. **Merge the change** that adds `alloy` and `heartbeat` to `apps/casper-monitoring/`, squash-merged. The whole stack restarts; Alloy starts sending at once, and the heartbeat idles: with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), `ssh root@$MON 'docker logs heartbeat'` prints `no heartbeat URL in secrets/heartbeat.env; idling`.
+
+2. **Create the check.** Sign up for healthchecks.io's free plan, then add a check named `dloez-casper-monitoring-heartbeat` with a period of 5 minutes and a grace time of 10 minutes, and turn on a notification that reaches the owner (email, or the phone app). Copy its ping URL (`https://hc-ping.com/<uuid>`).
+
+3. **Keep the URL in `Homelab - Casper`**, as a Password item `Healthchecks - Monitoring Heartbeat` with the URL in its `password` field. Anyone holding it can keep the check green, so it goes nowhere else.
+
+4. **Place it on the server** with SSH open ([Open SSH temporarily](#open-ssh-temporarily)), without printing it:
+
+    ```sh
+    MON=$(otofu output -raw monitoring_ipv4)
+    { printf 'HEARTBEAT_URL='; op read "op://Homelab - Casper/Healthchecks - Monitoring Heartbeat/password"; } |
+      ssh root@$MON 'umask 077 && cat > /srv/monitoring/secrets/heartbeat.env.tmp && mv /srv/monitoring/secrets/heartbeat.env.tmp /srv/monitoring/secrets/heartbeat.env'
+    ssh root@$MON 'cd /srv/monitoring && docker compose up --detach --force-recreate --no-deps heartbeat && sleep 15 && docker logs heartbeat'
+    ```
+
+    The log is empty: the first ping went out and `curl` printed nothing. `heartbeat ping failed` means the URL or the server's outbound path is wrong.
+
+5. **Test the switch** while SSH is still open: `ssh root@$MON 'systemctl stop monitoring.service'`, wait 16 minutes, and the check turns down and notifies. Then `ssh root@$MON 'systemctl start monitoring.service'`; the check turns up again within a few minutes. While the stack is stopped, `tom` and `casper` cannot write and retry, so the dashboards may show a gap for those minutes.
+
+6. **Close SSH** with `otofu apply`.
+
+**Verification:**
+
+- healthchecks.io shows the check up, with a ping every five minutes from the monitoring server's address.
+- In Perses, the self-health dashboard's Server row shows `up` for `integrations/unix`, `integrations/cadvisor` and `integrations/alloy`, and draws disk use, RAM and swap, CPU, and memory and CPU per container, the stack's containers among them.
+- In Explore with `victoriametrics`, `up{server="pangolin"}` still lists only the Pangolin server's jobs, and the Public Edge dashboard is unchanged.
 
 ## Log in over SSH
 
