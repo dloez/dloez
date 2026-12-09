@@ -2,22 +2,6 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
-## Scrape tom's Traefik and Blocky, with a LAN Edge dashboard
-
-**Do:**
-- [ ] Enable Traefik's Prometheus metrics with `addRoutersLabels: true` and annotate it.
-- [ ] Enable Blocky's Prometheus metrics (a config change restarts the LAN's DNS for a few seconds) and annotate it.
-- [ ] Add a LAN Edge dashboard: Traefik requests and 5xx per router; Blocky queries, blocks and cache hits (no per-client data).
-
-**Acceptance:**
-- Claude-run: the YAML gate.
-- Human-run: `traefik_router_requests_total` and `blocky_query_total` are queryable; DNS keeps resolving after the rollout.
-- Reuse: `annotationAutodiscovery`; Blocky's `configMapGenerator`.
-- Neighbors: `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky-config.yaml`.
-- Forbidden: per-client labels on Blocky metrics.
-
-**Touches:** `homelab/infrastructure/platform/controllers/traefik.yaml`, `homelab/apps/tom/blocky*.yaml`, `homelab/apps/casper-monitoring/perses/`, `docs/homelab/`
-
 ## Scrape kube-proxy on both nodes
 
 The control-plane entry left kube-proxy out because Talos binds its metrics to localhost; the owner wants it scraped and accepts the restart (2026-12-09). Talos renders kube-proxy's DaemonSet from the control plane's `cluster.proxy` config, so the change is expected to need only `controlplane1.patch.yaml` and the `apply-config` on `controlplane1` that the control-plane entry already asks for.

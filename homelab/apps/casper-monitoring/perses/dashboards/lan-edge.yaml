@@ -1,0 +1,498 @@
+---
+kind: Dashboard
+metadata:
+  name: lan-edge
+  project: homelab
+spec:
+  display:
+    name: LAN Edge
+    description: "tom's front door on the LAN: Traefik's requests, 5xx and response time per route, and Blocky's queries, blocks, cache hits, errors and lists. Blocky's per-client series are dropped before they are sent."
+  duration: 6h
+  refreshInterval: 1m
+  panels:
+    traefikRequests:
+      kind: Panel
+      spec:
+        display:
+          name: Requests
+          description: Requests per second through Traefik, every router, over 5m.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(traefik_router_requests_total{job="traefik"}[5m]))
+    traefik5xxShare:
+      kind: Panel
+      spec:
+        display:
+          name: 5xx share
+          description: Share of requests answered with a 5xx, every router, over the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            format:
+              unit: percent-decimal
+              decimalPlaces: 2
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 0.01
+                  color: '#ef6c00'
+                - value: 0.05
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (sum(rate(traefik_router_requests_total{job="traefik",code=~"5.."}[1h])) or vector(0)) / sum(rate(traefik_router_requests_total{job="traefik"}[1h]))
+    traefikRouters:
+      kind: Panel
+      spec:
+        display:
+          name: Routers
+          description: Routers that served a request in the last hour. A router is a route's rule on one entry point, named from the HTTPRoute's namespace and name.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count(sum by (router) (increase(traefik_router_requests_total{job="traefik"}[1h])) > 0) or vector(0)
+    traefikRequestsByRoute:
+      kind: Panel
+      spec:
+        display:
+          name: Requests per route
+          description: Requests per second per HTTPRoute (namespace and name), over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (route) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*"))
+                  seriesNameFormat: '{{route}}'
+    traefik5xxByRoute:
+      kind: Panel
+      spec:
+        display:
+          name: 5xx per route
+          description: Requests per second answered with a 5xx, per HTTPRoute and code, over 5m. Empty when none.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (route, code) (label_replace(label_replace(rate(traefik_router_requests_total{job="traefik",code=~"5.."}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")) > 0
+                  seriesNameFormat: '{{route}} {{code}}'
+    traefikLatency:
+      kind: Panel
+      spec:
+        display:
+          name: Response time p95 per route
+          description: 95th percentile of the time each HTTPRoute takes to answer, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.95, sum by (route, le) (label_replace(label_replace(rate(traefik_router_request_duration_seconds_bucket{job="traefik"}[5m]), "route", "$1", "router", "(.*)"), "route", "$1", "router", "httproute-(.*)-gw-.*")))
+                  seriesNameFormat: '{{route}}'
+    blockyQueries:
+      kind: Panel
+      spec:
+        display:
+          name: Queries
+          description: DNS queries per second Blocky answered, over 5m.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: decimal
+              decimalPlaces: 2
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_response_total{job="blocky"}[5m]))
+    blockyBlockedShare:
+      kind: Panel
+      spec:
+        display:
+          name: Blocked
+          description: Share of answers blocked by a denylist, over the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: percent-decimal
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (sum(rate(blocky_response_total{job="blocky",response_type="BLOCKED"}[1h])) or vector(0)) / sum(rate(blocky_response_total{job="blocky"}[1h]))
+    blockyCacheHitRatio:
+      kind: Panel
+      spec:
+        display:
+          name: Cache hits
+          description: Share of lookups answered from Blocky's cache, over the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            format:
+              unit: percent-decimal
+              decimalPlaces: 1
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_cache_hits_total{job="blocky"}[1h])) / (sum(rate(blocky_cache_hits_total{job="blocky"}[1h])) + sum(rate(blocky_cache_misses_total{job="blocky"}[1h])))
+    blockyErrors:
+      kind: Panel
+      spec:
+        display:
+          name: Errors
+          description: Queries Blocky failed to answer in the last hour.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            format:
+              unit: decimal
+              decimalPlaces: 0
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 1
+                  color: '#ef6c00'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(increase(blocky_error_total{job="blocky"}[1h])) or vector(0)
+    blockyListAge:
+      kind: Panel
+      spec:
+        display:
+          name: Lists refreshed
+          description: Time since Blocky last refreshed its denylists.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            format:
+              unit: hours
+              decimalPlaces: 1
+            thresholds:
+              defaultColor: '#2e7d32'
+              steps:
+                - value: 6
+                  color: '#ef6c00'
+                - value: 24
+                  color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: (time() - max(blocky_last_list_group_refresh_timestamp_seconds{job="blocky"})) / 3600
+    blockyResponsesByType:
+      kind: Panel
+      spec:
+        display:
+          name: Answers by type
+          description: Answers per second by how Blocky answered (RESOLVED upstream, CACHED, BLOCKED, CUSTOMDNS and so on), over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (response_type) (rate(blocky_response_total{job="blocky"}[5m]))
+                  seriesNameFormat: '{{response_type}}'
+    blockyBlocksByList:
+      kind: Panel
+      spec:
+        display:
+          name: Blocks by list
+          description: Blocked answers per second per denylist group, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (reason) (rate(blocky_response_total{job="blocky",response_type="BLOCKED"}[5m]))
+                  seriesNameFormat: '{{reason}}'
+    blockyCache:
+      kind: Panel
+      spec:
+        display:
+          name: Cache hits and misses
+          description: Lookups per second answered from the cache and sent upstream, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_cache_hits_total{job="blocky"}[5m])) or vector(0)
+                  seriesNameFormat: hits
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum(rate(blocky_cache_misses_total{job="blocky"}[5m])) or vector(0)
+                  seriesNameFormat: misses
+    blockyResponseCodes:
+      kind: Panel
+      spec:
+        display:
+          name: Answers by code
+          description: Answers per second per DNS response code (NOERROR, NXDOMAIN, SERVFAIL), over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (response_code) (rate(blocky_response_total{job="blocky"}[5m]))
+                  seriesNameFormat: '{{response_code}}'
+    blockyLatency:
+      kind: Panel
+      spec:
+        display:
+          name: Response time p95 by type
+          description: 95th percentile of the time Blocky takes to answer, per answer type, over 5m.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.95, sum by (response_type, le) (rate(blocky_request_duration_seconds_bucket{job="blocky"}[5m])))
+                  seriesNameFormat: '{{response_type}}'
+    blockyDenylist:
+      kind: Panel
+      spec:
+        display:
+          name: Denylist entries
+          description: Names in each denylist group.
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            legendMode: 'on'
+            format:
+              unit: decimal
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (group) (blocky_denylist_cache_entries{job="blocky"})
+                  seriesNameFormat: '{{group}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display:
+          title: Traefik
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/traefikRequests'
+          - x: 8
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/traefik5xxShare'
+          - x: 16
+            y: 0
+            width: 8
+            height: 5
+            content:
+              $ref: '#/spec/panels/traefikRouters'
+          - x: 0
+            y: 5
+            width: 12
+            height: 9
+            content:
+              $ref: '#/spec/panels/traefikRequestsByRoute'
+          - x: 12
+            y: 5
+            width: 12
+            height: 9
+            content:
+              $ref: '#/spec/panels/traefik5xxByRoute'
+          - x: 0
+            y: 14
+            width: 24
+            height: 8
+            content:
+              $ref: '#/spec/panels/traefikLatency'
+    - kind: Grid
+      spec:
+        display:
+          title: Blocky
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 5
+            height: 5
+            content:
+              $ref: '#/spec/panels/blockyQueries'
+          - x: 5
+            y: 0
+            width: 5
+            height: 5
+            content:
+              $ref: '#/spec/panels/blockyBlockedShare'
+          - x: 10
+            y: 0
+            width: 5
+            height: 5
+            content:
+              $ref: '#/spec/panels/blockyCacheHitRatio'
+          - x: 15
+            y: 0
+            width: 4
+            height: 5
+            content:
+              $ref: '#/spec/panels/blockyErrors'
+          - x: 19
+            y: 0
+            width: 5
+            height: 5
+            content:
+              $ref: '#/spec/panels/blockyListAge'
+          - x: 0
+            y: 5
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyResponsesByType'
+          - x: 8
+            y: 5
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyBlocksByList'
+          - x: 16
+            y: 5
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyCache'
+          - x: 0
+            y: 13
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyResponseCodes'
+          - x: 8
+            y: 13
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyLatency'
+          - x: 16
+            y: 13
+            width: 8
+            height: 8
+            content:
+              $ref: '#/spec/panels/blockyDenylist'

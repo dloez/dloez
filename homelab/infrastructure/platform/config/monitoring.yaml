@@ -130,6 +130,10 @@ spec:
     annotationAutodiscovery:
       enabled: true
       collector: alloy-metrics
+      metricsTuning:
+        excludeMetrics:
+          - blocky_query_total
+          - blocky_client_response_total
     clusterEvents:
       enabled: true
       collector: alloy-metrics
