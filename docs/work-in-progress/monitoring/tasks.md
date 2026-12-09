@@ -24,10 +24,10 @@ Decided by the owner (2026-12-09): raise the limits for the `monitoring` resourc
 
 Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
 
-**Needs the author:** the monitoring server's public IPv4 and IPv6 (`otofu output monitoring_ipv4` / `monitoring_ipv6`), which exist only after the `Casper OpenTofu` apply of the monitoring server.
+The monitoring server's addresses (owner, 2026-12-09, from `otofu output`): `65.20.110.163` and `2a05:f480:2800:2085:5400:7ff:fe26:7037`.
 
 **Do:**
-- [ ] Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` to `customDNS.mapping` in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, as `pangolin.dloez.dev` is, and name it among the exceptions in `architecture.md`'s Blocky section.
+- [ ] Add `ingest.monitoring.dloez.dev: 65.20.110.163,2a05:f480:2800:2085:5400:7ff:fe26:7037` to `customDNS.mapping` in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, as `pangolin.dloez.dev` is, and name it among the exceptions in `architecture.md`'s Blocky section.
 
 **Acceptance:**
 - Claude-run: the YAML gate; `python3 scripts/check-blocky-config.py`.
