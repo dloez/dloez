@@ -33,3 +33,13 @@ output "managed_files" {
   value       = local.managed_files
   sensitive   = true
 }
+
+output "vultr_ipv4" {
+  description = "Public IPv4 of the Vultr server, which takes over as casper at the switch."
+  value       = vultr_instance.casper.main_ip
+}
+
+output "vultr_ipv6" {
+  description = "Public IPv6 of the Vultr server, which takes over as casper at the switch."
+  value       = vultr_instance.casper.v6_main_ip
+}

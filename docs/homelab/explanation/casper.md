@@ -20,6 +20,15 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 **casper runs on UpCloud, zone `es-mad1`, plan `STARTER-1xCPU-2GB`** (owner, 2026-12-07). It was first written for Hetzner Cloud in Helsinki, but no Hetzner location would sell a cost-optimized type, and the cheapest orderable type with 2 vCPU and 4 GB cost about €20 a month. UpCloud's Starter plan with 1 vCPU, 2 GB RAM and 20 GB of Standard storage costs €6 a month in Madrid (price read by the owner in UpCloud's panel), which meets Pangolin's documented minimum, and Madrid is far closer to the users and to `tom` in Spain. The Hetzner project `casper` and the `Hetzner - IaC token` item in `Homelab - Casper` are leftovers from that first version, to delete.
 
+## Moving to Vultr in Madrid
+
+**`casper` moves to a Vultr `vc2-1c-2gb` in region `mad`** (owner, 2026-12-09): UpCloud's support confirmed that traffic from Spanish ISPs reaches `es-mad1` through Frankfurt, about 47 ms from the owner's home line, against 14 ms to Vultr Madrid; OVH's Madrid Local Zone, chosen first, was out of stock. The move is the [casper-vultr](../../work-in-progress/casper-vultr/discovery.md) idea. Until its switch, UpCloud serves every name and the Vultr server runs beside it in the same root, in `vultr.tf`:
+
+- **Built like the UpCloud server.** The same `user_data` from `files/cloud-init.yaml.tftpl`, Ubuntu 24.04 (`vultr_os`), IPv6 on, daily automatic backups at 03:00 UTC (20% on top of the plan), the `Casper - SSH Key` public key as a `vultr_ssh_key`. `prevent_destroy` guards it, and `ignore_changes = [user_data, os_id, ssh_key_ids]` keeps a changed cloud-config, image or key from replacing it: in `vultr/vultr` v2.34.0 `os_id`, `region`, `hostname` and `ssh_key_ids` force a new server, while `user_data` and `plan` change in place (`vultr/resource_vultr_instance.go`).
+- **A Vultr firewall group with the UpCloud rules,** IPv4 and IPv6, from the same locals: TCP 80 and 443, UDP 51820 and ICMP from anywhere, DNS and DoT from `home_ipv4` only, SSH from `ssh_allowed_cidrs` only. Vultr's group does not filter outgoing traffic; whether replies to the server's own UDP lookups pass without a rule, which UpCloud's stateless firewall needed, is checked on the first boot.
+- **Its own API key,** from a Vultr service user `dloez-casper-iac` whose one policy allows only the Instances, SSH Keys and Firewall actions, in `Vultr - IaC` (field `password`), as `VULTR_API_KEY` through `op.env`. Its API allowlist is open, since CI runs from GitHub's runners; a leaked key could still create servers or delete this one, which `prevent_destroy` does not stop outside OpenTofu.
+- **`sync-host.sh` targets it with `CASPER_TARGET=vultr`;** UpCloud stays the default until the switch.
+
 ## Layout
 
 `casper` follows `tom`'s split between infrastructure and what runs on it:
@@ -33,7 +42,7 @@ A rented server with its own public IP fills the gap: it terminates HTTPS for th
 
 ## Credentials and the two vaults
 
-- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` and `dloez.dev`, also Traefik's ACME token since 2026-12-09, below), the B2 state key (`Backblaze - Tofu Casper State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password). It never reads `Homelab - Tom`.
+- **`casper` reads only its own vault, `Homelab - Casper`** (2026-12-07): the UpCloud API token (`UpCloud - IaC`), the Vultr API key (`Vultr - IaC`, used for the Vultr server that replaces UpCloud's at the switch, [Moving to Vultr in Madrid](#moving-to-vultr-in-madrid)), a Cloudflare token of its own (`Cloudflare - Casper DNS Token`, Zone:Read and DNS:Edit on `enbraile.vip` and `dloez.dev`, also Traefik's ACME token since 2026-12-09, below), the B2 state key (`Backblaze - Tofu Casper State`), the state passphrase (`Tofu - Casper State`), the SSH key (`Casper - SSH Key`, a 1Password SSH Key item whose public key OpenTofu installs and whose private key never leaves 1Password). It never reads `Homelab - Tom`.
 - **Traefik's ACME token is OpenTofu's Cloudflare token** (owner, 2026-12-09): the same `Cloudflare - Casper DNS Token`, field `password`, that `op.env` already resolves as `CLOUDFLARE_API_TOKEN` for OpenTofu and CI, with Zone:Read and DNS:Edit on `enbraile.vip` (and `dloez.dev`, below). Zone:Read is needed anyway: lego v5.7.0, the ACME library in Traefik v3.7.20, looks the zone's ID up through Cloudflare's zones API before writing the TXT record (`providers/dns/cloudflare/wrapper.go`, `ZoneIDByName`). What it costs, plainly:
   - **The same token now sits on `casper` as well as in CI**, so whoever takes `casper` can rewrite any `enbraile.vip` record ([Certificates](#certificates)).
   - **It carries no IP filter**, since CI uses it from GitHub's runners, which have no fixed address, so a copy leaked from `casper` works from anywhere.
@@ -165,7 +174,7 @@ To check a commit without deploying it, run `casper-sync verify [<full commit SH
 - **The plan job posts its plan as one pull request comment**, rewritten on each run, and never saves it as an artifact; it is the only job with `pull-requests: write`.
 - **The SSH allow-list is never in CI.** `ssh_allowed_cidrs` would carry the owner's home IP; it is `sensitive`, CI always runs with it empty, and opening SSH is a local operation from the owner's machine. A CI apply while SSH is open closes it again.
 - **`ssh_public_key` is `sensitive`**, so plans show `(sensitive value)` for it. `op run` also masks every value it resolved from 1Password in the log. `zone` and `plan` are not secret and are committed in `casper.auto.tfvars` (owner, 2026-12-07): a public plan shows them anyway.
-- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud and Cloudflare resource IDs, the Cloudflare zone ID, the firewall rules (without the SSH rule, and with the home IPv4 of the DNS rules shown as `(sensitive value)`) and the hostnames. None grants access.
+- **What a public plan log does show:** the server's public IPv4 and IPv6 (public anyway, they are in DNS), the zone, plan, template and labels, the UpCloud, Vultr and Cloudflare resource IDs (and, until the switch, the Vultr server's addresses and its whole `user_data`, which holds no secret), the Cloudflare zone ID, the firewall rules (without the SSH rule, and with the home IPv4 of the DNS rules shown as `(sensitive value)`) and the hostnames. None grants access.
 
 ## Firewall
 

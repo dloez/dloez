@@ -68,3 +68,19 @@ variable "dashboard_hostname" {
   type        = string
   default     = "pangolin.dloez.dev"
 }
+
+variable "vultr_region" {
+  description = "Vultr region of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
+  type        = string
+}
+
+variable "vultr_plan" {
+  description = "Vultr plan of the server, set in casper.auto.tfvars: the smallest meeting Pangolin's minimum of 1 vCPU and 2 GB RAM. Changing it resizes the server in place."
+  type        = string
+}
+
+variable "vultr_os" {
+  description = "Name of the Vultr operating system the server is created with. The instance ignores later changes to its os_id, but the vultr_os lookup runs on every plan, so a name Vultr retires fails every plan until it is updated."
+  type        = string
+  default     = "Ubuntu 24.04 LTS x64"
+}

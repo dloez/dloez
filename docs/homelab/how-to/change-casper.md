@@ -56,6 +56,8 @@ Host files are written by cloud-init only when a server is created, and `user_da
 
 4. Close SSH with `otofu apply`.
 
+Until the switch to Vultr, `sync-host.sh` works on the UpCloud server; prefix it with `CASPER_TARGET=vultr` to compare with or push to the Vultr server instead ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)).
+
 A stack change in `apps/casper/` that needs a host-file change, such as a Compose file reading a variable `casper-render` writes into `/srv/pangolin/.env`, goes in a second pull request, merged only after `sync-host.sh check` prints `server matches the repo`: `casper-sync` deploys `main` within five minutes of a merge, with whatever host files the server has, and an old `casper-render` writes no `.env`, so Blocky would publish port 53 on `127.0.0.1` only and the LAN's secondary resolver would stop answering.
 
 `sync-host.sh` also places Traefik's ACME token whenever it differs from 1Password, so it needs the item to exist and the 1Password CLI signed in ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)). When only the token differed, `apply` restarts Traefik alone.

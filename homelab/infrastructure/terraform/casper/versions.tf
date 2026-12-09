@@ -10,6 +10,10 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "5.30.0"
     }
+    vultr = {
+      source  = "vultr/vultr"
+      version = "2.34.0"
+    }
   }
 
   backend "s3" {
@@ -46,3 +50,5 @@ terraform {
 provider "upcloud" {}
 
 provider "cloudflare" {}
+
+provider "vultr" {}
