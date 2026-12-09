@@ -7,6 +7,7 @@ api=https://api.github.com/repos/$repo
 branch=main
 subdir=homelab/apps/casper
 mergers=/etc/casper-sync/allowed-mergers
+pr_grace=900
 state=/var/lib/casper-sync
 git_dir=$state/repo.git
 releases=$state/releases
@@ -27,12 +28,14 @@ api_get() {
 # Prints the commit that last changed $subdir as of $1 and when it was merged, if
 # it is the squash or rebase merge of a pull request into $branch, merged by an
 # account in $mergers and not before the release already deployed.
-# Returns 1 when it is not, 2 when GitHub could not be asked.
+# Returns 1 when it is not, 2 when GitHub could not be asked, 3 when GitHub lists
+# no pull request yet for a commit made less than $pr_grace seconds ago.
 verify() {
-  local tip=$1 tree source pr merged_by fields head merged_at status
+  local tip=$1 tree source committed pr merged_by fields head merged_at status
   tree=$(git_ rev-parse "$tip:$subdir")
-  source=$(api_get "commits?sha=$tip&path=$subdir&per_page=1" |
-    python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["sha"])') || return 2
+  read -r source committed < <(api_get "commits?sha=$tip&path=$subdir&per_page=1" |
+    python3 -c 'import json, sys; c = json.load(sys.stdin)[0]; print(c["sha"], c["commit"]["committer"]["date"])') || return 2
+  [ -n "$source" ] || return 2
   git_ fetch --quiet --depth 1 "$repo_url" "$source" || return 2
   if [ "$(git_ rev-parse "$source:$subdir")" != "$tree" ]; then
     log "$source, the last commit to change $subdir, does not hold tree $tree"
@@ -47,6 +50,10 @@ for p in json.load(sys.stdin):
         break
 ' "$repo" "$branch" "$source") || return 2
   if [ -z "$pr" ]; then
+    if [ $(($(date +%s) - $(date -d "$committed" +%s))) -lt "$pr_grace" ]; then
+      log "GitHub lists no pull request yet for $source, committed at $committed; checking again next run"
+      return 3
+    fi
     log "$source was not merged into $branch through a pull request"
     return 1
   fi
@@ -105,11 +112,15 @@ if [ -f "$state/rejected" ] && [ "$(cat "$state/rejected")" = "$tree" ]; then
   exit 0
 fi
 
-if accepted=$(verify "$tip"); then
+verified=0
+accepted=$(verify "$tip") || verified=$?
+if [ "$verified" -eq 0 ]; then
   read -r commit merged_at <<<"$accepted"
-elif [ $? -eq 2 ]; then
+elif [ "$verified" -eq 2 ]; then
   log "could not check $tip with GitHub; keeping the running release until the next run"
   exit 1
+elif [ "$verified" -eq 3 ]; then
+  exit 0
 else
   log "rejected tree $tree ($tip): not merged through a pull request by an allowed account"
   echo "$tree" > "$state/rejected"
