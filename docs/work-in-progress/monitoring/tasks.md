@@ -8,6 +8,10 @@ Opening a Perses dashboard at `monitoring.dloez.dev` gave `429`s in some panels 
 
 Decided by the owner (2026-12-09): raise the limits for the `monitoring` resource only, keeping the global ones for every other resource: its own `rate-limit-monitoring` (average 200, burst 500) and `in-flight-limit-monitoring` (100) in place of the global pair, applied through a router of `casper`'s own as the cache's fills are exempted (same failure mode when the resource's ID or name changes). The numbers are a first guess sized for a dashboard's burst of panel queries; adjust if `429`s remain.
 
+**Needs the author:** the `monitoring` resource's Traefik service name on `casper` (`<id>-monitoring-service@http`), which the new router must name as the cache's fill routers name theirs; it is readable only on the server, with SSH open: `docker exec traefik wget -qO- http://127.0.0.1:8080/api/http/services | grep -oE '"name":"[0-9]+-monitoring-service@http"'`. A guessed ID passes every local check yet disables the router on the server.
+
+Build notes from the first pass (2026-12-09): the router needs `badger@http` before the two new middlewares (Perses has no login of its own); `in-flight-limit-monitoring` keeps the global one's `ipStrategy.depth: 0`; priority above Pangolin's 100; `tls` as Pangolin's own router for a `dloez.dev` name, not the `enbraile.vip` routers'; `config.yml` unchanged; check `expose-service-through-casper.md` and `tom-casper-tunnel.md#rate-limits-and-request-size-caps` for staleness.
+
 **Do:**
 - [ ] Add the monitoring-only middlewares and the router that applies them to `monitoring.dloez.dev` in `homelab/apps/casper/config/traefik/dynamic_config.yml` (and `config.yml` if needed), and document them in `casper.md`'s Rate limits section.
 
