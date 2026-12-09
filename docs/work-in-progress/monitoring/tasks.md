@@ -20,24 +20,6 @@ Decided by the owner (2026-12-09): raise the limits for the `monitoring` resourc
 
 **Touches:** `homelab/apps/casper/config/`, `docs/homelab/explanation/casper.md`
 
-## Map the ingest name on the LAN
-
-Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
-
-The monitoring server's addresses (owner, 2026-12-09, from `otofu output`): `65.20.110.163` and `2a05:f480:2800:2085:5400:7ff:fe26:7037`.
-
-**Do:**
-- [ ] Add `ingest.monitoring.dloez.dev: 65.20.110.163,2a05:f480:2800:2085:5400:7ff:fe26:7037` to `customDNS.mapping` in `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, as `pangolin.dloez.dev` is, and name it among the exceptions in `architecture.md`'s Blocky section.
-
-**Acceptance:**
-- Claude-run: the YAML gate; `python3 scripts/check-blocky-config.py`.
-- Human-run: from the LAN, `dig +short ingest.monitoring.dloez.dev @192.168.1.18` returns the monitoring server's addresses, and the create-casper Verification curls work without `--resolve`.
-- Reuse: the `pangolin.dloez.dev` mapping.
-- Neighbors: both Blocky configs.
-- Forbidden: a public `*.dloez.dev` record.
-
-**Touches:** `homelab/apps/tom/blocky-config.yaml`, `homelab/apps/casper/config/blocky/config.yml`, `docs/homelab/explanation/architecture.md`, `docs/homelab/how-to/create-casper.md`
-
 ## Send Talos node logs
 
 Talos service and kernel logs reach VictoriaLogs through an Alloy receiver, since the chart reads only journald ([discovery → Collection](discovery.md#collection)).

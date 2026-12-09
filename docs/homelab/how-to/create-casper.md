@@ -151,7 +151,7 @@ Add the monitoring server to a `casper` that already runs ([casper → The monit
 
     Then `ssh root@$IP ping -c 3 <the monitoring server's VPC address>` answers. Not yet run on this server: compare with what cloud-init wrote for the monitoring server's interface (`/etc/netplan/50-cloud-init.yaml` there), and copy any MTU it sets. Nothing needs the VPC before `casper`'s own collector arrives; Pangolin's route to Perses dials `pangolin.dloez.dev` over the internet ([Reach Perses through Pangolin](#reach-perses-through-pangolin)).
 
-6. **Map the name on the LAN.** Add `ingest.monitoring.dloez.dev: <monitoring_ipv4>,<monitoring_ipv6>` (from `otofu output`) to `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml`, in one squash-merged pull request, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)).
+6. **Map the name on the LAN.** `customDNS.mapping` in both `homelab/apps/tom/blocky-config.yaml` and `homelab/apps/casper/config/blocky/config.yml` maps `ingest.monitoring.dloez.dev` to the current server's addresses, as `pangolin.dloez.dev` is ([architecture → The blocky app](../explanation/architecture.md#the-blocky-app)). On a new server, compare them with `otofu output -raw monitoring_ipv4` and `otofu output -raw monitoring_ipv6`; if they differ, replace them in both files in one squash-merged pull request. Then `dig +short ingest.monitoring.dloez.dev @192.168.1.18` returns them.
 
 7. **Close SSH** with `otofu apply`.
 
