@@ -2,6 +2,24 @@
 
 Highest priority first. Decisions and facts: [discovery.md](discovery.md).
 
+## Name casper's Pangolin server after its role
+
+`casper` is the location (every Vultr resource of the homelab), and its servers are named after their role, as the monitoring server is: the Pangolin server becomes `pangolin` (owner, 2026-12-09). No resource is recreated.
+
+**Do:**
+- [ ] In `homelab/infrastructure/terraform/casper/`, give the Pangolin server's resources role names: label `dloez-casper-pangolin-server`, firewall group description `dloez-casper-pangolin-firewall`, tag `pangolin`, and OpenTofu addresses `vultr_instance.pangolin` and `vultr_firewall_group.pangolin` with `moved` blocks from the `casper` ones. Keep location-wide names (`var.name`, VPC, SSH key, the `casper-*` host files, the vault) as they are, and fix `var.name`'s description.
+- [ ] The hostname forces a new server in vultr 2.34.0, which `prevent_destroy` refuses: set it to `pangolin` in code and cloud-init, add `hostname` to `ignore_changes`, and document the one-time `hostnamectl set-hostname pangolin` the owner runs on the box (with `/etc/hosts`), so a rebuild gets it from cloud-init.
+- [ ] Rename every mention of the Pangolin server as `casper`'s server, `dloez-casper-server` or `vultr_instance.casper` in the docs (`casper.md`, `create-casper.md`, `change-casper.md`, `restore-casper.md`, the dictionary, the index), and outputs if any name it; keep `casper` wherever it means the location.
+
+**Acceptance:**
+- Claude-run: the gate; `git grep -n 'dloez-casper-server\|vultr_instance.casper\b\|vultr_firewall_group.casper\b'` finds only the `moved` blocks.
+- Human-run: the `Casper OpenTofu` plan shows the moves and only in-place updates (label, firewall description, tags), 0 to destroy; after the apply and `hostnamectl`, Vultr's console lists `dloez-casper-pangolin-server` and `pangolin.dloez.dev` keeps serving.
+- Reuse: OpenTofu `moved` blocks.
+- Neighbors: `vultr_instance.monitoring` in `monitoring.tf`.
+- Forbidden: any replacement; renaming location-wide names.
+
+**Touches:** `homelab/infrastructure/terraform/casper/`, `docs/homelab/`
+
 ## Map the ingest name on the LAN
 
 Both Blockies resolve a name through its nearest mapped parent, so `ingest.monitoring.dloez.dev` currently resolves to `casper` through the `monitoring.dloez.dev` mapping, and `tom` cannot reach the ingest endpoint until the name is mapped to the monitoring server's addresses ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
