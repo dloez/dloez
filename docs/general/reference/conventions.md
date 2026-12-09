@@ -44,14 +44,14 @@ There is no local pre-commit hook. The [format workflow](ci.md) enforces both ru
 
 ## Resource names
 
-Resources created at a provider (B2 buckets and application keys, UpCloud servers and subaccounts, Cloudflare tokens, and the like) are named `<project>-<location>-<resource>` (owner, 2026-12-07). For the homelab the project is `dloez`, so a name is `dloez-<location>-<resource>`.
+Resources created at a provider (B2 buckets and application keys, Vultr servers and service users, Cloudflare tokens, and the like) are named `<project>-<location>-<resource>` (owner, 2026-12-07). For the homelab the project is `dloez`, so a name is `dloez-<location>-<resource>`.
 
 - **The location is the one the resource serves, not the provider that holds it.** The bucket holding `tom`'s backups is `dloez-tom-backups` although it lives in `sully`; `casper`'s state key is `dloez-casper-tofu-state`; `sully`'s own provider key is `dloez-sully-iac`.
 - **A resource every location shares uses `homelab` as its location**, as OpenTofu's state bucket `dloez-homelab-tofu-state` does.
 - **A resource found breaking the convention gets a proposed fix**: a rename, or a migration plan when the provider cannot rename (B2 buckets cannot be renamed; the state bucket moved by copying its objects to a new bucket and new keys, 2026-12-07).
 - **Where a provider forbids hyphens**, use underscores in the same order (`dloez_casper_iac`).
 - **Not covered:** 1Password names (next section) and Kubernetes objects, which keep their own names.
-- **Existing resources are not renamed in place.** They take the new name when they are recreated anyway (rotation, rebuild). Older names still in use: the UpCloud subaccount `casper_iac`, to become `dloez_casper_iac` when its token is renewed.
+- **Existing resources are not renamed in place.** They take the new name when they are recreated anyway (rotation, rebuild).
 
 ## 1Password names
 

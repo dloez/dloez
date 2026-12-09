@@ -4,30 +4,8 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
-variable "zone" {
-  description = "UpCloud zone of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
-  type        = string
-}
-
-variable "plan" {
-  description = "UpCloud server plan, set in casper.auto.tfvars: the smallest plan meeting Pangolin's minimum of 1 vCPU and 2 GB RAM. Changing it resizes the server in place; its disk keeps its size."
-  type        = string
-}
-
-variable "disk_size" {
-  description = "Size in GB of the server's disk; matches the storage included in the plan, so nothing is billed on top. Read only when the server is created."
-  type        = number
-  default     = 20
-}
-
-variable "template" {
-  description = "UpCloud public template name, or the UUID of a private template to rebuild from. Read only when the server is created."
-  type        = string
-  default     = "Ubuntu Server 24.04 LTS (Noble Numbat)"
-}
-
 variable "name" {
-  description = "Location name: the server's hostname and title and the value of its homelab label."
+  description = "Location name: the server's hostname and tag, and part of its label (`dloez-<name>-server`)."
   type        = string
   default     = "casper"
 }
@@ -69,18 +47,24 @@ variable "dashboard_hostname" {
   default     = "pangolin.dloez.dev"
 }
 
-variable "vultr_region" {
+variable "region" {
   description = "Vultr region of the server, set in casper.auto.tfvars. Changing it would replace the server, which prevent_destroy blocks."
   type        = string
 }
 
-variable "vultr_plan" {
+variable "plan" {
   description = "Vultr plan of the server, set in casper.auto.tfvars: the smallest meeting Pangolin's minimum of 1 vCPU and 2 GB RAM. Changing it resizes the server in place."
   type        = string
 }
 
-variable "vultr_os" {
+variable "os" {
   description = "Name of the Vultr operating system the server is created with. The instance ignores later changes to its os_id, but the vultr_os lookup runs on every plan, so a name Vultr retires fails every plan until it is updated."
   type        = string
   default     = "Ubuntu 24.04 LTS x64"
+}
+
+variable "snapshot" {
+  description = "ID of a Vultr snapshot to create the server from instead of the operating system, when rebuilding it from a backup. Read only when the server is created; empty otherwise."
+  type        = string
+  default     = ""
 }

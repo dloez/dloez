@@ -16,16 +16,24 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 - OpenTofu 1.10 or newer, `jq`, `dig` and `curl`, and the 1Password CLI signed in to an account that can manage the `Homelab - Casper` vault.
 - For SSH from WSL2 on Windows: 1Password for Windows signed in with its SSH agent turned on (Settings → Developer → Use the SSH agent), Windows' OpenSSH client (`ssh.exe`), and WSL interop enabled. See [Log in over SSH](#log-in-over-ssh).
-- UpCloud, Vultr, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
+- Vultr, Backblaze B2 and Cloudflare accounts, and admin rights on the `dloez/dloez` GitHub repository.
 - The change that adds `homelab/infrastructure/terraform/casper/`, `homelab/apps/casper/` and `.github/workflows/casper.yaml` open as a pull request, not yet merged.
 
 ## Steps
 
 1. **Create the vault.** In 1Password, create the vault `Homelab - Casper`. Every item below goes in it.
 
-2. **Create the UpCloud API token.** UpCloud's provider recommends a subaccount with only the permissions OpenTofu needs rather than the main account's credentials. In the [UpCloud Control Panel](https://hub.upcloud.com/), create a subaccount `casper_iac` (People → add a subaccount; UpCloud allows no hyphen in the name) with Control Panel access off, and under People → Permissions turn on **Allow Basic Auth API connections** for it and give it access to servers and storages only: no billing, no account or people management. Its Control Panel login stays off, so the token is made with UpCloud's CLI as the subaccount: with `UPCLOUD_USERNAME=casper_iac` and `UPCLOUD_PASSWORD` set in the shell, run `upctl account token create` with a name, the longest expiry it accepts (365 days) and `--allow-ip-range 0.0.0.0/0 --allow-ip-range ::/0` (GitHub's runners have no fixed address, and a token with no range works from nowhere); `upctl account token create --help` shows the flags. Copy the token, which is shown once, and save it as the item `UpCloud - IaC`, token in the `api-token` field. Put a reminder to rotate it before it expires.
+2. **Create the Vultr API key.** In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-iac` that allows every action of the **Instances**, **SSH Keys** and **Firewall** categories and nothing else. Then Users → Add User, **User Type** Service User, named `dloez-casper-iac`, with that policy attached; on its API Access, enable *Any IPv4* and *Any IPv6* in the access control list (CI runs from GitHub's runners) and create an API key without expiry. Save the key in the `password` field of an item `Vultr - IaC`. Check it; the key reaches `curl` through standard input, never a command line:
 
-3. **Check the plan and zone.** `homelab/infrastructure/terraform/casper/casper.auto.tfvars` commits `zone = "es-mad1"` and `plan = "STARTER-1xCPU-2GB"`. In the Control Panel, start deploying a server in Madrid and confirm that the Starter 1 CPU / 2 GB plan is offered there with 20 GB of Standard storage, and that Simple Backup's Week plan can be selected for it; then cancel. If either differs, change `casper.auto.tfvars` (and `disk_size` in `variables.tf`) on the pull request's branch.
+   ```sh
+   VK=$(op read "op://Homelab - Casper/Vultr - IaC/password")
+   for p in instances account; do printf 'Authorization: Bearer %s' "$VK" | curl -s -o /dev/null -w "$p %{http_code}\n" -H @- "https://api.vultr.com/v2/$p"; done
+   unset VK
+   ```
+
+   `instances 200` and `account 403` mean the key works and its policy holds.
+
+3. **Check the plan and region.** `homelab/infrastructure/terraform/casper/casper.auto.tfvars` commits `region = "mad"` and `plan = "vc2-1c-2gb"`. Check that Vultr still offers the plan in Madrid: `curl -s 'https://api.vultr.com/v2/plans?per_page=500' | jq '.plans[] | select(.id == "vc2-1c-2gb") | .locations | index("mad")'` prints a number, not `null`. If not, change `casper.auto.tfvars` on the pull request's branch.
 
 4. **Create casper's Cloudflare token.** In Cloudflare, My Profile → API Tokens → Create Token → Custom token with permissions **Zone → Zone → Read** and **Zone → DNS → Edit**, zone resources **Include → Specific zone → `enbraile.vip`** and **Include → Specific zone → `dloez.dev`** (the dashboard's name is `pangolin.dloez.dev`; what the second zone costs: [casper → Credentials](../explanation/casper.md#credentials-and-the-two-vaults)). Save it as the item `Cloudflare - Casper DNS Token`, token in the `password` field. Traefik on `casper` also uses it for its wildcard certificates (owner, 2026-12-09; [casper → Credentials](../explanation/casper.md#credentials-and-the-two-vaults)), so it gets no IP filter: CI calls Cloudflare from GitHub's runners. Do not reuse the cluster's `Cloudflare - Cert Manager Token`.
 
@@ -37,21 +45,13 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
    Also create the item `Home - Public IP` in `Homelab - Casper`, with a text field `ipv4` holding the home network's static public IPv4 (no `/32`). The firewall lets only that address query the secondary DNS resolver; `op run` fails without it. Check with `op read "op://Homelab - Casper/Home - Public IP/ipv4"`.
 
-   The same root also creates the Vultr server, which serves as `casper` since the switch ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)), so `op run` needs its key too. In Vultr, Manage Organization → Permission Policies → **+**: a policy `dloez-casper-iac` that allows every action of the **Instances**, **SSH Keys** and **Firewall** categories and nothing else. Then Users → Add User, **User Type** Service User, named `dloez-casper-iac`, with that policy attached; on its API Access, enable *Any IPv4* and *Any IPv6* in the access control list (CI runs from GitHub's runners) and create an API key without expiry. Save the key in the `password` field of an item `Vultr - IaC`. Check it from `homelab/infrastructure/terraform/casper/` once `op.env` refers to it; the key reaches `curl` through standard input, never a command line:
-
-   ```sh
-   op run --env-file=op.env -- sh -c 'for p in instances account; do printf "Authorization: Bearer %s" "$VULTR_API_KEY" | curl -s -o /dev/null -w "$p %{http_code}\n" -H @- "https://api.vultr.com/v2/$p"; done'
-   ```
-
-   `instances 200` and `account 403` mean the key works and its policy holds.
-
 8. **Create the CI service account.** In 1Password, Developer → Service Accounts, create `GitHub - casper` with **read-only** access to `Homelab - Casper` and nothing else. Copy its token; it is shown once.
 
 9. **Give GitHub the token and the gate.** In the repository's Settings:
     - Secrets and variables → Actions: add the repository secret `CASPER_OP_SERVICE_ACCOUNT_TOKEN` with the token from step 8. The plan and apply jobs both read it.
     - Environments: create `casper` and limit deployment branches to `main`. It holds no secret and has no required reviewer: the pull request is the gate. No environment exists for planning.
 
-10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 18 resources to add: the server (zone `es-mad1`, plan `STARTER-1xCPU-2GB`, metadata and firewall on, Simple Backup `dailies`), its firewall rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
+10. **Merge the change that adds casper.** The pull request's `Casper OpenTofu` plan must show 30 resources to add: the server (region `mad`, plan `vc2-1c-2gb`, IPv6 on, daily backups), its SSH key, the firewall group and its 11 rules (no SSH rule), A and AAAA records for `enbraile.vip`, `*.enbraile.vip`, `pangolin.dloez.dev`, `dj.enbraile.vip`, `*.dj.enbraile.vip`, `showdown.enbraile.vip` and `*.showdown.enbraile.vip`, and A records for `server.showdown.enbraile.vip` and `dns.dloez.dev`, all with `proxied = false`. After merging, the workflow on `main` plans again and applies. `apps/casper/` must be on `main` before the server boots, because the server fetches it from there.
 
 11. **Wait for first boot.** cloud-init installs Docker and the host files; `casper-sync` then fetches `apps/casper/` from `main`, generates the secrets and starts the stack. It takes a few minutes, and the first certificate up to a minute more. Without SSH, watch the dashboard come up:
 
@@ -108,7 +108,7 @@ otofu_init() { op run --env-file=op.env -- ./tofu-init.sh; }
 
 - Unknown names answer `404` under the wildcard certificates, as in [change casper → Verification](change-casper.md#verification).
 - SSH is closed: `nc -vz -w 5 $IP 22` times out.
-- Backups are on: the server's Backups tab in the UpCloud Control Panel shows Simple Backup on the Week plan (the first backup appears after the next 03:00).
+- Backups are on: the server's Backups tab in Vultr's console shows automatic backups, daily at 03:00 UTC (the first appears after the next 03:00).
 - Nothing drifted: the workflow's plan job reports no changes, and so does `otofu plan`.
 - **The proxy end to end** is checked through `tom` once the connector runs, with the temporary echo server in [expose a service through casper → A temporary echo server](expose-service-through-casper.md#a-temporary-echo-server). Pangolin's *local* sites, which could serve a container on the server itself without a tunnel, are turned off (`disable_local_sites`, see [casper → Host](../explanation/casper.md#host)).
 
@@ -134,7 +134,7 @@ ssh root@$(otofu output -raw ipv4)
 otofu apply
 ```
 
-If SSH is unreachable even when open, use the server's **Console** in the UpCloud Control Panel. Root has no password (none is created or delivered), so set one there first if the panel offers it for the server; whether it does for a server created without a password was not checked.
+If SSH is unreachable even when open, open the server in Vultr's console and use **View Console**. Log in as root with the server's password from its Overview page (Vultr sets one; SSH refuses passwords, the console does not).
 
 ---
 

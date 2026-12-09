@@ -38,8 +38,8 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 1. Edit the `.tf` files on a branch and open a pull request. App hostnames need no change here: the wildcard record already covers them ([expose a service through casper](expose-service-through-casper.md)). The `Casper OpenTofu` workflow formats, validates and plans it; read the plan in its pull request comment. Merging applies it.
 2. Merge. The workflow plans again on `main` and applies.
-3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request. The plan must show `upcloud_server.casper` updated **in place**: on merge the provider stops the server, changes the plan and starts it, a few minutes of downtime. The disk does not grow with the plan; leave `disk_size` alone unless more space is needed, because an UpCloud disk can never shrink and a bigger disk is billed on top of a plan that includes less.
-4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `zone` is the one way to get there on purpose.
+3. **Server plan (resize).** Change `plan` in `casper.auto.tfvars` in the same kind of pull request, to a plan `https://api.vultr.com/v2/plans` lists in `mad`. The plan must show `vultr_instance.casper` updated **in place**. How long the resize takes, and whether Vultr allows a smaller plan, is not checked: expect downtime and resize only upward.
+4. A plan that wants to **replace or destroy** the server fails on `prevent_destroy`. That is the guard working: find out why before touching the lifecycle block. Changing `region` (or `hostname`) is the one way to get there on purpose.
 
 ## Change a host file
 
@@ -55,8 +55,6 @@ Host files are written by cloud-init only when a server is created, and `user_da
    ```
 
 4. Close SSH with `otofu apply`.
-
-Since the switch to Vultr, `sync-host.sh` works on the Vultr server; until the UpCloud server is deleted, prefix it with `CASPER_TARGET=upcloud` to reach that one instead ([casper → Moving to Vultr in Madrid](../explanation/casper.md#moving-to-vultr-in-madrid)).
 
 A stack change in `apps/casper/` that needs a host-file change, such as a Compose file reading a variable `casper-render` writes into `/srv/pangolin/.env`, goes in a second pull request, merged only after `sync-host.sh check` prints `server matches the repo`: `casper-sync` deploys `main` within five minutes of a merge, with whatever host files the server has, and an old `casper-render` writes no `.env`, so Blocky would publish port 53 on `127.0.0.1` only and the LAN's secondary resolver would stop answering.
 
