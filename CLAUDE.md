@@ -58,7 +58,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 
 ## Secrets
 
-- NEVER commit OpenTofu state, `*.tfvars`, `backend.hcl` or plan files; each root's `.gitignore` covers them. Values that are personal but not secret (emails, SSH public keys, home IPs) stay out of git too: they live in 1Password and reach OpenTofu as `sensitive` variables.
+- NEVER commit OpenTofu state, `*.tfvars`, `backend.hcl` or plan files; each root's `.gitignore` covers them. The one exception is a root's `*.auto.tfvars` holding only non-secret, non-personal settings (region, plans), un-ignored by name in that root's `.gitignore`, as `casper.auto.tfvars` is. Values that are personal but not secret (emails, SSH public keys, home IPs) stay out of git too: they live in 1Password and reach OpenTofu as `sensitive` variables.
 - NEVER commit Talos `secrets.yaml`, `talosconfig`, or generated node configs (`controlplane*.yaml`, `worker*.yaml`), `**/id_rsa`, or any real secret.
 - Cluster secrets are delivered via 1Password + the External Secrets Operator, not checked into git.
 - The repo is public. Docs and commit messages must not reveal financial details (amounts held, staked or earned, wallet addresses, account or validator identifiers) or other personal information.
