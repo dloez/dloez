@@ -478,7 +478,7 @@ spec:
       spec:
         display:
           name: Countries
-          description: "Access-log requests per country over the dashboard's time range, split three ways that add up to Requests. Served by an app: a Pangolin resource's service or casper-cache answered (a ServiceName and an OriginStatus). Refused by Pangolin: Badger's 401 (OriginStatus 0) on a resource router, such as the Spain-only rule's; a 403 is left out, since CrowdSec's bouncer and AppSec answer 403 on the same routers and look the same in the log. Other: everything else, such as unknown names, no route, redirects, CrowdSec, the rate limits, 5xx answers and Pangolin's dashboard. Each query sums its buckets with running_stats, since the table shows only the last one."
+          description: "Access-log requests per country over the dashboard's time range, split two ways that add up to Requests. Served by an app: a Pangolin resource's service or casper-cache answered (a ServiceName and an OriginStatus). Blocked: every other request, whatever answered it: Pangolin's refusals (the Spain-only rule, SSO), CrowdSec, the rate limits, unknown names, no route, redirects, 5xx answers and Pangolin's dashboard. Each query sums its buckets with running_stats, since the table shows only the last one."
         plugin:
           kind: Table
           spec:
@@ -495,9 +495,7 @@ spec:
               - name: 'value #2'
                 header: Served by an app
               - name: 'value #3'
-                header: Refused by Pangolin
-              - name: 'value #4'
-                header: Other
+                header: Blocked
               - name: timestamp
                 hide: true
             transforms:
@@ -529,13 +527,7 @@ spec:
               plugin:
                 kind: VictoriaLogsTimeSeriesQuery
                 spec:
-                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:401 RouterName:~"@http$|^casper-monitoring@file$" | stats by (country, country_name) count() as refused | running_stats by (country, country_name) sum(refused) as refused'
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: VictoriaLogsTimeSeriesQuery
-                spec:
-                  query: '{job="traefik-access"} country:* -(ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0) -(OriginStatus:0 DownstreamStatus:401 RouterName:~"@http$|^casper-monitoring@file$") | stats by (country, country_name) count() as other | running_stats by (country, country_name) sum(other) as other'
+                  query: '{job="traefik-access"} country:* -(ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0) | stats by (country, country_name) count() as blocked | running_stats by (country, country_name) sum(blocked) as blocked'
     dnsQueries:
       kind: Panel
       spec:
