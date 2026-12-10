@@ -17,7 +17,7 @@ Why: history stays clean, linear, and authored by the human — bisect, blame, a
 - **Deploy keys bypass it.** Flux pushes over its SSH deploy key, so the dj, showdown and lyrics-timer image bumps still land on `main` directly (see [architecture](../../homelab/explanation/architecture.md)). Any deploy key with write access can do the same. `casper` does not trust such pushes: it deploys `apps/casper/` only from merged pull requests ([casper → Trust](../../homelab/explanation/casper.md#stack-updates-are-pulled-like-flux)).
 
 Why: Flux deploys whatever is on `main`, so merging a PR is the approval for every tom change. 0 approvals because GitHub does not let an author approve their own PR; the merge click is the gate. A GitHub environment with required reviewers would gate nothing here, since no Actions job deploys tom.
-- One exception: the Flux image-automation flow. Flux's image-automation controller pushes `image-automation-<cluster>-<app>` branches, and CI opens the PR for them automatically (parsed into a titled, reviewer-assigned PR). These are the only PRs you do not open by hand. See [ci.md](ci.md).
+- One exception: [Renovate](renovate.md) opens draft PRs for new versions, titled `update X`. These are the only PRs you do not open by hand.
 
 ## YAML: document markers + prettier
 

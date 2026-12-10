@@ -1,0 +1,326 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Madrid",
+  "schedule": ["* 0-8 * * 1"],
+  "minimumReleaseAge": "7 days",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 10,
+  "automerge": false,
+  "draftPR": true,
+  "assignees": ["dloez"],
+  "semanticCommits": "disabled",
+  "commitMessageAction": "update",
+  "commitMessageTopic": "{{depName}}",
+  "gitIgnoredAuthors": ["github-actions[bot]@users.noreply.github.com"],
+  "flux": {
+    "managerFilePatterns": [
+      "/^homelab/(apps/tom|infrastructure/platform)/.+\\.yaml$/"
+    ]
+  },
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^homelab/(apps/tom|infrastructure/platform)/.+\\.yaml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "OpenTofu in the workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yaml$/"],
+      "matchStrings": ["TOFU_VERSION: '(?<currentValue>[^']+)'"],
+      "depNameTemplate": "opentofu/opentofu",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "1Password CLI in the workflows, which publishes no GitHub releases; its image has the same versions",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yaml$/"],
+      "matchStrings": ["OP_CLI_VERSION: '(?<currentValue>[^']+)'"],
+      "depNameTemplate": "1password/op",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "CUE in the Perses plugins workflow and the plugin's module",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/perses-plugins\\.yaml$/",
+        "/^homelab/apps/casper-monitoring/perses-plugins/.+/cue\\.mod/module\\.cue$/"
+      ],
+      "matchStrings": [
+        "CUE_VERSION: '(?<currentValue>[^']+)'",
+        "language: \\{\\s+version: \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "cue-lang/cue",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Perses' CUE schemas in the plugin's module",
+      "managerFilePatterns": [
+        "/^homelab/apps/casper-monitoring/perses-plugins/.+/cue\\.mod/module\\.cue$/"
+      ],
+      "matchStrings": [
+        "\"github\\.com/(?<depName>perses/shared)/cue@v0\": \\{\\s+v:\\s+\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "Traefik plugins on casper",
+      "managerFilePatterns": [
+        "/^homelab/apps/casper/config/traefik/traefik_config\\.yml$/"
+      ],
+      "matchStrings": [
+        "moduleName: 'github\\.com/(?<depName>[^']+)'\\s+version: '(?<currentValue>[^']+)'"
+      ],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "pangolin-cli in tom's HelmRelease values, whose tag and digest are separate keys",
+      "managerFilePatterns": ["/^homelab/apps/tom/pangolin\\.yaml$/"],
+      "matchStrings": [
+        "repository: fosrl/pangolin-cli\\s+tag: '(?<currentValue>[^']+)'\\s+digest: '(?<currentDigest>sha256:[a-f0-9]{64})'"
+      ],
+      "depNameTemplate": "docker.io/fosrl/pangolin-cli",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Gateway API CRDs",
+      "managerFilePatterns": [
+        "/^homelab/infrastructure/platform/crds/gateway-api/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "github\\.com/(?<depName>kubernetes-sigs/gateway-api)/releases/download/(?<currentValue>[^/]+)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool releases pinned in install.sh",
+      "managerFilePatterns": ["/^terminal/install\\.sh$/"],
+      "matchStrings": ["(?:^|\\n)STARSHIP_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "starship/starship",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^terminal/install\\.sh$/"],
+      "matchStrings": ["(?:^|\\n)FZF_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "junegunn/fzf",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^terminal/install\\.sh$/"],
+      "matchStrings": ["(?:^|\\n)NVIM_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "neovim/neovim",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Zsh plugins pinned in install.sh to a commit of their master branch",
+      "managerFilePatterns": ["/^terminal/install\\.sh$/"],
+      "matchStrings": [
+        "(?:^|\\n)ZSH_AUTOSUGGESTIONS_REF=(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "depNameTemplate": "zsh-users/zsh-autosuggestions",
+      "packageNameTemplate": "https://github.com/zsh-users/zsh-autosuggestions",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^terminal/install\\.sh$/"],
+      "matchStrings": [
+        "(?:^|\\n)ZSH_SYNTAX_HIGHLIGHTING_REF=(?<currentDigest>[a-f0-9]{40})"
+      ],
+      "depNameTemplate": "zsh-users/zsh-syntax-highlighting",
+      "packageNameTemplate": "https://github.com/zsh-users/zsh-syntax-highlighting",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
+      "description": "Images in the how-to guides' commands",
+      "managerFilePatterns": ["/^docs/homelab/how-to/.+\\.md$/"],
+      "matchStrings": [
+        "(?<depName>docker\\.io/[a-z0-9._/-]+):(?<currentValue>v?\\d[\\w.-]*)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Flux deploys enbraile's own images",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/dloez/**"],
+      "enabled": false
+    },
+    {
+      "description": "The regex manager updates this image's tag and digest together; the flux manager would change only the tag",
+      "matchManagers": ["flux"],
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["homelab/apps/tom/pangolin.yaml"],
+      "enabled": false
+    },
+    {
+      "description": "The roots state the oldest OpenTofu they accept, not the one that runs",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_version"],
+      "enabled": false
+    },
+    {
+      "description": "Many image tags, and git branches, carry no release date, and would otherwise wait forever",
+      "matchDatasources": ["docker", "git-refs"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "A rebuild of the same tag would restart a stack for nothing new",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": false
+    },
+    {
+      "description": "Silo tags are dates",
+      "matchPackageNames": ["docker.io/pgsty/silo"],
+      "versioning": "regex:^RELEASE\\.(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})T(?<build>\\d{2})-(?<revision>\\d{2})-\\d{2}Z$"
+    },
+    {
+      "description": "Longhorn upgrades one minor at a time",
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["longhorn"],
+      "separateMultipleMinor": true
+    },
+    {
+      "groupName": "GitHub Actions",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"]
+    },
+    {
+      "description": "casper's Blocky is the backup for tom's, so a bad release must not reach both at once",
+      "matchPackageNames": ["ghcr.io/0xerr0r/blocky"],
+      "matchFileNames": ["homelab/apps/casper/**"],
+      "additionalBranchPrefix": "casper-",
+      "commitMessageSuffix": "on casper",
+      "prBodyNotes": [
+        "Merge `tom`'s Blocky update first and check that it resolves, so one resolver always runs a known good version."
+      ]
+    },
+    {
+      "groupName": "Pangolin stack",
+      "matchFileNames": ["homelab/apps/casper/**"],
+      "matchPackageNames": [
+        "docker.io/fosrl/pangolin",
+        "docker.io/fosrl/gerbil",
+        "docker.io/library/traefik",
+        "docker.io/crowdsecurity/crowdsec",
+        "fosrl/badger",
+        "maxlerebourg/crowdsec-bouncer-traefik-plugin"
+      ],
+      "prBodyNotes": [
+        "Do not merge as is: Traefik and the bouncer plugin must match what this Pangolin release's installer ships, and its database migrations cannot be undone. Follow [Upgrade Pangolin, Gerbil, Traefik, CrowdSec or the cache](https://github.com/dloez/dloez/blob/main/docs/homelab/how-to/change-casper.md#upgrade-pangolin-gerbil-traefik-crowdsec-or-the-cache)."
+      ]
+    },
+    {
+      "groupName": "VictoriaMetrics",
+      "matchPackageNames": ["docker.io/victoriametrics/**"]
+    },
+    {
+      "description": "The plugin shares these libraries with Perses at run time, so it keeps the versions Perses ships",
+      "matchFileNames": ["homelab/apps/casper-monitoring/perses-plugins/**"],
+      "matchDepTypes": ["peerDependencies"],
+      "enabled": false
+    },
+    {
+      "matchFileNames": ["homelab/apps/casper-monitoring/perses-plugins/**"],
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "react-router-dom",
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "groupName": "worldmap npm packages",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "The plugin's major updates wait on the dashboard until asked for",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "groupName": "Perses",
+      "matchPackageNames": [
+        "docker.io/persesdev/perses",
+        "@perses-dev/**",
+        "perses/shared"
+      ],
+      "enabled": true,
+      "rangeStrategy": "bump",
+      "prBodyNotes": [
+        "Compare the plugin's other `peerDependencies` with the versions this Perses release ships: Renovate does not update them."
+      ]
+    },
+    {
+      "description": "Renovate cannot compute CUE_SHA256, so a pull request is opened only when asked for on the dashboard",
+      "matchPackageNames": ["cue-lang/cue"],
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "Set `CUE_SHA256` in `.github/workflows/perses-plugins.yaml` to the new `linux_amd64` archive's checksum on this branch; the build fails until then."
+      ]
+    },
+    {
+      "matchPackageNames": ["kubernetes-sigs/gateway-api"],
+      "prBodyNotes": [
+        "Check that the Traefik release `tom` runs supports this Gateway API version."
+      ]
+    },
+    {
+      "matchPackageNames": ["starship/starship"],
+      "prBodyNotes": [
+        "Run the `Test terminal install` workflow on this branch: only its macOS job runs `verify.sh` as a non-root user."
+      ]
+    },
+    {
+      "description": "A renovate pull request gets no plan of its own",
+      "matchFileNames": [
+        "homelab/infrastructure/terraform/**",
+        ".github/workflows/casper.yaml",
+        ".github/workflows/sully.yaml"
+      ],
+      "prBodyNotes": [
+        "The OpenTofu `plan` job does not run on Renovate's pull requests. Read the change, then run the `Casper OpenTofu` or `Sully OpenTofu` workflow on this branch to plan it."
+      ]
+    },
+    {
+      "description": "casper-sync rejects merge commits",
+      "matchFileNames": [
+        "homelab/apps/casper/**",
+        "homelab/apps/casper-monitoring/**"
+      ],
+      "prBodyNotes": ["Squash-merge this: `casper-sync` deploys nothing else."]
+    },
+    {
+      "matchPackageNames": ["fluxcd/flux2"],
+      "prBodyNotes": [
+        "Merging this upgrades the Flux controllers and CRDs on `tom`. Read the release notes first."
+      ]
+    }
+  ],
+  "pin": {
+    "commitMessageAction": "pin"
+  }
+}

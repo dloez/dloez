@@ -56,7 +56,9 @@ Repo-wide conventions and CI, shared by every area.
 | Document | Type | Description |
 |----------|------|-------------|
 | [general/reference/conventions.md](general/reference/conventions.md) | Reference | Commit/PR style, YAML markers + prettier, and the secrets policy. |
-| [general/reference/ci.md](general/reference/ci.md) | Reference | The five GitHub workflows and their gotchas. |
+| [general/reference/ci.md](general/reference/ci.md) | Reference | The GitHub workflows and their gotchas. |
+| [general/how-to/change-renovate.md](general/how-to/change-renovate.md) | How-to | Install the Renovate app, and check a change to its configuration. |
+| [general/reference/renovate.md](general/reference/renovate.md) | Reference | What Renovate updates, what it leaves alone, when, and its gotchas. |
 
 ## Work in progress
 

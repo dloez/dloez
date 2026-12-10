@@ -39,7 +39,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 - NEVER force-push.
 - PRs target `main` and are **draft by default**.
 - `main` is protected by a ruleset: no direct pushes, every change lands through a PR (only Flux's deploy key bypasses it).
-- Exception: Flux pushes `image-automation-<cluster>-<app>` branches that CI turns into auto-PRs — see [docs/general/reference/ci.md](docs/general/reference/ci.md).
+- Version bumps arrive as draft PRs from Renovate, configured in `renovate.json`; nothing auto-merges. Pin every new dependency where Renovate finds it, or add a manager for it, and pin actions as `@<sha> # <version>`. See [docs/general/reference/renovate.md](docs/general/reference/renovate.md).
 
 ## YAML & Formatting
 
@@ -78,6 +78,7 @@ Do NOT rely on private or session memory for durable rules. Anything that must p
 | monitoring alert rules and routing (when `config/vmalert/` or `config/alertmanager/` change) | the pinned `vmalert -dryRun` and `amtool check-config` runs in [change casper → Change the monitoring stack](docs/homelab/how-to/change-casper.md#change-the-monitoring-stack) |
 | World-map Perses plugin (in `homelab/apps/casper-monitoring/perses-plugins/worldmap/`; tools in its README) | `npm ci && npm run lint && npm run format:check && npm run type-check && npm test`, then `percli plugin test-schemas && percli plugin build` |
 | Blocky configs agree (tom and casper) | `python3 scripts/check-blocky-config.py` |
+| Renovate config (when `renovate.json` changes) | the `renovate-config-validator` run in [change Renovate](docs/general/how-to/change-renovate.md#change-the-configuration) |
 | Homelab (no test suite) | verify on the live cluster with `flux get kustomizations` |
 
 ## Work in Progress

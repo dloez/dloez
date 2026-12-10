@@ -30,7 +30,7 @@ GitOps Kubernetes homelab: bare Talos nodes reconciled to a git-declared desired
 - Flux watches this repo and reconciles the cluster to match `homelab/`; nothing is applied by hand after bootstrap.
 - Cluster entrypoint: `homelab/clusters/tom/` — the `--path` given to `flux bootstrap`.
 - Reconciliation is ordered by Flux `Kustomization` `dependsOn`: `infra-platform-crds` → `infra-platform-controllers` → `infra-platform-configs` → `apps`. See [architecture](explanation/architecture.md) for why.
-- Container image bumps arrive as CI-opened PRs, not hand edits — see the image-automation lifecycle in [architecture](explanation/architecture.md).
+- Third-party image and chart bumps arrive as [Renovate](../general/reference/renovate.md) PRs; `enbraile`'s images are deployed by Flux's image automation ([architecture](explanation/architecture.md#image-automation)).
 
 ## Directory layout
 
