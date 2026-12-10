@@ -12,7 +12,7 @@ Portable zsh setup that bootstraps a fresh Linux, macOS, or WSL machine with one
 - **History-substring search** — `↑`/`↓` walk only the history entries matching the typed prefix.
 - **Pinned tool versions** — starship, fzf, Neovim and the zsh plugins are pinned in `install.sh`, and every run brings a machine to those versions. See [Layout and testing](reference/layout-and-testing.md#pinned-versions).
 - **Neovim + kickstart** — installs the pinned Neovim into `~/.local` and clones the personal kickstart fork (`dloez/kickstart.nvim`) into `~/.config/nvim` (if absent) as part of the default setup. See [Layout and testing](reference/layout-and-testing.md).
-- **Optional Claude Code setup** — on request (install prompt or `INSTALL_CLAUDE=1`), installs Claude Code itself, symlinks the essential skills from `.claude/skills/essential-skills.txt` into `~/.claude/skills/` and enables the nvim learning loop (creates the `.learning-enabled` marker the fork's keylogger watches for). See [Layout and testing](reference/layout-and-testing.md).
+- **Optional Claude Code setup** — on request (install prompt or `INSTALL_CLAUDE=1`), installs Claude Code itself, symlinks the essential skills from `.claude/skills/essential-skills.txt` into `~/.claude/skills/`, sets a status line showing context and plan usage, and enables the nvim learning loop (creates the `.learning-enabled` marker the fork's keylogger watches for). See [Layout and testing](reference/layout-and-testing.md).
 
 ## Design stance
 

@@ -318,8 +318,7 @@ remove_retired() {
       ;;
   esac
 
-  for rr_link in "$HOME/.claude/statusline.sh" \
-                 "$HOME/.claude/hooks/stop-failure.sh" \
+  for rr_link in "$HOME/.claude/hooks/stop-failure.sh" \
                  "$HOME/.local/bin/cc-resume" \
                  "$CONFIG_HOME/herdr/config.toml"; do
     [ -L "$rr_link" ] || continue
@@ -346,8 +345,7 @@ remove_retired() {
 
   rr_settings="$HOME/.claude/settings.json"
   [ -f "$rr_settings" ] || return 0
-  jq -e '[.. | .command? | strings
-          | select(contains("stop-failure.sh") or endswith("/.claude/statusline.sh"))]
+  jq -e '[.. | .command? | strings | select(contains("stop-failure.sh"))]
          | length > 0' "$rr_settings" >/dev/null 2>&1 || return 0
   rr_tmp="$rr_settings.retire.$$"
   if jq '
@@ -361,11 +359,9 @@ remove_retired() {
         end;
       strip("StopFailure") | strip("Stop")
       | if .hooks == {} then del(.hooks) else . end
-      | if ((.statusLine.command // "") | endswith("/.claude/statusline.sh"))
-        then del(.statusLine) else . end
     ' "$rr_settings" >"$rr_tmp" 2>/dev/null; then
     mv -f "$rr_tmp" "$rr_settings"
-    info "removed: cc-resume hooks and status line from .claude/settings.json"
+    info "removed: cc-resume hooks from .claude/settings.json"
   else
     rm -f "$rr_tmp"
     warn "could not remove the cc-resume entries from ${rr_settings#"$HOME"/}"
@@ -566,6 +562,42 @@ link_skills() {
   done
 }
 
+register_statusline() {
+  sl_settings="$HOME/.claude/settings.json"
+  sl_command="$HOME/.claude/statusline.sh"
+  link_file "$CONFIG_DIR/claude/statusline.sh" "$sl_command"
+
+  [ -s "$sl_settings" ] || printf '{}\n' >"$sl_settings"
+  if ! jq -e 'type == "object"' "$sl_settings" >/dev/null 2>&1; then
+    warn "${sl_settings#"$HOME"/} is not a valid JSON object — leaving it untouched"
+    return 0
+  fi
+
+  sl_current=$(jq -r '.statusLine.command // empty' "$sl_settings")
+  case "$sl_current" in
+    "$sl_command")
+      info "ok:     .claude/settings.json registers the status line"
+      return 0
+      ;;
+    '' | */.claude/statusline.sh) ;;
+    *)
+      warn "keeping the existing statusLine in ${sl_settings#"$HOME"/}: $sl_current"
+      return 0
+      ;;
+  esac
+
+  sl_tmp="$sl_settings.statusline.$$"
+  if cp -p "$sl_settings" "$sl_tmp" &&
+    jq --arg command "$sl_command" \
+      '.statusLine = {type: "command", command: $command}' "$sl_settings" >"$sl_tmp"; then
+    mv -f "$sl_tmp" "$sl_settings"
+    info "set:    statusLine in .claude/settings.json"
+  else
+    rm -f "$sl_tmp"
+    warn "could not set statusLine in ${sl_settings#"$HOME"/}"
+  fi
+}
+
 clone_kickstart() {
   nvim_cfg="$CONFIG_HOME/nvim"
   if [ -e "$nvim_cfg" ]; then
@@ -594,6 +626,7 @@ claude_setup_steps() {
     *) install_claude ;;
   esac
   link_skills
+  register_statusline
   enable_learning_loop
 }
 
@@ -604,7 +637,7 @@ setup_claude() {
       ;;
     ask)
       if (exec </dev/tty) 2>/dev/null; then
-        printf '\033[1;34m==>\033[0m Set up Claude Code (CLI + skills + nvim learning loop)? [y/N] ' >/dev/tty
+        printf '\033[1;34m==>\033[0m Set up Claude Code (CLI + skills + status line + nvim learning loop)? [y/N] ' >/dev/tty
         read -r reply </dev/tty || reply=""
         case "$reply" in
           y | Y | yes | YES) claude_setup_steps ;;
