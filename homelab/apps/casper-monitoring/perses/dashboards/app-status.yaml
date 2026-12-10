@@ -10,31 +10,108 @@ spec:
   duration: 24h
   refreshInterval: 30s
   panels:
-    appsNow:
+    apps:
       kind: Panel
       spec:
         display:
-          name: Public apps now
-          description: Whether each public app answered its last health check, requested every 60s by the monitoring server through its public name, so through casper's Traefik, CrowdSec, Pangolin and the tunnel to tom. PublicAppDown alerts after 5 minutes down.
+          name: Public apps
+          description: "One row per public app. Status: whether it answered its last health check, requested every 60s by the monitoring server through its public name, so through casper's Traefik, CrowdSec, Pangolin and the tunnel to tom; PublicAppDown alerts after 5 minutes down. Uptime: the share of the last 24 hours' and 7 days' health checks it passed, red under 99% and amber under 99.9%. Response time: how long its last health check took end to end."
         plugin:
-          kind: StatChart
+          kind: Table
           spec:
-            calculation: last-number
-            colorMode: background_solid
-            legendMode: 'on'
-            mappings:
-              - kind: Value
+            density: compact
+            enableSorting: true
+            defaultColumnWidth: auto
+            defaultColumnHidden: true
+            columnSettings:
+              - name: app
+                header: App
+                sort: asc
+                hide: false
+              - name: 'value #1'
+                header: Status
+                align: center
+                hide: false
+                cellSettings:
+                  - condition:
+                      kind: Value
+                      spec:
+                        value: '1'
+                    text: up
+                    textColor: '#ffffff'
+                    backgroundColor: '#2e7d32'
+                  - condition:
+                      kind: Value
+                      spec:
+                        value: '0'
+                    text: down
+                    textColor: '#ffffff'
+                    backgroundColor: '#c62828'
+              - name: 'value #2'
+                header: Uptime 24h
+                align: right
+                hide: false
+                format:
+                  unit: percent
+                  decimalPlaces: 2
+                cellSettings:
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 0
+                        max: 99
+                    textColor: '#c62828'
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 99
+                        max: 99.9
+                    textColor: '#f9a825'
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 99.9
+                    textColor: '#2e7d32'
+              - name: 'value #3'
+                header: Uptime 7d
+                align: right
+                hide: false
+                format:
+                  unit: percent
+                  decimalPlaces: 2
+                cellSettings:
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 0
+                        max: 99
+                    textColor: '#c62828'
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 99
+                        max: 99.9
+                    textColor: '#f9a825'
+                  - condition:
+                      kind: Range
+                      spec:
+                        min: 99.9
+                    textColor: '#2e7d32'
+              - name: 'value #4'
+                header: Response time
+                align: right
+                hide: false
+                format:
+                  unit: seconds
+                  decimalPlaces: 2
+            transforms:
+              - kind: MergeIndexedColumns
                 spec:
-                  value: '1'
-                  result:
-                    value: up
-                    color: '#2e7d32'
-              - kind: Value
+                  column: app
+              - kind: JoinByColumnValue
                 spec:
-                  value: '0'
-                  result:
-                    value: down
-                    color: '#c62828'
+                  columns:
+                    - app
         queries:
           - kind: TimeSeriesQuery
             spec:
@@ -42,67 +119,24 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: probe_success{job="public-apps"}
-                  seriesNameFormat: '{{app}}'
-    uptime24h:
-      kind: Panel
-      spec:
-        display:
-          name: Uptime, last 24 hours
-          description: Share of the last 24 hours' health checks each app passed.
-        plugin:
-          kind: StatChart
-          spec:
-            calculation: last-number
-            legendMode: 'on'
-            format:
-              unit: percent
-              decimalPlaces: 2
-            thresholds:
-              steps:
-                - value: 0
-                  color: '#c62828'
-                - value: 99
-                  color: '#f9a825'
-                - value: 99.9
-                  color: '#2e7d32'
-        queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: 100 * avg_over_time(probe_success{job="public-apps"}[24h])
-                  seriesNameFormat: '{{app}}'
-    uptime7d:
-      kind: Panel
-      spec:
-        display:
-          name: Uptime, last 7 days
-          description: Share of the last 7 days' health checks each app passed.
-        plugin:
-          kind: StatChart
-          spec:
-            calculation: last-number
-            legendMode: 'on'
-            format:
-              unit: percent
-              decimalPlaces: 2
-            thresholds:
-              steps:
-                - value: 0
-                  color: '#c62828'
-                - value: 99
-                  color: '#f9a825'
-                - value: 99.9
-                  color: '#2e7d32'
-        queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: 100 * avg_over_time(probe_success{job="public-apps"}[7d])
-                  seriesNameFormat: '{{app}}'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_duration_seconds{job="public-apps"}
     history:
       kind: Panel
       spec:
@@ -156,76 +190,66 @@ spec:
           name: LAN DNS now
           description: "Whether each Blocky answers its metrics scrape: tom's (the LAN's primary resolver) and casper's (the fallback)."
         plugin:
-          kind: StatChart
+          kind: Table
           spec:
-            calculation: last-number
-            colorMode: background_solid
-            legendMode: 'on'
-            mappings:
-              - kind: Value
-                spec:
-                  value: '1'
-                  result:
-                    value: up
-                    color: '#2e7d32'
-              - kind: Value
-                spec:
-                  value: '0'
-                  result:
-                    value: down
-                    color: '#c62828'
+            density: compact
+            defaultColumnWidth: auto
+            defaultColumnHidden: true
+            columnSettings:
+              - name: resolver
+                header: Resolver
+                hide: false
+              - name: value
+                header: Status
+                align: center
+                hide: false
+                cellSettings:
+                  - condition:
+                      kind: Value
+                      spec:
+                        value: '1'
+                    text: up
+                    textColor: '#ffffff'
+                    backgroundColor: '#2e7d32'
+                  - condition:
+                      kind: Value
+                      spec:
+                        value: '0'
+                    text: down
+                    textColor: '#ffffff'
+                    backgroundColor: '#c62828'
         queries:
           - kind: TimeSeriesQuery
             spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max(up{job="blocky",cluster="tom"})
-                  seriesNameFormat: tom (primary)
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: PrometheusTimeSeriesQuery
-                spec:
-                  query: max(up{job="blocky",location="casper"})
-                  seriesNameFormat: casper (fallback)
+                  query: label_replace(max(up{job="blocky",cluster="tom"}), "resolver", "tom (primary)", "", "") or label_replace(max(up{job="blocky",location="casper"}), "resolver", "casper (fallback)", "", "")
   layouts:
     - kind: Grid
       spec:
         items:
           - x: 0
             y: 0
-            width: 24
-            height: 7
+            width: 16
+            height: 8
             content:
-              $ref: '#/spec/panels/appsNow'
-          - x: 0
-            y: 7
-            width: 24
-            height: 6
+              $ref: '#/spec/panels/apps'
+          - x: 16
+            y: 0
+            width: 8
+            height: 8
             content:
-              $ref: '#/spec/panels/uptime24h'
+              $ref: '#/spec/panels/dnsNow'
           - x: 0
-            y: 13
-            width: 24
-            height: 6
-            content:
-              $ref: '#/spec/panels/uptime7d'
-          - x: 0
-            y: 19
+            y: 8
             width: 12
             height: 10
             content:
               $ref: '#/spec/panels/history'
           - x: 12
-            y: 19
+            y: 8
             width: 12
             height: 10
             content:
               $ref: '#/spec/panels/responseTime'
-          - x: 0
-            y: 29
-            width: 12
-            height: 6
-            content:
-              $ref: '#/spec/panels/dnsNow'
