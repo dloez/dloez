@@ -20,3 +20,5 @@ frontend:
     - dashboards:
         - project: homelab
           dashboard: start-here
+        - project: homelab
+          dashboard: app-status

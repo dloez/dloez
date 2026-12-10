@@ -28,6 +28,7 @@ spec:
               | [Storage](/projects/homelab/dashboards/storage) | `tom`'s Longhorn volumes and their backups, and `sully`'s buckets. |
               | [GitOps](/projects/homelab/dashboards/gitops) | `tom`'s Flux: objects not Ready, reconciles, errors and image automations. |
               | [LAN Edge](/projects/homelab/dashboards/lan-edge) | `tom`'s front door on the LAN: Traefik per route and Blocky. |
+              | [App status](/projects/homelab/dashboards/app-status) | Whether each public app and the LAN's DNS are up, with 24-hour and 7-day uptime. Bookmark it. |
               | [Public Edge](/projects/homelab/dashboards/public-edge) | `casper`'s public path layer by layer: Traefik, CrowdSec, Pangolin, the apps, whether each app answers from outside, and the countries requests come from. |
               | [Home Line](/projects/homelab/dashboards/home-line) | The home router and internet line, from `tom`'s ping and HTTP probes. |
               | [Costs](/projects/homelab/dashboards/costs) | Vultr's pending charges and balance, and B2's estimated storage bill. |
