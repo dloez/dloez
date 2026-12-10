@@ -196,36 +196,36 @@ spec:
           - x: 0
             y: 0
             width: 24
-            height: 5
+            height: 7
             content:
               $ref: '#/spec/panels/appsNow'
           - x: 0
-            y: 5
+            y: 7
             width: 24
-            height: 4
+            height: 6
             content:
               $ref: '#/spec/panels/uptime24h'
           - x: 0
-            y: 9
+            y: 13
             width: 24
-            height: 4
+            height: 6
             content:
               $ref: '#/spec/panels/uptime7d'
           - x: 0
-            y: 13
+            y: 19
             width: 12
-            height: 9
+            height: 10
             content:
               $ref: '#/spec/panels/history'
           - x: 12
-            y: 13
+            y: 19
             width: 12
-            height: 9
+            height: 10
             content:
               $ref: '#/spec/panels/responseTime'
           - x: 0
-            y: 22
-            width: 8
-            height: 4
+            y: 29
+            width: 12
+            height: 6
             content:
               $ref: '#/spec/panels/dnsNow'
