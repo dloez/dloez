@@ -27,19 +27,19 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
 
 - **Q: Where does it run?** A: A second Vultr server in `casper`'s OpenTofu root, named `monitoring` (owner, 2026-12-09). It shares `casper`'s vault, state, CI and pull-based deploys, and has its own firewall and disk, so a monitoring fault cannot take down the public front door. Rejected: adding the stack to `casper`'s server, which is 1 vCPU and 2 GB and already runs Pangolin, CrowdSec and Blocky; a location of its own (`tujito`).
 - **Q: Size and backups?** A: `vc2-1c-2gb` in `mad` ($10 a month), Vultr backups off (owner, 2026-12-09). Why: its data is at most a week of history, and its config and dashboards are in git, so a rebuild loses only history.
-- **Q: Its stack?** A: A Compose stack in git, pulled from `main` by its own `casper-sync`, as `casper`'s is. `casper-sync` reads a hard-coded `subdir=homelab/apps/casper` today (`files/casper-sync.sh`), so it becomes a per-server setting.
+- **Q: Its stack?** A: A Compose stack in git, pulled from `main` by its own `casper-sync`, as `casper`'s is. `casper-sync` takes the stack's dir, path and unit per server from `/etc/casper-sync/settings` ([casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server)).
 
 ## Interfaces
 
 - **Q: How do senders reach it?** A: `casper`'s two servers talk over a Vultr VPC (private, free). `tom` pushes over HTTPS to vmauth at `ingest.monitoring.dloez.dev`, which checks a bearer token per sender, and Vultr's firewall allows that port only from `home_ipv4` (the variable `casper`'s resolver rules already use) (owner, 2026-12-09). Rejected: a WireGuard tunnel (one more thing to run), routing through Pangolin (it would couple monitoring to the thing it monitors).
-- **Q: How does the owner reach the UIs?** A: A Pangolin resource on `casper`, `monitoring.dloez.dev`, with Pangolin's SSO on (owner, 2026-12-09). Pangolin reaches Perses through a `pangolin-cli` connector on the monitoring server, a second site named `casper` after its location (owner, 2026-12-09), keeping `disable_local_sites: true`; `dloez.dev` is Pangolin's `domain2` (owner, 2026-12-09, after Pangolin 1.27.2's source showed targets need a site and names need a verified base domain). The monitoring server publishes no UI itself. Trade-off accepted: when `casper`'s Pangolin is down, the UIs are unreachable too.
+- **Q: How does the owner reach the UIs?** A: A Pangolin resource on `casper`, `monitoring.dloez.dev`, with Pangolin's SSO on (owner, 2026-12-09). Pangolin reaches Perses through a `pangolin-cli` connector on the monitoring server, a second site named `casper` after its location (owner, 2026-12-09), keeping `disable_local_sites: true`; `dloez.dev` is Pangolin's `domain2` (owner, 2026-12-09, after Pangolin 1.27.2's source showed targets need a site and names need a verified base domain). The connector's target is the read-only UI router `vmauth-ui`, which serves Perses at `/`, VictoriaLogs' UI at `/logs/` and vmui at `/metrics/` (owner, 2026-12-10). The monitoring server publishes no UI itself. Trade-off accepted: when `casper`'s Pangolin is down, the UIs are unreachable too.
 
 ## Signals and targets
 
 - **Metrics on `tom`:** node-exporter (both nodes, `controlplane1` included through a toleration for its `NoSchedule` taint), kubelet and cAdvisor, kube-state-metrics, Longhorn, Flux, the control plane (etcd, scheduler, controller-manager), Traefik and Blocky (owner, 2026-12-08).
 - **Logs on `tom`:** pod logs, Kubernetes events, Talos node logs (owner, 2026-12-08).
 - **Blocky's per-query log lines are dropped** in Alloy, and its other lines kept (owner, 2026-12-08). Why: they are the household's browsing history. This was decided for Grafana Cloud; the owner may revisit it now that the data stays on a server of the homelab's own.
-- **The rest of the homelab:** both `casper` servers (host, containers, Traefik and CrowdSec metrics, access logs), `sully` (bucket sizes and the newest Longhorn backup's age), the monitoring server itself with an external dead-man's switch, and the home router and line (owner, 2026-12-09). Router SNMP was dropped: the ZTE F8648P's stock firmware has no SNMP agent, and the ping and HTTP probes are enough (owner, 2026-12-09).
+- **The rest of the homelab:** both `casper` servers (host, containers, Traefik and CrowdSec metrics, access logs), `sully` (bucket sizes and the newest Longhorn backup's age), the monitoring server itself with an external dead-man's switch, and the home router and line (owner, 2026-12-09); and every public app, probed from the monitoring server through its public name (owner, 2026-12-10). Router SNMP was dropped: the ZTE F8648P's stock firmware has no SNMP agent, and the ping and HTTP probes are enough (owner, 2026-12-09).
 - **Billing:** Vultr's pending charges and balance, and an estimated B2 storage cost from bytes per bucket (owner, 2026-12-09). Out: Cloudflare (free plans) and fixed subscriptions (1Password, domains).
 - **Traces:** out; no app emits them.
 
@@ -51,7 +51,7 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
   - CrowdSec's (`cs_appsec_block_total`, `cs_active_decisions`; its port 6060 stays unpublished, and Alloy scrapes it over the Compose network)
   - Traefik's JSON access logs, which `casper` already writes for CrowdSec, shipped to VictoriaLogs; Pangolin's refusals show there as statuses.
 - **Countries:** from the access logs, with the GeoLite2 Country database `casper-geoip` already downloads.
-- **Q: The map?** A: Perses has no map panel (perses/plugins, read 2026-12-09). First a per-country bar chart and table, then a world-map panel plugin of our own, built in CI, as a late task (owner, 2026-12-09). Rejected: a Grafana just for Geomap.
+- **Q: The map?** A: Perses has no map panel (perses/plugins, read 2026-12-09). A world-map panel plugin of our own, built in CI (owner, 2026-12-09), colouring each country by the share of its requests not served by an app, and a per-country table split into served by an app, refused by Pangolin and other; the per-country bar charts were dropped as redundant (owner, 2026-12-10). Definitions: [casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server). Rejected: a Grafana just for Geomap.
 
 ## Collection
 
@@ -65,8 +65,7 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
   - The chart installs the Alloy CRD through `alloy-operator`.
 - **Checked 2026-12-09:** VictoriaLogs v1.55.0 accepts Alloy v1.22.0's `loki.write` protobuf push ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 - **Checked 2026-12-09 (chart 4.6.3):** a destination reads its credentials from an existing Secret (`secret.create: false`), and every image the chart runs has an arm64 build ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
-- **Unverified, checked in the task that needs them:**
-  - whether the scheduler and controller-manager need Talos to bind them beyond localhost
+- **Checked 2026-12-09:** the scheduler and controller-manager do need a Talos patch to bind beyond localhost, and etcd one for a metrics listener ([architecture → Monitoring](../../homelab/explanation/architecture.md#monitoring)).
 
 ## On `tom`
 
@@ -76,12 +75,12 @@ RAM is about 0.5–0.7 GB for VictoriaMetrics and VictoriaLogs together. Casper'
 
 ## Credentials for billing and sully
 
-- **Read-only only.** Vultr: a sub-user restricted to billing with its own API key. If Vultr cannot restrict a key, the task stops and asks, since a full key could delete both servers. B2: a key with only list rights, created by OpenTofu as a `b2_application_key` in `sully`'s root, never by hand (owner, 2026-12-09, and the rule in `homelab/CLAUDE.md`), whose secret the owner copies from `sully`'s sensitive outputs into `casper`'s vault.
+- **Read-only only.** Vultr: a service user whose one policy allows only `account.billing.Read`, its key allowlisted to the monitoring server's addresses (owner, 2026-12-09), since a full key could delete both servers. B2: a key with only `listBuckets` and `listFiles` over every bucket, the one consumer key not restricted to a bucket (owner, 2026-12-09), created by OpenTofu as a `b2_application_key` in `sully`'s root, never by hand (owner, 2026-12-09, and the rule in `homelab/CLAUDE.md`), whose secret the owner copies from `sully`'s sensitive outputs into `casper`'s vault.
 
 ## Alerts
 
 - **Last** (owner, 2026-12-09). vmalert and Alertmanager, a curated set (node down, disk over 85%, memory pressure, crash-looping, Longhorn degraded or faulted, PVC almost full, no data from a target), and a heartbeat to an external dead-man's switch so that the monitoring server's own death is noticed.
-- **Where they go** (a new Discord channel or Flux's) is the owner's to decide when that work starts.
+- **Where they go:** a Discord channel of their own, and they replaced Flux's own Discord notifications (owner, 2026-12-09). The set grew on 2026-12-10 (certificates, backups, public `5xx`, public apps down, the home line, the secondary resolver); the current list is in [casper → The monitoring server](../../homelab/explanation/casper.md#the-monitoring-server).
 
 ## Out of scope
 
