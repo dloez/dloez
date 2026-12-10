@@ -6,6 +6,7 @@ on:
       - main
 jobs:
   fix-k8s-yaml-markers:
+    if: github.event.pull_request.user.login != 'renovate[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,7 +22,7 @@ jobs:
 
       - name: Get changed YAML files
         id: changed-yaml-files
-        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
+        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c # v46.0.5
         with:
           files: |
             homelab/**/*.yaml
@@ -76,7 +77,7 @@ jobs:
 
       - name: Get changed YAML files
         id: changed-yaml-files
-        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c
+        uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c # v46.0.5
         with:
           files: |
             homelab/**/*.yaml

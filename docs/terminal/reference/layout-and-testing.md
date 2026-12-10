@@ -30,7 +30,7 @@ Every tool the shell loads is pinned at the top of `install.sh`. Each run compar
 | `ZSH_AUTOSUGGESTIONS_REF` | commit SHA | `~/.local/share/zsh/plugins/zsh-autosuggestions` | `git rev-parse HEAD` |
 | `ZSH_SYNTAX_HIGHLIGHTING_REF` | commit SHA | `~/.local/share/zsh/plugins/zsh-syntax-highlighting` | `git rev-parse HEAD` |
 
-Releases come straight from each project's GitHub release assets (Linux and macOS, `x86_64` and `arm64`); no upstream install script runs. An exact match is required, so a pin can move a machine backwards as well as forwards. Only the copies in `~/.local/bin` count: a starship from Homebrew or apt elsewhere on `PATH` is ignored. To bump a pin, edit the variable, re-run the installer and `verify.sh`, and re-check the instant paint when starship moves (see [Async prompt design](../explanation/async-prompt.md)).
+Releases come straight from each project's GitHub release assets (Linux and macOS, `x86_64` and `arm64`); no upstream install script runs. An exact match is required, so a pin can move a machine backwards as well as forwards. Only the copies in `~/.local/bin` count: a starship from Homebrew or apt elsewhere on `PATH` is ignored. [Renovate](../../general/reference/renovate.md) opens a pull request when a pin falls behind. To bump one by hand, edit the variable, re-run the installer and `verify.sh`, and re-check the instant paint when starship moves (see [Async prompt design](../explanation/async-prompt.md)).
 
 Not pinned: Claude Code (it updates itself), the kickstart fork (cloned once, then yours), the Nerd Font on WSL (installed once if missing), and the system packages from `ensure_deps`.
 
