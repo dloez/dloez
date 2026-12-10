@@ -11,6 +11,13 @@ groups:
           cluster: tom
         annotations:
           summary: 'No pod log lines from tom for 30 minutes.'
+      - alert: NoLogsFromCasper
+        expr: '_time:30m {location="casper", server="pangolin", job="traefik-access"} | stats count() as lines | filter lines:=0'
+        labels:
+          severity: warning
+          location: casper
+        annotations:
+          summary: 'No Traefik access log lines from casper for 30 minutes.'
       - alert: FluxReconcileFailed
         expr: '_time:10m {cluster="tom", source="kubernetes-events", level="Warning"} | unpack_logfmt fields (sourcecomponent, kind) | filter sourcecomponent:in("kustomize-controller", "helm-controller", "source-controller", "image-reflector-controller", "image-automation-controller", "notification-controller") | stats by (namespace, kind, name, reason) count() as events'
         labels:
