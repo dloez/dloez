@@ -107,11 +107,13 @@ A `<role>.<app>` name already resolves through `*.enbraile.vip`, but its certifi
 
    `Blueprint file changed, resending...` with no `Blueprint application failed` line means it was applied; a failure line carries Pangolin's validation message. If nothing was resent after a few minutes, delete the connector pod; it sends the blueprint again when it reconnects.
 
+6. **Probe it from outside**, once the hostname answers. In a pull request of its own, add a `target` block for it to `prometheus.exporter.blackbox "public_apps"` in `homelab/apps/casper-monitoring/config/alloy/config.alloy`: `name` and the `app` label are the resource's identifier, `address` is `https://<hostname><path>` with the `healthcheck` path from its blueprint entry, and `module` is `http`, which passes on a `2xx`. A path the resource's rules deny publicly needs another path and a module that tells the app's answer apart, as `pkmn-files`' `http_s3_denied` does ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Squash-merge it ([change casper → Change the monitoring stack](change-casper.md#change-the-monitoring-stack)); within a few minutes the app shows `up` in Public Edge's Apps from outside row. Without it, `PublicAppDown` never fires for the app.
+
 ## Remove a hostname
 
 Removing an entry from the blueprint does not delete the resource in Pangolin, and Traefik on `casper` keeps the hostname's certificate after the resource is gone. The name itself keeps resolving to `casper` through the wildcard, so there is no record to remove. The order matters:
 
-1. **Merge the blueprint change.** Delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one), its pods' entry in the NetworkPolicy `pangolin-site`, and anything that only served it, in a pull request. Merge it.
+1. **Remove its probe, then merge the blueprint change.** First, in a pull request of its own that is squash-merged, remove the hostname's `target` block from `prometheus.exporter.blackbox "public_apps"` in `homelab/apps/casper-monitoring/config/alloy/config.alloy`, or `PublicAppDown` fires for it once the resource is gone. Then delete the entry from `blueprintData` (put back `public-resources: {}` if it was the last one), its pods' entry in the NetworkPolicy `pangolin-site`, and anything that only served it, in a pull request. Merge it.
 2. **Wait until the connector has the new blueprint:** the log shows `Blueprint file changed, resending...` after the merge, or delete the connector pod. Deleting the resource before that is undone: the connector would send the old blueprint again on its next reconnect and recreate it.
 3. **Delete the resource in the dashboard.** Open Resources and delete the resource with that identifier. Until then it keeps routing to its target.
 4. **Drop the certificate from Traefik's store**, if the hostname had one of its own (one issued before the wildcard certificates of 2026-12-09, or a name no wildcard covers); a hostname that rode a wildcard has nothing to drop. Traefik v3.7 renews every certificate in `acme.json` whether or not a router still uses it, starting 30 days before expiry, and the name still resolves to `casper`, so it would go on renewing a certificate nothing serves. Next time SSH is open ([create casper → Open SSH temporarily](create-casper.md#open-ssh-temporarily)):
@@ -153,6 +155,8 @@ Removing an entry from the blueprint does not delete the resource in Pangolin, a
   Expect `101`. Frames can be exchanged by hand with `npx wscat -c wss://api.enbraile.vip/<websocket path>`.
 
 - The dashboard lists the resource on site `tom` with the declared settings, and no resource exists for a hostname you removed.
+
+- Public Edge's Apps from outside row shows the new app `up`, and no longer lists one you removed.
 
 - After a removal, the hostname gets the catch-all's empty `404` under a wildcard certificate, like any name without a resource.
 

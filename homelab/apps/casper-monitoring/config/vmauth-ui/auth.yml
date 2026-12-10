@@ -2,6 +2,12 @@
 unauthorized_user:
   url_map:
     - src_paths:
+        - '/logs'
+      url_prefix: 'http://victorialogs:9428/select/vmui'
+      drop_src_path_prefix_parts: 1
+      response_headers:
+        - 'Location: /logs/vmui/'
+    - src_paths:
         - '/logs/'
       url_prefix: 'http://victorialogs:9428/select/vmui'
       drop_src_path_prefix_parts: 2
@@ -14,6 +20,12 @@ unauthorized_user:
         - '/logs/select/(buildinfo|tenant_ids)'
       url_prefix: 'http://victorialogs:9428'
       drop_src_path_prefix_parts: 1
+    - src_paths:
+        - '/metrics'
+      url_prefix: 'http://victoriametrics:8428/vmui'
+      drop_src_path_prefix_parts: 1
+      response_headers:
+        - 'Location: /metrics/vmui/'
     - src_paths:
         - '/metrics/'
       url_prefix: 'http://victoriametrics:8428/vmui'

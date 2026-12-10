@@ -6,7 +6,7 @@ metadata:
 spec:
   display:
     name: Public Edge
-    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, plus requests and refusals per country from the access log, on a world map and as bars and a table, and the LAN's secondary resolver, casper's Blocky, which answers outside Traefik."
+    description: "casper's public path layer by layer: requests in on Traefik's HTTP and HTTPS entry points, those no router took and the HTTPS redirects, blocked by CrowdSec's bouncer and AppSec, refused by Pangolin's Badger, rate limited, unknown enbraile.vip names, and served per app, whether each app answers its health check through its public name from the monitoring server, plus requests per country from the access log, on a world map coloured by the share an app did not serve and in a table split by outcome, and the LAN's secondary resolver, casper's Blocky, which answers outside Traefik."
   duration: 1h
   refreshInterval: 1m
   panels:
@@ -389,17 +389,74 @@ spec:
                 spec:
                   query: sum by (code) (rate(traefik_service_requests_total{job="traefik",location="casper"}[5m]))
                   seriesNameFormat: '{{code}}'
+    appsUpOutside:
+      kind: Panel
+      spec:
+        display:
+          name: Up from outside
+          description: "Whether each public app answered its last health check, requested every 60s by the monitoring server through the app's public enbraile.vip name, so through casper's Traefik, CrowdSec, Pangolin and the tunnel to tom. pkmn-files has no public health path, so its probe expects the S3 API's own 403 AccessDenied on /. PublicAppDown fires after 5 minutes down."
+        plugin:
+          kind: StatChart
+          spec:
+            calculation: last-number
+            colorMode: background_solid
+            legendMode: 'on'
+            mappings:
+              - kind: Value
+                spec:
+                  value: '1'
+                  result:
+                    value: up
+                    color: '#2e7d32'
+              - kind: Value
+                spec:
+                  value: '0'
+                  result:
+                    value: down
+                    color: '#c62828'
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_success{job="public-apps"}
+                  seriesNameFormat: '{{app}}'
+    appsDurationOutside:
+      kind: Panel
+      spec:
+        display:
+          name: Health check time from outside
+          description: How long each app's last health check from the monitoring server took, DNS, TLS and the answer included; a failed check shows the time until it failed, at most 5s.
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            legend:
+              position: bottom
+              mode: table
+            yAxis:
+              format:
+                unit: seconds
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: probe_duration_seconds{job="public-apps"}
+                  seriesNameFormat: '{{app}}'
     countryMap:
       kind: Panel
       spec:
         display:
           name: Requests on the map
-          description: The access-log requests of Requests per country, coloured by country over the dashboard's time range. Codes the map has no shape for are listed under it as Not drawn.
+          description: "Access-log requests per country over the dashboard's time range, blue where an app served them and red where it did not, by the share not served, and stronger the more requests a country sent. Served by an app means a Pangolin resource's service or casper-cache answered with an OriginStatus; everything else counts as not served, whatever answered it (the Countries table splits it), and is what the tooltip calls refused. Codes the map has no shape for are listed under it as Not drawn."
         plugin:
           kind: WorldMap
           spec:
             label: country
             calculation: sum
+            mode: refused-share
             format:
               unit: decimal
               decimalPlaces: 0
@@ -409,13 +466,19 @@ spec:
               plugin:
                 kind: VictoriaLogsTimeSeriesQuery
                 spec:
-                  query: '{job="traefik-access"} country:* | stats by (country) count() as requests'
+                  query: '{job="traefik-access"} country:* ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0 | stats by (country) count() as served'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* -(ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0) | stats by (country) count() as not_served'
     countryTable:
       kind: Panel
       spec:
         display:
           name: Countries
-          description: Access-log requests and refusals per country over the dashboard's time range, as in the two bar charts. Each query sums its buckets with running_stats, since the table shows only the last one.
+          description: "Access-log requests per country over the dashboard's time range, split three ways that add up to Requests. Served by an app: a Pangolin resource's service or casper-cache answered (a ServiceName and an OriginStatus). Refused by Pangolin: Badger's 401 (OriginStatus 0) on a resource router, such as the Spain-only rule's; a 403 is left out, since CrowdSec's bouncer and AppSec answer 403 on the same routers and look the same in the log. Other: everything else, such as unknown names, no route, redirects, CrowdSec, the rate limits, 5xx answers and Pangolin's dashboard. Each query sums its buckets with running_stats, since the table shows only the last one."
         plugin:
           kind: Table
           spec:
@@ -430,7 +493,11 @@ spec:
                 header: Requests
                 sort: desc
               - name: 'value #2'
-                header: Refused
+                header: Served by an app
+              - name: 'value #3'
+                header: Refused by Pangolin
+              - name: 'value #4'
+                header: Other
               - name: timestamp
                 hide: true
             transforms:
@@ -456,7 +523,19 @@ spec:
               plugin:
                 kind: VictoriaLogsTimeSeriesQuery
                 spec:
-                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:in(401, 403, 429) | stats by (country, country_name) count() as refused | running_stats by (country, country_name) sum(refused) as refused'
+                  query: '{job="traefik-access"} country:* ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0 | stats by (country, country_name) count() as served | running_stats by (country, country_name) sum(served) as served'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* OriginStatus:0 DownstreamStatus:401 RouterName:~"@http$|^casper-monitoring@file$" | stats by (country, country_name) count() as refused | running_stats by (country, country_name) sum(refused) as refused'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: VictoriaLogsTimeSeriesQuery
+                spec:
+                  query: '{job="traefik-access"} country:* -(ServiceName:~"^([0-9]+-.+-service@http|casper-cache@file)$" -OriginStatus:0) -(OriginStatus:0 DownstreamStatus:401 RouterName:~"@http$|^casper-monitoring@file$") | stats by (country, country_name) count() as other | running_stats by (country, country_name) sum(other) as other'
     dnsQueries:
       kind: Panel
       spec:
@@ -691,6 +770,25 @@ spec:
             height: 8
             content:
               $ref: '#/spec/panels/servedByCode'
+    - kind: Grid
+      spec:
+        display:
+          title: Apps from outside
+          collapse:
+            open: true
+        items:
+          - x: 0
+            y: 0
+            width: 10
+            height: 6
+            content:
+              $ref: '#/spec/panels/appsUpOutside'
+          - x: 10
+            y: 0
+            width: 14
+            height: 6
+            content:
+              $ref: '#/spec/panels/appsDurationOutside'
     - kind: Grid
       spec:
         display:

@@ -5,7 +5,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 | What changes | Where | How it reaches the server |
 |--------------|-------|---------------------------|
 | Stack: Compose, images, Pangolin/Traefik/CrowdSec/cache config, the ACME account email | `homelab/apps/casper/` | `casper-sync` pulls `main` within about five minutes |
-| The monitoring server's stack: Compose, images, Caddy, both vmauths (ingest and the UI router), VictoriaMetrics, Alloy and Perses config, Perses' datasources and dashboards, its Pangolin site's blueprint, the heartbeat, the sully exporter (which also reads Vultr's billing) | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
+| The monitoring server's stack: Compose, images, Caddy, both vmauths (ingest and the UI router), VictoriaMetrics, Alloy and Perses config, Perses' datasources and dashboards, its Pangolin site's blueprint, the heartbeat, the sully exporter (which also reads Vultr's billing), the alert rules and Alertmanager's routing | `homelab/apps/casper-monitoring/` | Its own `casper-sync` pulls `main` within about five minutes ([Change the monitoring stack](#change-the-monitoring-stack)) |
 | Infrastructure: hostnames, server plans, firewalls, the VPC | `homelab/infrastructure/terraform/casper/*.tf`, `casper.auto.tfvars` | GitHub Actions plans the pull request and applies on `main` after the merge |
 | Host files: `casper-sync` and its settings, `casper-apply`, `casper-render`, `casper-geoip`, units, apt, sshd, logrotate | `homelab/infrastructure/terraform/casper/files/`, and `local.sync_settings` in `main.tf` (the monitoring server's: `local.monitoring_managed_files` and `local.monitoring_sync_settings` in `monitoring.tf`) | `sync-host.sh` from the owner's machine with SSH open, or a new server |
 | Traefik's ACME token | 1Password item `Cloudflare - Casper DNS Token` (OpenTofu's token, reused) | `sync-host.sh` from the owner's machine with SSH open ([Place or rotate the ACME token](#place-or-rotate-the-acme-token)) |
@@ -25,7 +25,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 1. Edit `homelab/apps/casper-monitoring/` on a branch and open a pull request. Nothing in it may be secret; the placeholders `@@INGEST_TOKEN_TOM@@` and `@@INGEST_TOKEN_CASPER@@` in `config/vmauth/auth.yml` are filled in on the server. A new sender needs its name added to `senders` in `files/monitoring-render.sh` (a host file, below) and a user with its placeholder in `auth.yml`, in that order.
    A Perses plugin of our own is changed in its source under `perses-plugins/`, with its version bumped in `package.json` and the archive name in the Compose file's mount changed to match. Do not build or commit the archive: the `Perses plugins` workflow checks and builds it on the pull request and commits `config/perses/plugins/<Name>-<version>.tar.gz` to the branch, so pull before pushing more ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)).
-   A dashboard is a Perses `Dashboard` resource in project `homelab`, one YAML file in `perses/dashboards/`, using the global datasources `victoriametrics` and `victorialogs`. Perses' UI is read-only, so a dashboard drafted in another Perses has to be exported as YAML and committed; there is no saving from the server's UI.
+   A dashboard is a Perses `Dashboard` resource in project `homelab`, one YAML file in `perses/dashboards/`, using the global datasources `victoriametrics` and `victorialogs`. A new dashboard also gets a row in `perses/dashboards/start-here.yaml`, the starting page. Perses' UI is read-only, so a dashboard drafted in another Perses has to be exported as YAML and committed; there is no saving from the server's UI.
 2. Check it: `docker compose -f homelab/apps/casper-monitoring/docker-compose.yml config --quiet`, and `npx prettier@3 --check` on the changed YAML (the format workflow formats only `*.yaml`). For a change under `perses/`, lint it from the repo root with the pinned image's `percli` against the plugins that image ships and our own archives in `config/perses/plugins/` (the version is the one in the Compose file):
 
    ```sh
@@ -62,7 +62,7 @@ Change `casper` once it exists: the Pangolin stack (image versions, Pangolin, Tr
 
 ## Explore logs and metrics
 
-Dig into logs and metrics ad hoc, outside the dashboards, with the backends' own UIs on the dashboards' name, behind the same Pangolin login ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Nothing to deploy: this is how to use them.
+Dig into logs and metrics ad hoc, outside the dashboards, with the backends' own UIs on the dashboards' name, behind the same Pangolin login ([casper → The monitoring server](../explanation/casper.md#the-monitoring-server)). Nothing to deploy: this is how to use them. The `★ Start here` dashboard, listed on Perses' home page, links both with a starter query filled in.
 
 1. **Logs:** open `https://monitoring.dloez.dev/logs/`, which lands on VictoriaLogs' UI at `/logs/vmui/`. Pick the time range at the top, type a LogsQL query, and run it; the left sidebar lists stream fields and their values, and the bar chart groups hits by a field. `casper`'s access log is `job:traefik-access`, one field per Traefik JSON key (`DownstreamStatus`, `ClientHost`, `RouterName`, `RequestHost`, `country`…). Errors by status, then by client:
 
@@ -74,7 +74,7 @@ Dig into logs and metrics ad hoc, outside the dashboards, with the backends' own
 
 2. **Metrics:** open `https://monitoring.dloez.dev/metrics/`, which lands on vmui at `/metrics/vmui/`. Query tabs, Explore (metrics by job and instance), Cardinality, and Top and Active queries work; the vmalert pages do not.
 
-Only reads pass through: a write, an import, an insert or an admin call under these paths answers Perses' `404` or `405` and never reaches VictoriaMetrics or VictoriaLogs. A trailing slash matters: `/logs` and `/metrics` without one are Perses'.
+Only reads pass through: a write, an import, an insert or an admin call under these paths answers Perses' `404` or `405` and never reaches VictoriaMetrics or VictoriaLogs. `/logs` and `/metrics` work with or without the trailing slash.
 
 ## Upgrade Pangolin, Gerbil, Traefik, CrowdSec or the cache
 
