@@ -48,6 +48,17 @@ current_shell() {
   fi
 }
 
+statusline_registered() {
+  jq -e --arg command "$HOME/.claude/statusline.sh" \
+    '.statusLine.command == $command' "$HOME/.claude/settings.json"
+}
+
+statusline_renders() {
+  out=$(printf '%s' '{"model":{"display_name":"M"},"context_window":{"used_percentage":23.4},"rate_limits":{"seven_day":{"used_percentage":41.9}}}' |
+    "$HOME/.claude/statusline.sh")
+  test "$out" = "M · 23% ctx · week 41%"
+}
+
 check "git installed"      command -v git
 check "curl installed"     command -v curl
 check "zsh installed"      command -v zsh
@@ -86,6 +97,9 @@ if [ "${INSTALL_CLAUDE:-}" = "1" ]; then
       rm -f "$tmp_skills"
     fi
   fi
+  check "symlink .claude/statusline.sh" link_into_repo "$HOME/.claude/statusline.sh"
+  check "status line registered"        statusline_registered
+  check "status line renders"           statusline_renders
   case "${INSTALL_CLAUDE_CLI:-1}" in
     0 | n | N | no | NO | false | FALSE) ;;
     *) check "claude installed" command -v claude ;;
