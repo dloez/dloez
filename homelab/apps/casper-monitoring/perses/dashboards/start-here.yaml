@@ -48,6 +48,6 @@ spec:
           - x: 0
             y: 0
             width: 24
-            height: 16
+            height: 32
             content:
               $ref: '#/spec/panels/links'

@@ -771,14 +771,14 @@ spec:
         items:
           - x: 0
             y: 0
-            width: 10
-            height: 6
+            width: 24
+            height: 4
             content:
               $ref: '#/spec/panels/appsUpOutside'
-          - x: 10
-            y: 0
-            width: 14
-            height: 6
+          - x: 0
+            y: 4
+            width: 24
+            height: 8
             content:
               $ref: '#/spec/panels/appsDurationOutside'
     - kind: Grid
