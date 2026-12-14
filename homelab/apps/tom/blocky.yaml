@@ -140,3 +140,17 @@ spec:
       port: 853
       targetPort: 8853
       protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blocky-api
+  namespace: blocky
+spec:
+  selector:
+    app: blocky
+  ports:
+    - name: http
+      port: 4000
+      targetPort: http
+      protocol: TCP
