@@ -1,0 +1,6 @@
+---
+servers:
+  tom:
+    name: tom
+    url: http://blocky-api.blocky.svc.cluster.local:4000
+instanceName: Blocky

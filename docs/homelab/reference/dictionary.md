@@ -68,6 +68,7 @@ Austere lookup for terms, hostnames, and conventions used across `homelab/`.
 | **`<app>.dloez.dev`** | LAN hostname pattern for each web app (`longhorn.dloez.dev`), served over HTTPS via Traefik with a cert-manager certificate. Blocky answers every name under `dloez.dev` with `192.168.1.19`, except `blocky.dloez.dev`, `pangolin.dloez.dev`, `monitoring.dloez.dev` (with the names below it) and `dns.dloez.dev`; the `<app>` names have no public record. |
 | **`dns.dloez.dev`** | The secondary resolver's DNS over TLS hostname: `casper`'s IPv4, with a public A record in `casper`'s `dns.tf` and the same mapping in both Blocky configs. Traefik on `casper` holds its certificate. |
 | **`blocky.dloez.dev`** | Blocky's DNS over TLS hostname. Blocky itself answers it with `192.168.1.18` (LAN only); its certificate is `blocky-tls` in the `blocky` namespace. |
+| **`blocky-ui.dloez.dev`** | BlockyUI, the web UI for pausing Blocky's filter on `tom`, through Traefik (`192.168.1.19`, LAN only, no login); its certificate is `blocky-ui-tls` in the `blocky` namespace. |
 
 ---
 
