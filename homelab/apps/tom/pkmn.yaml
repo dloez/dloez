@@ -91,7 +91,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: pkmn-api
-          image: ghcr.io/dloez/enbraile-pkmn-api:main-20261215102907-645dc2c # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
+          image: ghcr.io/dloez/enbraile-pkmn-api:main-20261215105020-5fd2fa0 # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
           ports:
             - name: http
               containerPort: 8080
