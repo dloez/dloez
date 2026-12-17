@@ -55,7 +55,7 @@ spec:
       terminationGracePeriodSeconds: 15
       containers:
         - name: showdown
-          image: ghcr.io/dloez/enbraile-showdown:main-20261217213437-ce4e2d7 # {"$imagepolicy": "flux-system:showdown"}
+          image: ghcr.io/dloez/enbraile-showdown:main-20261217222333-a31627c # {"$imagepolicy": "flux-system:showdown"}
           ports:
             - name: http
               containerPort: 8000
