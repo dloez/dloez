@@ -210,7 +210,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: pkmn-web
-          image: ghcr.io/dloez/enbraile-pkmn-web:main-20261218210010-746a8bd # {"$imagepolicy": "flux-system:enbraile-pkmn-web"}
+          image: ghcr.io/dloez/enbraile-pkmn-web:main-20261219003953-e39f283 # {"$imagepolicy": "flux-system:enbraile-pkmn-web"}
           ports:
             - name: http
               containerPort: 8080
