@@ -69,11 +69,13 @@ A queue is a plan written before the evidence arrived. Working it produces evide
 
 **What re-sorting is not.** Reordering an entry is not rewriting what it means, and adding a repair entry is not deciding a design question — a fork still gets queued unanswered for the author. Never delete an entry the author wrote on your own judgement — the one deletion you apply is an iteration's `REWRITE: delete`, after checking yourself that what it calls obsolete is. If moving an entry falsifies a sentence inside it, fix that sentence in the same pass and say so, because the entry's own text often explains its position and goes stale the moment it moves. If a rewrite changes a heading, fix every `**After:**` that names it in the same edit.
 
-## The gardener pass, and it runs every time
+## The gardener pass
 
-**MANDATORY: every run ends with one gardener pass, and a run that closed three or more entries takes one mid-run as well.** A queue drains toward whatever was already in it, so a loop that only ever executes entries leaves the repo tidier and no better aimed. The gardener is a fresh `general-purpose` subagent — **never a `fork`** — whose whole job is to look at what the run actually produced and leave behind a queue pointed at improving the thing the repo measures. It writes entries and it restructures the queue file — this idea's `tasks.md`, plus `backlog.md` for findings that belong to no idea. It implements nothing, and it never writes into another idea's dir: work it finds for another idea goes into the backlog naming that idea.
+**A run that closed three or more entries ends with one gardener pass; a shorter run takes none.** Never run it mid-run. A queue drains toward whatever was already in it, so a loop that only ever executes entries leaves the repo tidier and no better aimed. The gardener is a fresh `general-purpose` subagent — **never a `fork`** — whose whole job is to look at what the run actually produced and leave behind a queue pointed at improving the thing the repo measures. It writes entries and it restructures the queue file — this idea's `tasks.md`, plus `backlog.md` for findings that belong to no idea. It implements nothing, and it never writes into another idea's dir: work it finds for another idea goes into the backlog naming that idea.
 
 **It gets three jobs and they are read in this order.** First, **validate what the run landed**: hand it the run's commit range and let it read the diffs against the repo's own rules, looking for the failures those rules exist to catch — a constant or floor added to move a figure, a mechanism the docs do not describe, a lever tuned toward a measurement, a doc left contradicting the code, a figure quoted into a permanent doc that the run's own output does not support. Entries that landed side by side never saw each other's diffs, so a contradiction between two of them is exactly what this read is for. Second, **propose work that would improve runs**: take the outcomes the repo's own docs name as what it is tuned against, read the current findings for which of those are failing, unmeasured, or resting on a stale reading, and write entries that would move them. Third, **backfill scheduling lines** on any entry that lacks them, from the entry's own grounding and the code it names, writing `*` where it cannot tell — including `**After:**` wherever one entry's Do needs what another's creates, which is the dependency a disjoint `**Touches:**` would otherwise let run early. The second job is the point; the first is what stops it building on sand; the third is what lets the next run go wide.
+
+**Every entry it adds is a proposal, and only the author can release it.** Each one carries `**Needs the author:**` with `Approve this proposed entry?` under it, above any other question it raises, in the backlog as much as in `tasks.md`. That keeps it out of every unattended run until the author approves it through `/next-task` or removes the marker, so the loop never feeds itself work nobody asked for. Splitting, moving or annotating an entry that was already there adds no proposal: the parts keep the markers the entry had. Check the marker is on every added entry before you commit the pass.
 
 **The hard limits, and they are what make this safe to run unattended.** It may not invent design. **No entry it writes may propose a mechanism the docs do not already describe**, and where it finds that the obvious next step needs a decision, that is a fork: it gets queued unanswered and marked for the author in whatever way the repo marks such things, never resolved and never softened into prose that reads as settled. It may not delete or reverse an entry the author wrote, may not weaken a prohibition list, and may not decide a tuning lever by argument — a lever gets an entry proposing a sweep, not a value. Every entry it writes matches the shape the repo's own entries use, including any rule the repo has about figures, numbering or length. **Aiming at an outcome is not the same as tuning toward it**: an entry that proposes measuring whether a pillar works is inside the line, and one that proposes making a number land is the exact thing the repo's rules forbid.
 
@@ -81,7 +83,7 @@ A queue is a plan written before the evidence arrived. Working it produces evide
 
 **Verify before you commit any of it.** Its proposals are claims, exactly as an iteration's report is a claim. Check each defect it names against the code or the doc it points at, check that each new entry's premise is true, and spot-check a few backfilled `**Touches:**` lines against the code they claim — a gardener that misreads a findings section will write a confident entry aimed at nothing. Cut what does not survive that check, keep the rest, and say in the report which you cut. **The queue restructure is its own commit**, separate from any entry's commit, so the run's history keeps executing work and re-aiming the queue distinguishable.
 
-**It never runs while anything is in flight.** It writes the queue file in the main tree — give it the main tree's path as its repo — which makes it a second writer unless it is the only thing running. To take the mid-run pass, stop starting entries, let every one in flight finish and go through the merge queue — held entries excepted, since only the author can release them — then spawn it — and start scheduling again only once its commit has landed. **"It reported and stopped" is not finished.** A pass you resumed once can be woken again by its own stranded validator or a message of yours arriving late; treat an iteration as finished only when its report has arrived *and* nothing of it is still outstanding.
+**It never runs while anything is in flight.** It writes the queue file in the main tree — give it the main tree's path as its repo — which makes it a second writer unless it is the only thing running. Spawn it once everything in flight has finished and gone through the merge queue — held entries excepted, since only the author can release them. **"It reported and stopped" is not finished.** A pass you resumed once can be woken again by its own stranded validator or a message of yours arriving late; treat an iteration as finished only when its report has arrived *and* nothing of it is still outstanding.
 
 ## The merge queue, and why you commit
 
@@ -146,7 +148,7 @@ Emit one short line per integration as you go — the entry, its outcome, and wh
 - **Every branch the run kept, and every stash it made**, with what is on it.
 - Every `**After:**` line the run added and why, with a count of `depends` returns per entry.
 - Every entry stepped over for the author's marker, every entry waiting on a marked `**After:**`, every entry the loop added, and everything re-sorted or split.
-- Whether the mid-run gardener pass has already run.
+- Whether the gardener pass has already run.
 
 **Read it back with the queue file and the main tree's `git status` whenever you schedule or integrate.** Together they are the whole truth about the run. Never answer a question about the run from memory when one of them can, and after a compaction treat memory as empty rather than as stale — rebuild the in-flight table from `git worktree list` and the journal, never from recollection.
 
@@ -198,11 +200,11 @@ Emit one short line per integration as you go — the entry, its outcome, and wh
 
 ## When the run ends
 
-**Whichever way a run ends, [the gardener pass](#the-gardener-pass-and-it-runs-every-time) runs before the report** — including a run that closed nothing and a run that stopped on a cap. The two hard stops are the only exception.
+**If the run closed three or more entries, [the gardener pass](#the-gardener-pass) runs before the report**, a run that stopped on a cap included. After one of the two hard stops it never runs.
 
 **Re-derive the ending condition from the queue file and the journal every time you test it**, never from a sense that the run has gone on a while.
 
-**A drained queue is an end.** When the idea's `tasks.md` has no entries left, the run ends after the gardener — unless the gardener added entries, which are then takeable. Never close out the idea yourself: folding its outcome into the docs and deleting its dir takes the author's yes, so the report says the idea is drained and `/next-task <idea>` will close it out.
+**A drained queue is an end.** When the idea's `tasks.md` has no entries left, the run ends, after the gardener if it is due. Entries the gardener added wait for the author and never restart the run. Never close out the idea yourself: folding its outcome into the docs and deleting its dir takes the author's yes, so the report says the idea is drained and `/next-task <idea>` will close it out — or, when the gardener left proposals, that they are to be approved or dropped first.
 
 These are ends, not faults:
 
@@ -222,7 +224,7 @@ Lead with which idea, what closed, and why the run ended. Then:
 - Every dependency the run discovered — each `**After:**` it added from a `depends` outcome, with what the entry needed — and every cycle it found and marked.
 - Anything re-sorted or split, and where it moved, with the evidence that moved it.
 - **Every entry the loop added, with the defect that justified it and how you verified that defect.**
-- **What the gardener pass found and what it left** — anything it flagged in landed work, every entry it added with the evidence you checked, everything it moved and why, which scheduling lines it backfilled, and what you cut. Say plainly which of the outcomes the repo is tuned against are now aimed at by an entry and which are still unaddressed.
+- **What the gardener pass found and what it left**, or that the run closed too few entries to take one — its proposed entries first, as a list for the author to approve or drop, then anything it flagged in landed work, every entry it added with the evidence you checked, everything it moved and why, which scheduling lines it backfilled, and what you cut. Say plainly which of the outcomes the repo is tuned against are now aimed at by an entry and which are still unaddressed.
 - The queue as it now stands, and the range of commits the run produced.
 - **Where the run journal is.**
 
