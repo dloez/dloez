@@ -32,7 +32,7 @@ metadata:
   namespace: flux-system
 spec:
   image: ghcr.io/dloez/enbraile-pkmn-api
-  interval: 1m0s
+  interval: 15s
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -58,7 +58,7 @@ metadata:
   namespace: flux-system
 spec:
   image: ghcr.io/dloez/enbraile-pkmn-web
-  interval: 1m0s
+  interval: 15s
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
