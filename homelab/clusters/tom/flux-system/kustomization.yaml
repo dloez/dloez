@@ -19,3 +19,17 @@ patches:
   target:
     kind: Deployment
     labelSelector: app.kubernetes.io/part-of=flux
+- patch: |
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --requeue-dependency=5s
+  target:
+    kind: Deployment
+    name: kustomize-controller
+- patch: |
+    - op: replace
+      path: /spec/interval
+      value: 15s
+  target:
+    kind: GitRepository
+    name: flux-system
