@@ -155,7 +155,7 @@ spec:
                   healthcheck:
                     hostname: pkmn-web.pkmn.svc.cluster.local
                     port: 8080
-                    path: /api/health
+                    path: /
             pkmn-files:
               name: pkmn-files
               mode: http
