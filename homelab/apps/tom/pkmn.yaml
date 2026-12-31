@@ -71,7 +71,10 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: pkmn-api
@@ -88,7 +91,14 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 15
+      terminationGracePeriodSeconds: 20
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: pkmn-api
+              topologyKey: kubernetes.io/hostname
       containers:
         - name: pkmn-api
           image: ghcr.io/dloez/enbraile-pkmn-api:main-20261226194754-b437867 # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
@@ -152,6 +162,10 @@ spec:
               port: http
             periodSeconds: 1
             failureThreshold: 30
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: 100m
