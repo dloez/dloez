@@ -251,7 +251,7 @@ spec:
       spec:
         display:
           name: Flux events
-          description: Kubernetes events from Flux's controllers, newest first; expand one for its level, reason and object. Warning events here are what FluxReconcileFailed alerts on.
+          description: Kubernetes events from Flux's controllers, newest first; expand one for its level, reason and object. Warning events here, except an ImageRepository's, are what FluxReconcileFailed alerts on.
         plugin:
           kind: LogsTable
           spec:

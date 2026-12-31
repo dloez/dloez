@@ -134,6 +134,7 @@ groups:
     rules:
       - alert: PublicErrorRate
         expr: sum by (location, service) (increase(traefik_service_requests_total{location="casper",code=~"5.."}[15m])) / sum by (location, service) (increase(traefik_service_requests_total{location="casper"}[15m])) > 0.05 and sum by (location, service) (increase(traefik_service_requests_total{location="casper"}[15m])) >= 20
+        for: 15m
         labels:
           severity: warning
         annotations:

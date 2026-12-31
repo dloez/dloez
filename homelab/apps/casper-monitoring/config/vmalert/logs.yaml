@@ -19,7 +19,7 @@ groups:
         annotations:
           summary: 'No Traefik access log lines from casper for 30 minutes.'
       - alert: FluxReconcileFailed
-        expr: '_time:10m {cluster="tom", source="kubernetes-events", level="Warning"} | unpack_logfmt fields (sourcecomponent, kind) | filter sourcecomponent:in("kustomize-controller", "helm-controller", "source-controller", "image-reflector-controller", "image-automation-controller", "notification-controller") | stats by (namespace, kind, name, reason) count() as events'
+        expr: '_time:10m {cluster="tom", source="kubernetes-events", level="Warning"} | unpack_logfmt fields (sourcecomponent, kind) | filter sourcecomponent:in("kustomize-controller", "helm-controller", "source-controller", "image-reflector-controller", "image-automation-controller", "notification-controller") !kind:=ImageRepository | stats by (namespace, kind, name, reason) count() as events'
         labels:
           severity: warning
           cluster: tom

@@ -1,0 +1,36 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: enbraile-image-rollback-guard
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['apps']
+        apiVersions: ['v1']
+        operations: ['UPDATE']
+        resources: ['deployments']
+  matchConditions:
+    - name: rollback-not-allowed-by-annotation
+      expression: "!has(object.metadata.annotations) || !('dloez.dev/allow-rollback' in object.metadata.annotations) || object.metadata.annotations['dloez.dev/allow-rollback'] != 'true'"
+  variables:
+    - name: pattern
+      expression: "'^ghcr[.]io/dloez/enbraile-[a-z-]+:main-[0-9]{14}-[0-9a-f]{7}$'"
+  validations:
+    - expression: >-
+        object.spec.template.spec.containers.all(new,
+        !new.image.matches(variables.pattern) ||
+        oldObject.spec.template.spec.containers.all(old,
+        !old.image.matches(variables.pattern) ||
+        old.image.split(':main-')[0] != new.image.split(':main-')[0] ||
+        new.image.split(':main-')[1].substring(0, 14) >= old.image.split(':main-')[1].substring(0, 14)))
+      message: 'The new enbraile image is older than the running one. To roll back on purpose, annotate the Deployment with dloez.dev/allow-rollback: "true".'
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: enbraile-image-rollback-guard
+spec:
+  policyName: enbraile-image-rollback-guard
+  validationActions: ['Deny']
