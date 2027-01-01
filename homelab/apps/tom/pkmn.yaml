@@ -101,7 +101,7 @@ spec:
               topologyKey: kubernetes.io/hostname
       containers:
         - name: pkmn-api
-          image: ghcr.io/dloez/enbraile-pkmn-api:main-20270101012140-97872f4 # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
+          image: ghcr.io/dloez/enbraile-pkmn-api:main-20270101015546-82aad11 # {"$imagepolicy": "flux-system:enbraile-pkmn-api"}
           ports:
             - name: http
               containerPort: 8080
